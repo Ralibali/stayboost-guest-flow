@@ -129,7 +129,11 @@ describe("discount codes on the booking page", () => {
         />,
       );
     await act(async () => render(false));
-    const input = container.querySelector<HTMLInputElement>("#discount-code")!;
+    const input = container.querySelector<HTMLInputElement>("input")!;
+    // An input's natural width once made the form wider than a phone screen,
+    // clipping prices and buttons; the field must be free to shrink.
+    expect(input.className).toContain("w-0");
+    expect(input.className).toContain("min-w-0");
     await act(async () =>
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
     );

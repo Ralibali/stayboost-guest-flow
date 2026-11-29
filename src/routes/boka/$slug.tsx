@@ -52,7 +52,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useId } from "react";
 import { LOCALES, LANGS, detectLang, getStrings, persistLang, type Lang } from "@/lib/boka-i18n";
 import {
   nightlyPriceWithRules,
@@ -1185,11 +1185,13 @@ function PublicBookingPage() {
       <header className="border-b bg-white/85 backdrop-blur-xl" style={{ borderColor: C.line }}>
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-5 py-4 sm:px-8">
           <div className="min-w-0 flex-1">
-            <p className="truncate font-[Fraunces] text-xl font-semibold sm:text-2xl">
+            <p
+              className={`truncate font-[Fraunces] text-xl font-semibold sm:text-2xl ${embedded ? "sr-only" : ""}`}
+            >
               {data.property.name}
             </p>
             <p
-              className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] sm:block"
+              className={`hidden text-[11px] font-semibold uppercase tracking-[0.16em] ${embedded ? "" : "sm:block"}`}
               style={{ color: C.muted }}
             >
               {x.secureDirect}
@@ -1247,11 +1249,14 @@ function PublicBookingPage() {
             setAddonQty({});
             setFormError(null);
             requestAnimationFrame(() => {
-              const summary = document.getElementById(
-                window.matchMedia("(min-width: 1024px)").matches
-                  ? "stay-booking-summary"
-                  : "stay-booking-summary-mobile",
-              );
+              // Show the extras on the way to paying, rather than scrolling past them.
+              const summary =
+                document.getElementById("stay-addons") ??
+                document.getElementById(
+                  window.matchMedia("(min-width: 1024px)").matches
+                    ? "stay-booking-summary"
+                    : "stay-booking-summary-mobile",
+                );
               if (!summary || !scrollParent(summary.getBoundingClientRect().top + window.scrollY))
                 summary?.scrollIntoView({ behavior: "smooth", block: "start" });
               summary?.focus({ preventScroll: true });
@@ -1271,27 +1276,35 @@ function PublicBookingPage() {
             );
           }}
         />
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-10">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-10">
           <div className="space-y-7">
             <section
               className="overflow-hidden rounded-[30px] border bg-white"
               style={{ borderColor: C.line }}
             >
-              <div className="p-6 sm:p-8">
-                <p
-                  className="text-[11px] font-bold uppercase tracking-[0.18em]"
-                  style={{ color: C.brass }}
-                >
-                  {t.bookDirect}
-                </p>
-                <h1 className="mt-2 max-w-2xl font-[Fraunces] text-4xl font-semibold leading-[1.05] sm:text-5xl">
-                  {x.secureDirect}
-                </h1>
-                <p className="mt-3 max-w-xl text-[15px] leading-relaxed" style={{ color: C.muted }}>
-                  {x.secureDirectBody}
-                </p>
+              <div className={embedded ? "p-4 sm:p-5" : "p-6 sm:p-8"}>
+                {/* On the property's own site its heading already says this. */}
+                {!embedded && (
+                  <>
+                    <p
+                      className="text-[11px] font-bold uppercase tracking-[0.18em]"
+                      style={{ color: C.brass }}
+                    >
+                      {t.bookDirect}
+                    </p>
+                    <h1 className="mt-2 max-w-2xl font-[Fraunces] text-4xl font-semibold leading-[1.05] sm:text-5xl">
+                      {x.secureDirect}
+                    </h1>
+                    <p
+                      className="mt-3 max-w-xl text-[15px] leading-relaxed"
+                      style={{ color: C.muted }}
+                    >
+                      {x.secureDirectBody}
+                    </p>
+                  </>
+                )}
                 <div
-                  className="mt-6 flex flex-wrap gap-2 text-[12px] font-semibold"
+                  className={`flex flex-wrap gap-2 text-[12px] font-semibold ${embedded ? "" : "mt-6"}`}
                   style={{ color: C.muted }}
                 >
                   <span className="rounded-full px-3 py-1.5" style={{ background: C.page }}>
@@ -1394,7 +1407,7 @@ function PublicBookingPage() {
                     party={unit.partyPricingEnabled ? party : undefined}
                   />
                   <div
-                    className="mt-3 flex flex-wrap justify-between gap-2 px-1 text-[11px] font-medium"
+                    className="mt-3 flex flex-wrap justify-between gap-2 px-1 text-[12px] font-medium"
                     style={{ color: C.muted }}
                   >
                     <span>{t.minStay(unit.minStay)}</span>
@@ -1432,7 +1445,9 @@ function PublicBookingPage() {
 
             {unit && availableAddons.length > 0 ? (
               <section
-                className="rounded-[30px] border bg-white p-5 sm:p-7"
+                id="stay-addons"
+                tabIndex={-1}
+                className="rounded-[30px] border bg-white p-5 outline-none sm:p-7"
                 style={{ borderColor: C.line }}
               >
                 <SectionHeading step="03" title={t.addonsTitle} description="" />
@@ -1445,50 +1460,53 @@ function PublicBookingPage() {
                           <img
                             src={addon.imageUrl}
                             alt=""
-                            className="h-20 w-20 shrink-0 rounded-2xl object-cover"
+                            className="h-16 w-16 shrink-0 rounded-2xl object-cover sm:h-20 sm:w-20"
                           />
                         ) : (
                           <div
-                            className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl"
+                            className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl sm:h-20 sm:w-20"
                             style={{ background: C.page, color: C.muted }}
                           >
                             <Sparkles size={20} />
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-4">
-                            <div>
-                              <p className="text-[14px] font-bold">{addon.name}</p>
+                          {/* Price under the name on phones, beside it from sm up. */}
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                            <div className="min-w-0">
+                              <p className="text-[15px] font-bold">{addon.name}</p>
                               {addon.description ? (
                                 <p
-                                  className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed"
+                                  className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed"
                                   style={{ color: C.muted }}
                                 >
                                   {addon.description}
                                 </p>
                               ) : null}
                             </div>
-                            <p className="shrink-0 text-[13px] font-bold">
-                              {fmtKr(addon.price)}
-                              {addon.fulfillmentType === "each_morning"
-                                ? t.perMorning
-                                : addon.priceType === "per_night"
-                                  ? t.perNight
-                                  : ""}
-                            </p>
+                            <div className="sm:shrink-0 sm:text-right">
+                              <p className="text-[14px] font-bold">
+                                {fmtKr(addon.price)}
+                                {addon.fulfillmentType === "each_morning"
+                                  ? t.perMorning
+                                  : addon.priceType === "per_night"
+                                    ? t.perNight
+                                    : ""}
+                              </p>
+                              {addonVatLabel(addon.vatRate, lang) && (
+                                <p className="text-[11px]" style={{ color: C.muted }}>
+                                  {addonVatLabel(addon.vatRate, lang)}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                          {addonVatLabel(addon.vatRate, lang) && (
-                            <p className="mt-1 text-right text-[11px]" style={{ color: C.muted }}>
-                              {addonVatLabel(addon.vatRate, lang)}
-                            </p>
-                          )}
-                          <div className="mt-3 flex items-center justify-end gap-2">
+                          <div className="mt-3 flex items-center gap-2 sm:justify-end">
                             {qty === 0 ? (
                               <button
                                 onClick={() =>
                                   setAddonQty((current) => ({ ...current, [addon.id]: 1 }))
                                 }
-                                className="rounded-full border px-4 py-2 text-[12px] font-bold"
+                                className="min-h-11 rounded-full border px-5 text-[13px] font-bold"
                                 style={{ borderColor: C.forest, color: C.forest }}
                               >
                                 {t.add}
@@ -1505,7 +1523,7 @@ function PublicBookingPage() {
                                       [addon.id]: Math.max(0, qty - 1),
                                     }))
                                   }
-                                  className="grid h-8 w-8 place-items-center rounded-full"
+                                  className="grid h-10 w-10 place-items-center rounded-full"
                                   aria-label={t.decrease}
                                 >
                                   <Minus size={14} />
@@ -1520,7 +1538,7 @@ function PublicBookingPage() {
                                       [addon.id]: Math.min(addon.maxQuantity ?? 20, qty + 1),
                                     }))
                                   }
-                                  className="grid h-8 w-8 place-items-center rounded-full"
+                                  className="grid h-10 w-10 place-items-center rounded-full"
                                   aria-label={t.increase}
                                 >
                                   <Plus size={14} />
@@ -1752,7 +1770,7 @@ function UnitCard({
             </p>
           ) : null}
           <div
-            className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold"
+            className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold"
             style={{ color: C.muted }}
           >
             <span className="inline-flex items-center gap-1">
@@ -1770,7 +1788,7 @@ function UnitCard({
               {unit.amenities.slice(0, 4).map((amenity) => (
                 <span
                   key={amenity}
-                  className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold"
+                  className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold"
                   style={{ color: C.muted }}
                 >
                   {unitAmenityLabel(amenity, lang)}
@@ -1953,7 +1971,7 @@ export function CheckoutForm({
           <span>{t.total}</span>
           <span className="text-[15px]">{fmtKr(grandTotal)}</span>
         </div>
-        <p className="pt-1 text-[10px]" style={{ color: C.muted }}>
+        <p className="pt-1 text-[12px]" style={{ color: C.muted }}>
           {x.taxesIncluded}
         </p>
       </div>
@@ -1961,7 +1979,7 @@ export function CheckoutForm({
 
       <div className="mt-6">
         <h3 className="font-sans text-[13px] font-bold">{x.details}</h3>
-        <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.muted }}>
+        <p className="mt-1 text-[13px] leading-relaxed" style={{ color: C.muted }}>
           {x.detailsBody}
         </p>
         <div className="mt-4 space-y-2.5">
@@ -1976,7 +1994,7 @@ export function CheckoutForm({
           <Input value={phone} onChange={onPhone} label={x.phone} type="tel" autoComplete="tel" />
           {!party && (
             <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold" style={{ color: C.muted }}>
+              <span className="mb-1.5 block text-[13px] font-bold" style={{ color: C.muted }}>
                 {x.guests}
               </span>
               <select
@@ -2021,7 +2039,7 @@ export function CheckoutForm({
                     <span className="block text-[12px] font-bold">
                       {card ? x.payCard : x.paySwish}
                     </span>
-                    <span className="block text-[10px]" style={{ color: C.muted }}>
+                    <span className="block text-[12px]" style={{ color: C.muted }}>
                       {card ? x.payCardHint : x.paySwishHint}
                     </span>
                   </span>
@@ -2041,7 +2059,7 @@ export function CheckoutForm({
       ) : null}
 
       <label
-        className="mt-5 flex cursor-pointer items-start gap-3 text-[11px] leading-relaxed"
+        className="mt-5 flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed"
         style={{ color: C.muted }}
       >
         <input
@@ -2102,7 +2120,7 @@ export function CheckoutForm({
             ? t.payWithCard(fmtKr(grandTotal))
             : t.bookFor(fmtKr(grandTotal))}
       </button>
-      <p className="mt-3 text-center text-[10px] leading-relaxed" style={{ color: C.muted }}>
+      <p className="mt-3 text-center text-[12px] leading-relaxed" style={{ color: C.muted }}>
         {payMethod === "stripe"
           ? t.stripeFineprint
           : payMethod === "swish"
@@ -2128,7 +2146,7 @@ function Input({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold" style={{ color: C.muted }}>
+      <span className="mb-1.5 block text-[13px] font-bold" style={{ color: C.muted }}>
         {label}
       </span>
       <input
@@ -2169,6 +2187,8 @@ export function DiscountField({
   onApply: () => void;
   onRemove: () => void;
 }) {
+  // The form is rendered twice (phone and desktop layouts); ids must stay unique.
+  const inputId = useId();
   return (
     <div className="mt-4">
       {applied ? (
@@ -2183,11 +2203,11 @@ export function DiscountField({
         </div>
       ) : (
         <div className="flex gap-2">
-          <label className="sr-only" htmlFor="discount-code">
+          <label className="sr-only" htmlFor={inputId}>
             {x.discountCode}
           </label>
           <input
-            id="discount-code"
+            id={inputId}
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
@@ -2200,7 +2220,7 @@ export function DiscountField({
             autoComplete="off"
             autoCapitalize="characters"
             maxLength={40}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border px-3 text-[14px] uppercase"
+            className="min-h-11 w-0 min-w-0 flex-1 rounded-xl border px-3 text-[14px] uppercase"
             style={{ borderColor: C.line }}
           />
           <button
@@ -2284,7 +2304,7 @@ function MonthCalendar({
   return (
     <div className="mt-5">
       <div
-        className="grid grid-cols-7 gap-1 text-center text-[9px] font-bold uppercase tracking-[0.1em]"
+        className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-[0.1em]"
         style={{ color: C.muted }}
       >
         {weekdays.map((day) => (
@@ -2359,7 +2379,7 @@ function MonthCalendar({
                 {Number(iso.slice(8))}
               </span>
               <span
-                className="mt-0.5 text-[8px] font-semibold"
+                className="mt-0.5 text-[10px] font-semibold"
                 style={{
                   color:
                     isStart || isEnd ? "rgba(255,255,255,.76)" : disabled ? "#C3C2BC" : C.muted,
