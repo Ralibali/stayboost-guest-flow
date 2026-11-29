@@ -31,3 +31,14 @@ export function storeStatisticsConsent(key: string, analytics: boolean): void {
     /* A valid in-memory choice still works when storage is unavailable. */
   }
 }
+
+/** Asks the cookie banner to open, for pages that link to it instead of the floating button. */
+export const CONSENT_SETTINGS_EVENT = "stayboost:consent-settings";
+export function openConsentSettings(): void {
+  window.dispatchEvent(new Event(CONSENT_SETTINGS_EVENT));
+}
+
+/** The booking page has its own link to the settings, clear of its buttons. */
+export function hasOwnConsentLink(pathname: string): boolean {
+  return /^\/boka\//.test(pathname);
+}

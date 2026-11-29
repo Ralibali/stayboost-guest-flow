@@ -2,7 +2,13 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { isFramedBookingPage, useGlampingEmbedFrame } from "./use-glamping-embed";
+import {
+  isFramedBookingPage,
+  useEmbedBar,
+  useEmbedViewport,
+  useGlampingEmbedFrame,
+  type EmbedBar,
+} from "./use-glamping-embed";
 
 const PARENT = "https://goglampingsweden.se";
 let container: HTMLDivElement;
@@ -116,4 +122,62 @@ it("treats only framed public booking pages as framed", () => {
   Object.defineProperty(window, "top", { value: window, configurable: true });
   window.history.replaceState(null, "", "/boka/anlaggning-c96440");
   expect(isFramedBookingPage()).toBe(false);
+});
+
+it("shares the visible area with the page while the parent reports it", async () => {
+  const seen: unknown[] = [];
+  function Viewport() {
+    useGlampingEmbedFrame(PARENT);
+    seen.push(useEmbedViewport());
+    return null;
+  }
+  await act(async () => root.render(<Viewport />));
+  expect(seen.at(-1)).toBeNull();
+  await act(async () =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: PARENT,
+        source: parentWindow as unknown as Window,
+        data: { type: "stayboost:viewport", top: 120, height: 640 },
+      }),
+    ),
+  );
+  expect(seen.at(-1)).toEqual({ top: 120, height: 640 });
+  await act(async () => root.render(<p />));
+  expect(seen.at(-1)).toEqual({ top: 120, height: 640 });
+});
+
+it("sends the bottom bar to the parent once per change and acts on its taps only", async () => {
+  const action = vi.fn();
+  const bar: EmbedBar = { label: "9–12 juni · 3 nätter", total: "från 4 710 kr", action: "Visa" };
+  function Bar({ value }: { value: EmbedBar | null }) {
+    useEmbedBar(PARENT, value, action);
+    return null;
+  }
+  await act(async () => root.render(<Bar value={bar} />));
+  await act(async () => root.render(<Bar value={{ ...bar }} />));
+  expect(parentWindow.postMessage).toHaveBeenCalledExactlyOnceWith(
+    { type: "stayboost:bar", bar },
+    PARENT,
+  );
+  const tap = (origin: string, source: unknown) =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        source: source as Window,
+        data: { type: "stayboost:bar-action" },
+      }),
+    );
+  tap("https://evil.example", parentWindow);
+  tap(PARENT, window);
+  expect(action).not.toHaveBeenCalled();
+  tap(PARENT, parentWindow);
+  expect(action).toHaveBeenCalledOnce();
+
+  parentWindow.postMessage.mockClear();
+  await act(async () => root.render(<p />));
+  expect(parentWindow.postMessage).toHaveBeenCalledWith(
+    { type: "stayboost:bar", bar: null },
+    PARENT,
+  );
 });

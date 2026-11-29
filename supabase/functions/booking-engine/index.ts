@@ -268,8 +268,22 @@ Deno.serve(async (req) => {
       discountCodes = false;
     }
 
+    // The cancellation terms a guest would book under, shown before paying.
+    // The database only stores valid terms; one without the setting has none.
+    let cancellationPolicy: unknown = null;
+    try {
+      const { data: terms, error } = await admin
+        .from("properties")
+        .select("cancellation_policy")
+        .eq("id", property.id)
+        .maybeSingle();
+      cancellationPolicy = (!error && terms?.cancellation_policy) || null;
+    } catch {
+      cancellationPolicy = null;
+    }
+
     return json({
-      property: { ...publicProperty, availableThrough: until, discountCodes },
+      property: { ...publicProperty, availableThrough: until, discountCodes, cancellationPolicy },
       units: availableUnits.map((u) => ({
         id: u.id,
         name: u.name,

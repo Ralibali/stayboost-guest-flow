@@ -48,7 +48,10 @@ function code(patch: Row = {}): Row {
   };
 }
 
-function fixture(codes: Row[] = [code()], options: { refuseClaim?: boolean } = {}) {
+function fixture(
+  codes: Row[] = [code()],
+  options: { refuseClaim?: boolean; cancellationPolicy?: unknown } = {},
+) {
   const tables: Record<string, Row[]> = {
     properties: [
       {
@@ -60,6 +63,7 @@ function fixture(codes: Row[] = [code()], options: { refuseClaim?: boolean } = {
         booking_terms_url: "https://example.test/terms",
         checkin_time: "15:00",
         checkout_time: "11:00",
+        cancellation_policy: options.cancellationPolicy ?? null,
       },
     ],
     units: [
@@ -235,6 +239,14 @@ describe("discount codes in the booking engine", () => {
     expect(
       (await (await fixture([code({ active: false })]).get()).json()).property.discountCodes,
     ).toBe(false);
+  });
+
+  it("tells the booking page the cancellation terms a guest would book under", async () => {
+    expect((await (await fixture().get()).json()).property.cancellationPolicy).toBeNull();
+    const policy = { version: 1, tiers: [{ minDays: 5, refundPercent: 100 }], protection: null };
+    const offer = await (await fixture([code()], { cancellationPolicy: policy }).get()).json();
+    expect(isBookingEngineResponse(offer)).toBe(true);
+    expect(offer.property.cancellationPolicy).toEqual(policy);
   });
 
   it("checks a code the way a guest types it", async () => {

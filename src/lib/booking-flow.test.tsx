@@ -1,0 +1,331 @@
+// @vitest-environment happy-dom
+import { act, type ComponentProps } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BookingBar } from "../components/booking/BookingBar";
+import { GuestPicker } from "../components/booking/GuestPicker";
+import { StayCalendar } from "../components/booking/StayCalendar";
+import { StayOptions } from "../components/booking/StayOptions";
+import { StepCard } from "../components/booking/StepCard";
+import { CheckoutForm } from "../routes/boka/$slug";
+import { getStrings, LOCALES } from "./boka-i18n";
+import type { EngineUnit } from "./booking-offer";
+import { policyTermLines } from "./cancellation-text";
+import { formatKr, formatRange } from "./booking-theme";
+import { createStayPlanner, planCalendar, stayOffers } from "./stay-planner";
+import { hasOwnConsentLink } from "./statisticsConsent";
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, children, ...props }: ComponentProps<"a"> & { to: string }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+let container: HTMLDivElement, root: Root;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const tent = (id: string, patch: Partial<EngineUnit> = {}): EngineUnit => ({
+  id,
+  name: `Tält ${id}`,
+  description: "Ett tält vid slussarna.",
+  imageUrl: null,
+  maxGuests: 2,
+  bedDescription: null,
+  sizeSqm: null,
+  amenities: [],
+  basePrice: 1000,
+  weekendPct: 0,
+  minStay: 1,
+  cleaningFee: 0,
+  monthlyMult: [],
+  booked: [],
+  rateRules: [],
+  ...patch,
+});
+const window_ = { today: "2027-06-01", through: "2027-08-31", maxNights: 14 };
+const two = { adults: 2, childrenAges: [] };
+const button = (name: string) =>
+  Array.from(container.querySelectorAll("button")).find(
+    (candidate) => candidate.getAttribute("aria-label") === name || candidate.textContent === name,
+  );
+const day = (iso: string) => container.querySelector<HTMLButtonElement>(`[data-iso="${iso}"]`)!;
+
+describe("the booking page's steps", () => {
+  it("picks dates in the calendar and leaves taken nights alone", async () => {
+    const planner = createStayPlanner(
+      [tent("a", { booked: [{ from: "2027-06-10", to: "2027-06-12" }] })],
+      window_,
+    );
+    const pick = vi.fn();
+    await act(async () =>
+      root.render(
+        <StayCalendar
+          today="2027-06-01"
+          monthOffset={0}
+          maxOffset={2}
+          onMonthOffset={vi.fn()}
+          day={planCalendar(planner, two, null).day}
+          checkin={null}
+          checkout={null}
+          shortest={null}
+          onPick={pick}
+          lang="sv"
+          locale={LOCALES.sv}
+        />,
+      ),
+    );
+    expect(day("2027-06-10").getAttribute("aria-disabled")).toBe("true");
+    expect(day("2027-06-10").getAttribute("aria-label")).toContain("Fullbokat");
+    expect(day("2027-06-10").querySelector("span")!.style.textDecoration).toBe("line-through");
+    await act(async () => day("2027-06-10").click());
+    expect(pick).not.toHaveBeenCalled();
+    expect(
+      day("2027-06-09")
+        .getAttribute("aria-label")!
+        .replace(/\u00a0/g, " "),
+    ).toContain("från 1 000 kr");
+    await act(async () => day("2027-06-09").click());
+    expect(pick).toHaveBeenCalledWith("2027-06-09");
+    // Arrow keys move between dates.
+    day("2027-06-09").focus();
+    await act(async () =>
+      day("2027-06-09").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      ),
+    );
+    expect(document.activeElement).toBe(day("2027-06-16"));
+  });
+
+  it("marks the chosen stay without striking through the check-out date", async () => {
+    const planner = createStayPlanner(
+      [tent("a", { booked: [{ from: "2027-06-12", to: "2027-06-14" }] })],
+      window_,
+    );
+    await act(async () =>
+      root.render(
+        <StayCalendar
+          today="2027-06-01"
+          monthOffset={0}
+          maxOffset={2}
+          onMonthOffset={vi.fn()}
+          day={planCalendar(planner, two, null).day}
+          checkin="2027-06-09"
+          checkout="2027-06-12"
+          shortest={null}
+          onPick={vi.fn()}
+          lang="sv"
+          locale={LOCALES.sv}
+        />,
+      ),
+    );
+    expect(day("2027-06-09").getAttribute("aria-pressed")).toBe("true");
+    expect(day("2027-06-12").getAttribute("aria-pressed")).toBe("true");
+    expect(day("2027-06-12").querySelector("span")!.style.textDecoration).toBe("");
+  });
+
+  it("counts guests, or adults and children with their ages for party prices", async () => {
+    const change = vi.fn();
+    await act(async () =>
+      root.render(
+        <GuestPicker
+          party={{ adults: 2, childrenAges: [] }}
+          withChildren={false}
+          maxGuests={2}
+          maxChildAge={12}
+          lang="sv"
+          onChange={change}
+        />,
+      ),
+    );
+    expect(button("Öka: Gäster")!.disabled).toBe(true);
+    await act(async () => button("Minska: Gäster")!.click());
+    expect(change).toHaveBeenCalledWith({ adults: 1, childrenAges: [] });
+
+    await act(async () =>
+      root.render(
+        <GuestPicker
+          party={{ adults: 2, childrenAges: [] }}
+          withChildren
+          maxGuests={4}
+          maxChildAge={12}
+          lang="sv"
+          onChange={change}
+        />,
+      ),
+    );
+    await act(async () => button("Öka: Barn")!.click());
+    expect(change).toHaveBeenLastCalledWith({ adults: 2, childrenAges: [-1] });
+    await act(async () =>
+      root.render(
+        <GuestPicker
+          party={{ adults: 2, childrenAges: [-1] }}
+          withChildren
+          maxGuests={4}
+          maxChildAge={12}
+          lang="sv"
+          onChange={change}
+        />,
+      ),
+    );
+    const age = container.querySelector("select")!;
+    expect(container.textContent).toContain("Barn 1, ålder");
+    await act(async () => {
+      age.value = "7";
+      age.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(change).toHaveBeenLastCalledWith({ adults: 2, childrenAges: [7] });
+  });
+
+  it("offers free accommodation with its total and the nearest dates for the rest", async () => {
+    const planner = createStayPlanner(
+      [
+        tent("a", { cleaningFee: 300 }),
+        tent("b", { booked: [{ from: "2027-06-10", to: "2027-06-12" }] }),
+      ],
+      window_,
+    );
+    const choose = vi.fn();
+    const alternative = vi.fn();
+    await act(async () =>
+      root.render(
+        <StayOptions
+          offers={stayOffers(planner, two, "2027-06-10", "2027-06-12")}
+          nights={2}
+          guestsText="2 gäster"
+          chosenId={null}
+          lang="sv"
+          locale={LOCALES.sv}
+          onChoose={choose}
+          onAlternative={alternative}
+        />,
+      ),
+    );
+    const text = container.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("2 nätter · 2 gäster");
+    expect(text).toContain("2 300 kr");
+    expect(text).toContain("inkl. städning");
+    expect(text).toContain("Fullbokat de här datumen");
+    expect(text).toContain("Ledigt 12–14 juni · 2 000 kr");
+    await act(async () => button("Välj: Tält a")!.click());
+    expect(choose).toHaveBeenCalledWith("a");
+    await act(async () => button("Välj de datumen: Tält b")!.click());
+    expect(alternative).toHaveBeenCalledWith(
+      expect.objectContaining({ unitId: "b", checkin: "2027-06-12", checkout: "2027-06-14" }),
+    );
+  });
+
+  it("folds a finished step to what was chosen with a way back", async () => {
+    const edit = vi.fn();
+    await act(async () =>
+      root.render(
+        <StepCard
+          id="step-dates"
+          number={1}
+          title="Datum och gäster"
+          progress="Steg 1 av 4"
+          state="done"
+          summary="12–15 juni · 3 nätter"
+          editLabel="Ändra"
+          editAria="Ändra: Datum och gäster"
+          onEdit={edit}
+        />,
+      ),
+    );
+    expect(container.textContent).toContain("12–15 juni · 3 nätter");
+    expect(container.querySelector(".sr-only")!.textContent).toContain("Steg 1 av 4");
+    await act(async () => button("Ändra: Datum och gäster")!.click());
+    expect(edit).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the total and next step at hand and out of reach when hidden", async () => {
+    const act_ = vi.fn();
+    const bar = {
+      label: "12–15 juni · 3 nätter",
+      total: "från 4 485 kr",
+      action: "Visa lediga boenden",
+    };
+    await act(async () => root.render(<BookingBar bar={bar} visible onAction={act_} />));
+    expect(container.firstElementChild!.hasAttribute("inert")).toBe(false);
+    await act(async () => button("Visa lediga boenden")!.click());
+    expect(act_).toHaveBeenCalledOnce();
+    await act(async () => root.render(<BookingBar bar={bar} visible={false} onAction={act_} />));
+    expect(container.firstElementChild!.hasAttribute("inert")).toBe(true);
+    expect(container.firstElementChild!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("goes to payment with one button and shows the cancellation terms first", async () => {
+    const unit = tent("a");
+    const [offer] = stayOffers(createStayPlanner([unit], window_), two, "2027-06-10", "2027-06-12");
+    if (!offer.available) throw new Error("expected a free tent");
+    const submit = vi.fn();
+    const props = {
+      unit,
+      quote: offer.quote,
+      grandTotal: offer.quote.total,
+      addons: [],
+      name: "Anna",
+      email: "anna@example.se",
+      phone: "",
+      guests: 2,
+      termsAccepted: true,
+      termsUrl: "https://example.test/terms",
+      cancellationTerms: policyTermLines(
+        { version: 1, tiers: [{ minDays: 14, refundPercent: 100 }], protection: null },
+        "sv",
+        false,
+      ),
+      formError: null,
+      sending: false,
+      canSubmit: true,
+      checkin: "2027-06-10",
+      checkout: "2027-06-12",
+      t: getStrings("sv"),
+      locale: LOCALES.sv,
+      lang: "sv" as const,
+      onName: vi.fn(),
+      onEmail: vi.fn(),
+      onPhone: vi.fn(),
+      onTerms: vi.fn(),
+      onSubmit: submit,
+    };
+    await act(async () => root.render(<CheckoutForm {...props} payMethod="stripe" />));
+    const text = container.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Avbokningsvillkor");
+    expect(text).toContain("Minst 14 dagar före ankomst: 100 % tillbaka");
+    expect(text).toContain("Senare: ingen återbetalning");
+    expect(text).toContain("Mobilnummer (valfritt)");
+    expect(text).not.toContain("Kortbetalning");
+    expect(text).not.toContain("Swish");
+    const pay = button("Till betalning")!;
+    expect(pay.type).toBe("submit");
+    await act(async () => pay.click());
+    expect(submit).toHaveBeenCalledOnce();
+
+    // Without Stripe the guest books and pays by Swish afterwards.
+    await act(async () => root.render(<CheckoutForm {...props} payMethod="swish" />));
+    expect(container.textContent).toContain(`Boka · ${formatKr(2000, LOCALES.sv)}`);
+    expect(container.textContent).toContain("Mobilnummer");
+    expect(container.textContent).not.toContain("valfritt");
+  });
+
+  it("writes stays and prices the way guests read them", () => {
+    expect(formatRange("2027-06-12", "2027-06-15", LOCALES.sv)).toBe("12–15 juni");
+    expect(formatRange("2027-06-30", "2027-07-02", LOCALES.sv)).toBe("30 juni – 2 juli");
+    expect(formatKr(4485, LOCALES.sv)).toBe("4 485 kr");
+    expect(hasOwnConsentLink("/boka/anlaggning-c96440")).toBe(true);
+    expect(hasOwnConsentLink("/")).toBe(false);
+  });
+});

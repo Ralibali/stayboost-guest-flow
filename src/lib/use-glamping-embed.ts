@@ -1,5 +1,25 @@
-import { useCallback, useEffect } from "react";
-import { embedFrameHeight, parseEmbedViewport } from "./glamping-embed";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { embedFrameHeight, parseEmbedViewport, type EmbedViewport } from "./glamping-embed";
+
+// The part of the frame the guest can see, as last reported by the parent page.
+let latestViewport: EmbedViewport | null = null;
+const viewportListeners = new Set<() => void>();
+function setEmbedViewport(viewport: EmbedViewport | null) {
+  latestViewport = viewport;
+  for (const listener of viewportListeners) listener();
+}
+
+/** The visible part of an embedded booking page in frame pixels; null outside an embed. */
+export function useEmbedViewport(): EmbedViewport | null {
+  return useSyncExternalStore(
+    (listener) => {
+      viewportListeners.add(listener);
+      return () => viewportListeners.delete(listener);
+    },
+    () => latestViewport,
+    () => null,
+  );
+}
 
 /**
  * Frame side of the website embed. Reports the content height so the parent can
@@ -39,6 +59,7 @@ export function useGlampingEmbedFrame(target: string | null) {
       if (!viewport) return;
       root.style.setProperty("--sb-vp-top", `${viewport.top}px`);
       root.style.setProperty("--sb-vp-height", `${viewport.height}px`);
+      setEmbedViewport(viewport);
     };
     window.addEventListener("message", receive);
 
@@ -50,6 +71,7 @@ export function useGlampingEmbedFrame(target: string | null) {
       delete root.dataset.sbEmbed;
       root.style.removeProperty("--sb-vp-top");
       root.style.removeProperty("--sb-vp-height");
+      setEmbedViewport(null);
     };
   }, [target]);
 
@@ -64,6 +86,45 @@ export function useGlampingEmbedFrame(target: string | null) {
     },
     [target],
   );
+}
+
+export type EmbedBar = { label: string; total: string; action: string };
+
+/**
+ * Lets the parent page show the booking's total and next step in a bar at the
+ * bottom of the guest's screen, which a frame sized to its content cannot do
+ * itself. The parent reports a tap on the bar with `stayboost:bar-action`.
+ * Parent pages that do not know the message ignore it.
+ */
+export function useEmbedBar(target: string | null, bar: EmbedBar | null, onAction: () => void) {
+  const action = useRef(onAction);
+  useEffect(() => {
+    action.current = onAction;
+  });
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!target || window.parent === window) return;
+    const message = JSON.stringify(bar);
+    if (message === sent.current) return;
+    sent.current = message;
+    window.parent.postMessage({ type: "stayboost:bar", bar }, target);
+  }, [target, bar]);
+  useEffect(() => {
+    if (!target || window.parent === window) return;
+    const receive = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.origin !== target) return;
+      const data = event.data as { type?: unknown } | null;
+      if (data && typeof data === "object" && data.type === "stayboost:bar-action")
+        action.current();
+    };
+    window.addEventListener("message", receive);
+    return () => {
+      window.removeEventListener("message", receive);
+      if (sent.current !== null && sent.current !== "null")
+        window.parent.postMessage({ type: "stayboost:bar", bar: null }, target);
+      sent.current = null;
+    };
+  }, [target]);
 }
 
 /** True when a public booking page is rendered inside another page's frame. */

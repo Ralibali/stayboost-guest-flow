@@ -1,11 +1,10 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cancellationTermLines } from "@/lib/cancellation-text";
+import { policyTermLines } from "@/lib/cancellation-text";
 import { supabase } from "@/lib/supabase";
 import {
   DEFAULT_CANCELLATION_TIERS,
   type CancellationPolicy,
-  type CancellationQuote,
 } from "../../../supabase/functions/_shared/cancellation";
 
 type CatalogAddon = { id: string; name: string; price: number; active: boolean };
@@ -54,23 +53,15 @@ export function CancellationTermsEditor({
     ? addons.find((addon) => addon.id === policy.protection!.addonId)
     : undefined;
   const preview = policy
-    ? cancellationTermLines(
+    ? policyTermLines(
         {
-          available: true,
-          daysBefore: 0,
-          refundPercent: 0,
-          refundAmount: 0,
-          paidAmount: 0,
-          protection: policy.protection !== null,
-          protectionApplies: false,
-          retainedProtectionFee: 0,
-          method: "none",
+          ...policy,
           tiers: policy.tiers.filter(
             (tier) => Number.isFinite(tier.minDays) && Number.isFinite(tier.refundPercent),
           ),
-          protectionMinDays: policy.protection?.minDays ?? null,
-        } satisfies CancellationQuote,
+        },
         "sv",
+        true,
       )
     : [];
 

@@ -79,7 +79,6 @@ describe("discount codes on the booking page", () => {
         email=""
         phone=""
         guests={2}
-        payMethods={["stripe"]}
         payMethod="stripe"
         termsAccepted={false}
         termsUrl="https://example.test/terms"
@@ -94,8 +93,6 @@ describe("discount codes on the booking page", () => {
         onName={noop}
         onEmail={noop}
         onPhone={noop}
-        onGuests={noop}
-        onPay={noop}
         onTerms={noop}
         onSubmit={noop}
       />,

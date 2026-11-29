@@ -1,6 +1,9 @@
 import type { Lang } from "./boka-i18n";
 import { getGuestStrings } from "./guest-i18n";
-import type { CancellationQuote } from "../../supabase/functions/_shared/cancellation";
+import type {
+  CancellationPolicy,
+  CancellationTier,
+} from "../../supabase/functions/_shared/cancellation";
 
 /** Replaces {name} placeholders in a translated text. */
 export function fill(text: string, values: Record<string, string | number>): string {
@@ -16,7 +19,7 @@ export function dayCount(lang: Lang, days: number): string {
 
 /** The terms the guest booked under, as short lines. */
 export function cancellationTermLines(
-  quote: Extract<CancellationQuote, { available: true }>,
+  quote: { tiers: CancellationTier[]; protection: boolean; protectionMinDays: number | null },
   lang: Lang,
 ): string[] {
   const t = getGuestStrings(lang);
@@ -35,4 +38,23 @@ export function cancellationTermLines(
         : fill(t.protectionLine, { days: dayCount(lang, quote.protectionMinDays) }),
     );
   return lines;
+}
+
+/**
+ * The terms a guest books under now, shown before paying. The line about
+ * cancellation protection appears only when the guest can add it to this stay.
+ */
+export function policyTermLines(
+  policy: CancellationPolicy,
+  lang: Lang,
+  protectionOffered: boolean,
+): string[] {
+  return cancellationTermLines(
+    {
+      tiers: policy.tiers,
+      protection: protectionOffered && policy.protection !== null,
+      protectionMinDays: policy.protection?.minDays ?? null,
+    },
+    lang,
+  );
 }
