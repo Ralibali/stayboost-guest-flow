@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, FileUp, Loader2, RefreshCw } from "lucide-react";
 import { supabase, useProperty, useSession } from "@/lib/supabase";
 import { prepareSirvoyImport } from "@/lib/sirvoy-cutover";
+import { CalendarReadiness } from "@/components/app/CalendarReadiness";
 import { SirvoyArchive } from "@/components/app/SirvoyArchive";
 import { SirvoySourceRecords } from "@/components/app/SirvoySourceRecords";
 import { StripeReadinessDetails } from "@/components/app/StripeReadinessDetails";
@@ -29,6 +30,7 @@ function LaunchPage() {
   const [checked, setChecked] = useState(false);
   const [connections, setConnections] = useState<LaunchReadiness | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [calendarRefresh, setCalendarRefresh] = useState(0);
   const propertyId = property?.id;
   const refresh = useCallback(async () => {
     if (!supabase || !propertyId) return;
@@ -176,7 +178,10 @@ function LaunchPage() {
           <h2 className="font-semibold">Startkontroll</h2>
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={() => {
+              setCalendarRefresh((value) => value + 1);
+              void refresh();
+            }}
             className="inline-flex items-center gap-2 text-sm text-forest"
           >
             <RefreshCw size={16} /> Uppdatera
@@ -192,6 +197,12 @@ function LaunchPage() {
           </p>
         ) : null}
         <ul className="mt-4 divide-y divide-line">
+          <CalendarReadiness
+            key={property.id}
+            propertyId={property.id}
+            units={units}
+            refresh={calendarRefresh}
+          />
           {checks.map((c) => (
             <li key={c.label} className="flex items-center gap-3 py-3">
               {c.ok ? (

@@ -1,3 +1,4 @@
+import { CalendarSourceCheck } from "@/components/app/CalendarSourceCheck";
 import { icalSourceFresh } from "../../../supabase/functions/_shared/ical-freshness";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, Link2, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
@@ -136,11 +137,13 @@ function SourcesPage() {
   };
 
   const syncNow = async () => {
-    if (!supabase) return;
+    if (!supabase || !property) return;
     setSyncing(true);
     setSyncResult(null);
     setError(null);
-    const { data, error } = await supabase.functions.invoke("ical-sync", { body: {} });
+    const { data, error } = await supabase.functions.invoke("ical-sync", {
+      body: { propertyId: property.id },
+    });
     setSyncing(false);
     if (error) {
       setError(error.message);
@@ -304,9 +307,7 @@ function SourcesPage() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 truncate text-[12px] text-[color:var(--ink)]/50">
-                    {source.url}
-                  </p>
+                  <CalendarSourceCheck source={source} />
                   <dl className="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] text-[color:var(--ink)]/60 sm:grid-cols-3">
                     <div>
                       <dt className="inline font-semibold text-[color:var(--ink)]/50">
@@ -329,6 +330,21 @@ function SourcesPage() {
                       <dd className="inline">{failures}</dd>
                     </div>
                   </dl>
+                  {channel === "sirvoy" && /HTTP (401|403)\b/.test(source.last_status ?? "") && (
+                    <p className="mt-2 text-sm">
+                      Sirvoy nekar åtkomst till exporten för det här boendet. Kontrollera exporten
+                      under Inställningar → Säljkanaler → iCal i Sirvoy. Behåll källan så att
+                      tidigare bokningar fortfarande är kopplade.{" "}
+                      <a
+                        className="underline"
+                        href="https://help.sirvoy.com/sv_SE/connecting-to-ical-channels-vrbo-flipkey-etc"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Sirvoys anvisningar
+                      </a>
+                    </p>
+                  )}
                   {source.last_status && (
                     <p
                       className={`mt-1 text-[12px] ${

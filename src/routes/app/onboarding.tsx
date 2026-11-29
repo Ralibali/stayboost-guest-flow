@@ -1,7 +1,7 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
-import { supabase, useProperty, useSession } from "@/lib/supabase";
+import { useContext, useRef, useState } from "react";
+import { ReloadOwnerProperty, supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/app/onboarding")({
   component: OnboardingPage,
@@ -17,9 +17,8 @@ type UnitDraft = {
 const emptyUnit = (): UnitDraft => ({ name: "", door_code: "", max_guests: 2, description: "" });
 
 function OnboardingPage() {
-  const session = useSession();
-  const { reload } = useProperty(session);
-  const navigate = useNavigate();
+  const reload = useContext(ReloadOwnerProperty);
+  const submitting = useRef(false);
   const [form, setForm] = useState({
     name: "",
     checkin_time: "15:00",
@@ -42,53 +41,30 @@ function OnboardingPage() {
   const valid = form.name.trim().length > 1 && units.some((u) => u.name.trim().length > 0);
 
   const submit = async () => {
-    if (!supabase || !session || !valid) return;
+    if (!supabase || !reload || !valid || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
-    const { data: prop, error: propertyError } = await supabase
-      .from("properties")
-      .insert({
-        owner_id: session.user.id,
-        booking_enabled: false,
-        name: form.name.trim(),
-        checkin_time: form.checkin_time,
-        checkout_time: form.checkout_time,
-        wifi_name: form.wifi_name || null,
-        wifi_password: form.wifi_password || null,
-        directions: form.directions || null,
-        house_rules: form.house_rules || null,
-        contact_phone: form.contact_phone || null,
-        review_url: form.review_url || null,
-      })
-      .select("id")
-      .single();
-
-    if (propertyError || !prop) {
-      setError(propertyError?.message ?? "Kunde inte skapa anläggningen");
+    try {
+      const { data, error: saveError } = await supabase.rpc("complete_owner_onboarding", {
+        p_property: form,
+        p_units: units.filter((unit) => unit.name.trim()),
+      });
+      if (saveError || !data) {
+        setError(
+          saveError?.code === "22023"
+            ? "Kontrollera anläggningens namn, tiderna och antal gäster per boende."
+            : "Anläggningen kunde inte bekräftas. Dina uppgifter finns kvar. Försök igen.",
+        );
+      } else {
+        reload();
+      }
+    } catch {
+      setError("Kontrollera anslutningen och försök igen. Dina uppgifter finns kvar.");
+    } finally {
+      submitting.current = false;
       setBusy(false);
-      return;
     }
-
-    const rows = units
-      .filter((u) => u.name.trim())
-      .map((u, i) => ({
-        property_id: prop.id,
-        name: u.name.trim(),
-        door_code: u.door_code.trim() || null,
-        max_guests: Math.min(20, Math.max(1, u.max_guests)),
-        description: u.description.trim() || null,
-        sort_order: i,
-      }));
-    const { error: unitError } = await supabase.from("units").insert(rows);
-    if (unitError) {
-      await supabase.from("properties").delete().eq("id", prop.id);
-      setError(unitError.message);
-      setBusy(false);
-      return;
-    }
-
-    reload();
-    navigate({ to: "/app" });
   };
 
   return (
@@ -103,6 +79,7 @@ function OnboardingPage() {
       <section className="card-surface mt-8 space-y-5 p-6">
         <Field label="Anläggningens namn *">
           <input
+            maxLength={250}
             value={form.name}
             onChange={set("name")}
             placeholder="Bergs Slussar Glamping"
@@ -183,6 +160,7 @@ function OnboardingPage() {
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[1fr_130px]">
                   <Field label={`Boende ${index + 1} *`}>
                     <input
+                      maxLength={250}
                       value={unit.name}
                       onChange={(e) =>
                         setUnits((current) =>
@@ -263,7 +241,9 @@ function OnboardingPage() {
       </section>
 
       {error && (
-        <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">{error}</p>
+        <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">
+          {error}
+        </p>
       )}
       <button
         onClick={submit}

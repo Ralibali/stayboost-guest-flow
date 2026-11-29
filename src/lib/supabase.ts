@@ -1,6 +1,6 @@
 import { icalSourceFresh, ICAL_MAX_AGE_MS } from "../../supabase/functions/_shared/ical-freshness";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import type { AddonTranslations, VatRate } from "../../supabase/functions/_shared/addon-content";
 import type { GuestInfoTranslations } from "../../supabase/functions/_shared/property-guest-info";
 import type {
@@ -249,12 +249,7 @@ export function classifyIcalHealth(
 /* ---------- Prisregler (datumstyrda) ---------- */
 
 export type RateRuleKind =
-  | "price_override"
-  | "price_multiplier"
-  | "min_stay"
-  | "closed"
-  | "no_arrival"
-  | "no_departure";
+  "price_override" | "price_multiplier" | "min_stay" | "closed" | "no_arrival" | "no_departure";
 
 export type RateRule = {
   ical_source_id?: string | null;
@@ -371,6 +366,8 @@ export function useSession() {
   }, []);
   return session;
 }
+
+export const ReloadOwnerProperty = createContext<(() => void) | null>(null);
 
 /** Anläggningen som den inloggade äger (null = saknas, undefined = laddar). */
 export function useProperty(session: Session | null | undefined) {

@@ -2,7 +2,13 @@ import { Link, Outlet, createFileRoute, useLocation, useNavigate } from "@tansta
 import { useEffect } from "react";
 import { OpsAlertPanel } from "@/components/OpsAlertPanel";
 import { AppShell } from "@/components/app/AppShell";
-import { supabase, supabaseConfigured, useProperty, useSession } from "@/lib/supabase";
+import {
+  ReloadOwnerProperty,
+  supabase,
+  supabaseConfigured,
+  useProperty,
+  useSession,
+} from "@/lib/supabase";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -94,7 +100,9 @@ function AppLayout() {
     >
       <div className="space-y-6">
         {property ? <OpsAlertPanel propertyId={property.id} /> : null}
-        <Outlet />
+        <ReloadOwnerProperty.Provider value={reload}>
+          <Outlet />
+        </ReloadOwnerProperty.Provider>
       </div>
     </AppShell>
   );

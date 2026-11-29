@@ -24,7 +24,7 @@ it("the actual booking GET publishes complete content only through its explicit 
       id: propertyId,
       name: "Test property",
       slug: "test",
-      booking_enabled: false,
+      booking_enabled: true,
       secret: privateMarker,
     },
     units: [

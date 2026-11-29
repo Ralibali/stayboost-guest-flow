@@ -4,10 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "../routes/app";
+import { Route as OnboardingRoute } from "../routes/app/onboarding";
 import { useProperty, useSession, type Property, type Unit } from "./supabase";
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
+  rpc: vi.fn(),
+  showOnboarding: false,
   unsubscribe: vi.fn(),
   authCallback: null as ((event: string, session: Session | null) => void) | null,
   properties: vi.fn(),
@@ -18,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
+    rpc: mocks.rpc,
     auth: {
       getSession: mocks.getSession,
       onAuthStateChange: (callback: typeof mocks.authCallback) => {
@@ -47,7 +51,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: mocks.pathname }),
-  Outlet: () => <div>Current page</div>,
+  Outlet: () => (mocks.showOnboarding ? <Onboarding /> : <div>Current page</div>),
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@/components/app/AppShell", () => ({
@@ -61,6 +65,7 @@ vi.mock("@/components/app/AppShell", () => ({
 vi.mock("@/components/OpsAlertPanel", () => ({ OpsAlertPanel: () => null }));
 
 const AppLayout = Route.options.component as ComponentType;
+const Onboarding = OnboardingRoute.options.component as ComponentType;
 const owner = { user: { id: "owner-a" } } as Session;
 const otherOwner = { user: { id: "owner-b" } } as Session;
 const property = { id: "property-a", owner_id: "owner-a", name: "Existing property" } as Property;
@@ -85,6 +90,7 @@ let propertyQuery: ReturnType<typeof deferred<QueryResult<Property>>>;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  mocks.showOnboarding = false;
   mocks.pathname = "/app";
   mocks.authCallback = null;
   mocks.getSession.mockResolvedValue({ data: { session: null } });
@@ -261,4 +267,34 @@ describe("initial session reads", () => {
     await act(async () => initial.resolve({ data: { session: owner } }));
     expect(sessions.at(-1)).toBe(null);
   });
+});
+
+it("mounts the real onboarding form and reloads the layout before routing to the dashboard", async () => {
+  mocks.pathname = "/app/onboarding";
+  mocks.showOnboarding = true;
+  mocks.getSession.mockResolvedValue({ data: { session: owner } });
+  mocks.rpc.mockResolvedValue({ data: "property-a", error: null });
+  await act(async () => root.render(<AppLayout />));
+  await act(async () => propertyQuery.resolve({ data: [], error: null }));
+  for (const [placeholder, text] of [
+    ["Bergs Slussar Glamping", "Min gård"],
+    ["Sjöbrisretreatet", "Tält"],
+  ]) {
+    const input = container.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  mocks.properties.mockResolvedValue({ data: [property], error: null });
+  const submit = [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.includes("Skapa anläggning"),
+  )!;
+  await act(async () => submit.click());
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("complete_owner_onboarding", {
+    p_property: expect.objectContaining({ name: "Min gård" }),
+    p_units: [expect.objectContaining({ name: "Tält", max_guests: 2 })],
+  });
+  expect(mocks.properties).toHaveBeenCalledTimes(2);
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app", replace: true });
 });

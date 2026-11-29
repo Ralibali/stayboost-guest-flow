@@ -1,4 +1,6 @@
 import { SUPABASE_URL } from "@/lib/supabase-config";
+import { BookingContact } from "@/components/BookingContact";
+import type { BookingContactInfo } from "@/lib/booking-offer";
 import { StaySearch } from "@/components/StaySearch";
 import { PartySelector } from "@/components/PartySelector";
 import { UnitDetails } from "@/components/UnitDetails";
@@ -457,7 +459,7 @@ function PublicBookingPage() {
   );
   const [loadError, setLoadError] = useState<"notfound" | "temporary" | "channel" | null>(null);
   const [loadRetries, setLoadRetries] = useState(0);
-  const [loadContact, setLoadContact] = useState<string | null>(null);
+  const [loadContact, setLoadContact] = useState<BookingContactInfo | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const unitIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -533,7 +535,7 @@ function PublicBookingPage() {
       .catch((error) => {
         if (!cancelled) {
           setLoadError(error instanceof BookingOfferError ? error.kind : "temporary");
-          setLoadContact(error instanceof BookingOfferError ? error.contactEmail : null);
+          setLoadContact(error instanceof BookingOfferError ? error : null);
         }
       });
     return () => {
@@ -659,7 +661,7 @@ function PublicBookingPage() {
     if (departureBlocked(unit, iso)) return;
     if (!rangeFree(unit, checkin, iso)) return;
     const nights: string[] = [];
-    for (let current = checkin; current < iso; ) {
+    for (let current = checkin; current < iso;) {
       nights.push(current);
       const date = new Date(`${current}T00:00:00Z`);
       date.setUTCDate(date.getUTCDate() + 1);
@@ -800,7 +802,7 @@ function PublicBookingPage() {
             }
           } catch (error) {
             setLoadError(error instanceof BookingOfferError ? error.kind : "temporary");
-            setLoadContact(error instanceof BookingOfferError ? error.contactEmail : null);
+            setLoadContact(error instanceof BookingOfferError ? error : null);
           }
         }
       } else if (payload.checkoutUrl) {
@@ -867,9 +869,7 @@ function PublicBookingPage() {
             </button>
           )}
           {loadContact && (
-            <a href={`mailto:${loadContact}`} className="mt-4 block underline">
-              {loadContact}
-            </a>
+            <BookingContact key={slug} contact={loadContact} slug={slug} lang={lang} />
           )}
         </div>
       </div>
@@ -890,11 +890,7 @@ function PublicBookingPage() {
         <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
           <h1 className="font-[Fraunces] text-3xl">{data.property.name}</h1>
           <p className="mt-4">{t.errPaused}</p>
-          {data.property.contactEmail && (
-            <a className="mt-4 block underline" href={`mailto:${data.property.contactEmail}`}>
-              {data.property.contactEmail}
-            </a>
-          )}
+          <BookingContact key={slug} contact={data.property} slug={slug} lang={lang} />
         </div>
       </main>
     );
@@ -2051,7 +2047,7 @@ function MonthCalendar({
               disabled = true;
             } else {
               const nights: string[] = [];
-              for (let current = checkin; current < iso; ) {
+              for (let current = checkin; current < iso;) {
                 nights.push(current);
                 const date = new Date(`${current}T00:00:00Z`);
                 date.setUTCDate(date.getUTCDate() + 1);

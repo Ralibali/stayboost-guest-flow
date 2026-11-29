@@ -70,6 +70,7 @@ async function fetchFeed(
 
     if (!REDIRECT_STATUSES.has(response.status)) return response;
 
+    await response.body?.cancel();
     const location = response.headers.get("location");
     if (!location) throw new Error("ogiltig kalender-omdirigering");
     const nextUrl = new URL(location, currentUrl).toString();
@@ -84,6 +85,45 @@ function assertCalendarDocument(rawCalendar: string) {
   if (!/BEGIN:VCALENDAR(?:\r?\n|$)/i.test(rawCalendar) || !/END:VCALENDAR/i.test(rawCalendar)) {
     throw new Error("svaret är inte en giltig iCal-kalender");
   }
+}
+
+async function readCalendar(response: Response) {
+  const maxBytes = 2_000_000;
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("kalenderfilen är för stor");
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("kalenderfilen är tom");
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let rawCalendar = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxBytes) {
+        await reader.cancel();
+        throw new Error("kalenderfilen är för stor");
+      }
+      rawCalendar += decoder.decode(value, { stream: true });
+    }
+    rawCalendar += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  assertCalendarDocument(rawCalendar);
+  const events = parseIcs(rawCalendar);
+  const started = rawCalendar.match(/^BEGIN:VEVENT\r?$/gim)?.length ?? 0;
+  const ended = rawCalendar.match(/^END:VEVENT\r?$/gim)?.length ?? 0;
+  if (started !== ended || events.length !== started) {
+    throw new Error("kalendern innehåller ofullständiga bokningshändelser");
+  }
+  if (new Set(events.map((event) => event.uid)).size !== events.length) {
+    throw new Error("kalendern innehåller dubbla händelseidentifierare");
+  }
+  return events;
 }
 
 Deno.serve(async (req) => {
@@ -114,6 +154,43 @@ Deno.serve(async (req) => {
     ownerFilter = userData.user.id;
   }
 
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  let body;
+  try {
+    body = req.body ? await req.json() : {};
+  } catch {
+    return json({ error: "invalid_request" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return json({ error: "invalid_request" }, 400);
+  if (body.action === "check_source") {
+    if (typeof body.sourceId !== "string" || typeof body.propertyId !== "string")
+      return json({ error: "invalid_request" }, 400);
+    let target = admin
+      .from("ical_sources")
+      .select("url, properties!inner(owner_id)")
+      .eq("id", body.sourceId)
+      .eq("property_id", body.propertyId);
+    if (ownerFilter) target = target.eq("properties.owner_id", ownerFilter);
+    const { data: source, error } = await target.maybeSingle();
+    if (error) return json({ error: "check_unavailable" }, 503);
+    if (!source) return json({ error: "source_not_found" }, 404);
+    // A diagnostic reads only the stored export. It never claims a source,
+    // imports events or certifies inventory, even if the feed can be read.
+    try {
+      const response = await fetchFeed(source.url, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return json({ readable: false, httpStatus: response.status });
+      }
+      const events = await readCalendar(response);
+      return json({ readable: true, events: events.length });
+    } catch {
+      return json({ readable: false });
+    }
+  }
+  if (body.action !== undefined) return json({ error: "unknown_action" }, 400);
+
   let query = admin
     .from("ical_sources")
     .select(
@@ -121,6 +198,11 @@ Deno.serve(async (req) => {
     )
     .eq("paused", false);
   if (ownerFilter) query = query.eq("properties.owner_id", ownerFilter);
+  if (body.propertyId !== undefined) {
+    if (typeof body.propertyId !== "string" || !body.propertyId)
+      return json({ error: "invalid_request" }, 400);
+    query = query.eq("property_id", body.propertyId);
+  }
   const { data: sources, error: sourceError } = await query;
   if (sourceError) return json({ error: sourceError.message }, 500);
 
@@ -188,18 +270,11 @@ Deno.serve(async (req) => {
       };
       if (!safeFeedUrl(source.url)) throw new Error("otillåten kalender-URL");
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      let response: Response;
-      try {
-        response = await fetchFeed(source.url, {
-          etag: source.http_etag,
-          lastModified: source.http_last_modified,
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
+      const response = await fetchFeed(source.url, {
+        etag: source.http_etag,
+        lastModified: source.http_last_modified,
+        signal: AbortSignal.timeout(15000),
+      });
 
       const nowIso = new Date().toISOString();
 
@@ -221,22 +296,11 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const declaredLength = Number(response.headers.get("content-length") ?? 0);
-      if (declaredLength > 2_000_000) throw new Error("kalenderfilen är för stor");
-      const rawCalendar = await response.text();
-      if (rawCalendar.length > 2_000_000) throw new Error("kalenderfilen är för stor");
-      assertCalendarDocument(rawCalendar);
-
-      const parsedEvents = parseIcs(rawCalendar);
-      const startedEvents = rawCalendar.match(/^BEGIN:VEVENT\r?$/gim)?.length ?? 0;
-      const endedEvents = rawCalendar.match(/^END:VEVENT\r?$/gim)?.length ?? 0;
-      if (startedEvents !== endedEvents || parsedEvents.length !== startedEvents) {
-        throw new Error("kalendern innehåller ofullständiga bokningshändelser");
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`HTTP ${response.status}`);
       }
-      if (new Set(parsedEvents.map((event) => event.uid)).size !== parsedEvents.length) {
-        throw new Error("kalendern innehåller dubbla händelseidentifierare");
-      }
+      const parsedEvents = await readCalendar(response);
       // Sirvoy exports real unavailable dates as Closed events. Keep these out
       // of customer bookings, but apply them through the same fenced attempt.
       const blockEvents =
@@ -434,5 +498,13 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ synced: results.length, results });
+  const synced = results.filter((result) => result.ok === true).length;
+  const skipped = results.filter((result) => result.skipped === true).length;
+  return json({
+    attempted: results.length,
+    synced,
+    skipped,
+    failed: results.length - synced - skipped,
+    results,
+  });
 });

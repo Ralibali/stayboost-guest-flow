@@ -132,12 +132,35 @@ Deno.serve(async (req) => {
     const { data: property, error: propertyError } = await admin
       .from("properties")
       .select(
-        "id, name, slug, checkin_time, checkout_time, swish_number, swish_hold_minutes, booking_enabled, max_stay, contact_email, booking_terms_url",
+        "id, name, slug, checkin_time, checkout_time, swish_number, swish_hold_minutes, booking_enabled, max_stay, contact_email, contact_phone, chat_enabled, booking_terms_url",
       )
       .eq("slug", slug)
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
     if (!property) return json({ error: "not_found" }, 404);
+    const contact = {
+      name: property.name,
+      contactEmail: property.contact_email ?? null,
+      contactPhone: property.contact_phone ?? null,
+      acceptsInquiries: property.chat_enabled === true,
+    };
+    const publicProperty = {
+      ...contact,
+      bookingEnabled: property.booking_enabled,
+      maxStay: property.max_stay,
+      bookingTermsUrl: sanitizedHttpsUrl(property.booking_terms_url),
+      slug: property.slug,
+      checkinTime: property.checkin_time,
+      checkoutTime: property.checkout_time,
+      swishNumber: property.booking_enabled ? property.swish_number : null,
+      swishHoldMinutes: property.swish_hold_minutes,
+      stripeAvailable:
+        property.booking_enabled &&
+        Boolean(stripeConfigForProperty(property.id, (name) => Deno.env.get(name))),
+    };
+    if (!property.booking_enabled) {
+      return json({ property: publicProperty, units: [], addons: [] });
+    }
     const { data: unmapped, error: channelError } = await admin
       .from("channel_booking_revisions")
       .select("revision_id")
@@ -148,7 +171,7 @@ Deno.serve(async (req) => {
       return json(
         {
           error: "channel_sync_required",
-          property: { name: property.name, contactEmail: property.contact_email },
+          property: contact,
         },
         503,
       );
@@ -167,7 +190,7 @@ Deno.serve(async (req) => {
     try {
       icalSources = await loadIcalSources(property.id);
     } catch {
-      return json({ error: "ical_sync_required" }, 503);
+      return json({ error: "ical_sync_required", property: contact }, 503);
     }
     const availableUnits = (units ?? []).filter((unit) =>
       icalUnitFresh(icalSources, property.id, unit.id),
@@ -176,7 +199,7 @@ Deno.serve(async (req) => {
       return json(
         {
           error: "ical_sync_required",
-          property: { name: property.name, contactEmail: property.contact_email },
+          property: contact,
         },
         503,
       );
@@ -223,22 +246,7 @@ Deno.serve(async (req) => {
     }
 
     return json({
-      property: {
-        bookingEnabled: property.booking_enabled,
-        availableThrough: until,
-        maxStay: property.max_stay,
-        contactEmail: property.contact_email,
-        bookingTermsUrl: sanitizedHttpsUrl(property.booking_terms_url),
-        name: property.name,
-        slug: property.slug,
-        checkinTime: property.checkin_time,
-        checkoutTime: property.checkout_time,
-        swishNumber: property.swish_number,
-        swishHoldMinutes: property.swish_hold_minutes,
-        stripeAvailable: Boolean(
-          stripeConfigForProperty(property.id, (name) => Deno.env.get(name)),
-        ),
-      },
+      property: { ...publicProperty, availableThrough: until },
       units: availableUnits.map((u) => ({
         id: u.id,
         name: u.name,

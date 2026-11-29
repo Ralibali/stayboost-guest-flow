@@ -57,11 +57,16 @@ export type EngineAddon = {
   vatRate?: VatRate | null;
 };
 
+export type BookingContactInfo = {
+  contactEmail: string | null;
+  contactPhone?: string | null;
+  acceptsInquiries?: boolean;
+};
+
 export type EngineData = {
-  property: {
+  property: BookingContactInfo & {
     bookingEnabled: boolean;
     maxStay: number;
-    contactEmail: string | null;
     bookingTermsUrl?: string | null;
     name: string;
     slug: string;
@@ -79,6 +84,8 @@ export class BookingOfferError extends Error {
   constructor(
     public kind: "notfound" | "temporary" | "channel",
     public contactEmail: string | null = null,
+    public contactPhone: string | null = null,
+    public acceptsInquiries = false,
   ) {
     super(kind);
   }
@@ -108,6 +115,8 @@ export async function fetchBookingOffer(
         ? "channel"
         : "temporary",
       typeof payload?.property?.contactEmail === "string" ? payload.property.contactEmail : null,
+      typeof payload?.property?.contactPhone === "string" ? payload.property.contactPhone : null,
+      payload?.property?.acceptsInquiries === true,
     );
   if (!isBookingEngineResponse(payload)) throw new BookingOfferError("temporary");
   return payload as EngineData;

@@ -270,3 +270,32 @@ it("returns a safe closed response when a closure commits after the availability
   expect(f.tables.bookings).toEqual([]);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("serves only the contact and enquiry options when paused even if every feed fails", async () => {
+  const f = fixture([fresh({ consecutive_failures: 15 })]);
+  Object.assign(f.tables.properties[0], {
+    booking_enabled: false,
+    contact_phone: "013-12 34 56",
+    contact_email: "host@example.test",
+    chat_enabled: true,
+    swish_number: "private-payment-number",
+  });
+  const response = await f.get();
+  expect(response.status).toBe(200);
+  const payload = await response.json();
+  expect(payload).toMatchObject({
+    property: {
+      bookingEnabled: false,
+      contactPhone: "013-12 34 56",
+      acceptsInquiries: true,
+      contactEmail: "host@example.test",
+      swishNumber: null,
+      stripeAvailable: false,
+    },
+    units: [],
+    addons: [],
+  });
+  expect(f.reads.map((read) => read.table)).toEqual(["properties"]);
+  expect((await f.post()).status).toBe(409);
+  expect(f.tables.bookings).toEqual([]);
+});

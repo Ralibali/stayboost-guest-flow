@@ -101,12 +101,10 @@ async function service() {
       };
       return query;
     },
-    rpc: vi.fn(
-      async (_name: string, _args: Record<string, unknown>): Promise<Result> => ({
-        data: state.rpcData,
-        error: state.rpcError ? { message: state.rpcError } : null,
-      }),
-    ),
+    rpc: vi.fn(async (_name: string, _args: Record<string, unknown>): Promise<Result> => ({
+      data: state.rpcData,
+      error: state.rpcError ? { message: state.rpcError } : null,
+    })),
   };
   const parse = vi.fn(parseSirvoySource);
   return { state, client, reads, parse, handler: createSirvoyRecordsHandler(client, parse) };

@@ -13,6 +13,8 @@ const event = (uid: string, extra = "") =>
 const calendar = (...events: string[]) => `BEGIN:VCALENDAR\n${events.join("\n")}\nEND:VCALENDAR`;
 function runtime(
   options: {
+    diagnostic?: boolean;
+    paused?: boolean;
     missingBlocks?: number;
     failBlockCount?: boolean;
     channelType?: string;
@@ -38,7 +40,8 @@ function runtime(
     name: "Calendar",
     url: "https://calendar.example.test/private-feed",
     channel_type: options.channelType ?? "booking",
-    paused: false,
+    paused: options.paused ?? false,
+    "properties.owner_id": options.owner ?? "owner",
     http_etag: options.priorSuccess ? "prior-etag" : null,
     http_last_modified: null,
     last_success_at: options.priorSuccess ? "previous-success" : null,
@@ -126,6 +129,15 @@ function runtime(
         insert() {
           throw new Error("Unfenced insert");
         },
+        async maybeSingle() {
+          return {
+            data:
+              table === "ical_sources" && filters.every((filter) => filter(feed))
+                ? { url: feed.url }
+                : null,
+            error: null,
+          };
+        },
         then(resolve: (value: unknown) => unknown) {
           const rows = (table === "ical_sources" ? [feed] : bookings).filter((r) =>
             filters.every((f) => f(r)),
@@ -137,8 +149,11 @@ function runtime(
     },
   };
   const fetch = async (url: string, init: { headers: Record<string, string> }) => {
-    expect(feed.last_success_at).toBeNull();
-    expect(calls[0]?.name).toBe("claim_ical_sync");
+    if (options.diagnostic) expect(calls).toEqual([]);
+    else {
+      expect(feed.last_success_at).toBeNull();
+      expect(calls[0]?.name).toBe("claim_ical_sync");
+    }
     network.push({ url, headers: init.headers });
     return new Response(
       options.status === 304
@@ -187,10 +202,11 @@ function runtime(
     bookings,
     calls,
     network,
-    run: async () => {
+    run: async (requestBody?: Record<string, unknown>) => {
       const response = await handler(
         new Request("https://example.test/ical-sync", {
           method: "POST",
+          body: requestBody && JSON.stringify(requestBody),
           headers:
             options.owner || options.unauthorized ? { Authorization: "Bearer fake-owner" } : {},
         }),
@@ -396,4 +412,41 @@ it("re-fetches the full Sirvoy feed while missing closures need review instead o
   expect(f.calls.at(-1)?.args.p_status).toContain(
     "1 kalenderstängningar saknas och behålls för granskning",
   );
+});
+
+const check = { action: "check_source", propertyId: "property", sourceId: "feed" };
+it.each([
+  [403, { readable: false, httpStatus: 403 }],
+  [200, { readable: true, events: 2 }],
+] as const)(
+  "checks the stored export without an import, including paused sources (%s)",
+  async (status, result) => {
+    const f = runtime({
+      owner: "owner",
+      diagnostic: true,
+      priorSuccess: true,
+      paused: true,
+      status,
+    });
+    expect(await f.run(check)).toEqual({ status: 200, body: result });
+    expect(f.calls).toEqual([]);
+    expect(f.feed.last_success_at).toBe("previous-success");
+    expect(f.bookings).toEqual([]);
+    expect(f.network[0].headers["If-None-Match"]).toBeUndefined();
+  },
+);
+it("checks only the requested owned source, rejects malformed actions and rejects non-calendars", async () => {
+  const f = runtime({ owner: "owner", diagnostic: true, calendar: "<html>Access denied</html>" });
+  expect((await f.run({ ...check, propertyId: "unrelated" })).status).toBe(404);
+  expect((await f.run({ action: "test_typo" })).status).toBe(400);
+  expect(f.network).toHaveLength(0);
+  expect((await f.run(check)).body).toEqual({ readable: false });
+  expect(f.calls).toEqual([]);
+});
+
+it("counts a denied feed as a failure and an occupied claim as skipped", async () => {
+  const denied = await runtime({ status: 403 }).run();
+  expect(denied.body).toMatchObject({ attempted: 1, synced: 0, failed: 1, skipped: 0 });
+  const skipped = await runtime({ busy: true }).run();
+  expect(skipped.body).toMatchObject({ attempted: 1, synced: 0, failed: 0, skipped: 1 });
 });

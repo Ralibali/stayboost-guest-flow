@@ -93,6 +93,8 @@ export function isBookingEngineResponse(value: unknown): boolean {
     !text(property.checkinTime) ||
     !text(property.checkoutTime) ||
     !optionalText(property.contactEmail) ||
+    !optionalText(property.contactPhone) ||
+    (property.acceptsInquiries !== undefined && typeof property.acceptsInquiries !== "boolean") ||
     !optionalText(property.swishNumber) ||
     typeof property.stripeAvailable !== "boolean"
   )
