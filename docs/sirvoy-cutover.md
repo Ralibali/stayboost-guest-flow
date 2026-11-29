@@ -73,6 +73,24 @@ läser rätt data från den nya anslutningen och en verklig bokning syns korrekt
 StayBoost. Byt därefter hemsidans bokningsknapp och kontrollera både mobil och
 dator, gästlänk, betalning, meddelande och leveransuppgifter.
 
+## Byt hemsidan och driftverktygen
+
+goglampingsweden.se bäddar in `/boka/<slug>?embed=goglamping`. Ramen anpassar
+höjden efter innehållet, öppnar dialoger där gästen tittar och tar emot
+handskakningen från både `goglampingsweden.se` och `www.goglampingsweden.se`.
+Kortbetalning öppnas alltid i hela fönstret via Stripe.
+
+Webbplatsens städschema, frukostlista och ankomstutskick läser bokningar från
+[driftflödet](operations-feed.md) i stället för Sirvoy-CSV. Sätt
+`OPERATIONS_FEED_TOKEN` och `OPERATIONS_FEED_PROPERTY_SLUG` här och samma token
+hos webbplatsen, kör en synk och kontrollera att kommande tält, gäster och
+frukostportioner stämmer innan Sirvoy stängs.
+
+Webbplatsen skickar redan ankomstinformation fem dagar före ankomst och
+välkomstmeddelandet vid incheckning. Stäng av motsvarande mallar i **Gästresa**
+(före ankomst och incheckningsdag) så gästen inte får dubbla meddelanden. Behåll
+bokningsbekräftelsen; den ersätter Sirvoys bekräftelsemejl.
+
 ## Fel efter öppning
 
 Pausa direktbokning och berörda kanaler vid osäker tillgänglighet. Läs den

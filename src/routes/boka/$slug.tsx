@@ -66,6 +66,7 @@ import {
   isGlampingProperty,
   isHostedStripeCheckout,
 } from "@/lib/glamping-embed";
+import { useGlampingEmbedFrame } from "@/lib/use-glamping-embed";
 
 export const Route = createFileRoute("/boka/$slug")({
   component: PublicBookingPage,
@@ -410,6 +411,13 @@ function PublicBookingPage() {
           window.location.search,
           document.referrer,
         );
+  const scrollParent = useGlampingEmbedFrame(embedTarget);
+  // Layout switches after hydration so server and client markup stay identical.
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => setEmbedded(Boolean(embedTarget)), [embedTarget]);
+  // A framed page is sized to its content by the parent; viewport units would
+  // otherwise keep the frame from ever shrinking.
+  const screenHeight = embedded ? "min-h-[560px]" : "min-h-screen";
   const [lang, setLangState] = useState<Lang>(detectLang);
   useEffect(() => {
     setUnitId(null);
@@ -827,7 +835,7 @@ function PublicBookingPage() {
           paymentRef: payload.paymentRef,
           paymentExpiresAt: payload.paymentExpiresAt,
         });
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (!scrollParent(0)) window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } catch {
       setFormError(t.errGeneric);
@@ -839,7 +847,7 @@ function PublicBookingPage() {
   if (loadError) {
     return (
       <div
-        className="grid min-h-screen place-items-center px-6 text-center"
+        className={`grid ${screenHeight} place-items-center px-6 text-center`}
         style={{ background: C.page, color: C.ink }}
       >
         <div
@@ -878,7 +886,7 @@ function PublicBookingPage() {
 
   if (!data) {
     return (
-      <div className="grid min-h-screen place-items-center" style={{ background: C.page }}>
+      <div className={`grid ${screenHeight} place-items-center`} style={{ background: C.page }}>
         <Loader2 className="animate-spin" style={{ color: C.forest }} size={30} />
       </div>
     );
@@ -886,7 +894,10 @@ function PublicBookingPage() {
 
   if (data.property.bookingEnabled === false && !done)
     return (
-      <main className="grid min-h-screen place-items-center p-6" style={{ background: C.page }}>
+      <main
+        className={`grid ${screenHeight} place-items-center p-6`}
+        style={{ background: C.page }}
+      >
         <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
           <h1 className="font-[Fraunces] text-3xl">{data.property.name}</h1>
           <p className="mt-4">{t.errPaused}</p>
@@ -900,7 +911,7 @@ function PublicBookingPage() {
   if (done) {
     return (
       <div
-        className="min-h-screen px-5 py-10 sm:py-16"
+        className={`${screenHeight} px-5 py-10 sm:py-16`}
         style={{ background: C.page, color: C.ink }}
       >
         <div
@@ -1018,7 +1029,10 @@ function PublicBookingPage() {
   }
 
   return (
-    <div className="min-h-screen pb-20" style={{ background: C.page, color: C.ink }}>
+    <div
+      className={`${screenHeight} ${embedded ? "pb-8" : "pb-20"}`}
+      style={{ background: C.page, color: C.ink }}
+    >
       <header className="border-b bg-white/85 backdrop-blur-xl" style={{ borderColor: C.line }}>
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-5 py-4 sm:px-8">
           <div className="min-w-0 flex-1">
@@ -1089,7 +1103,8 @@ function PublicBookingPage() {
                   ? "stay-booking-summary"
                   : "stay-booking-summary-mobile",
               );
-              summary?.scrollIntoView({ behavior: "smooth", block: "start" });
+              if (!summary || !scrollParent(summary.getBoundingClientRect().top + window.scrollY))
+                summary?.scrollIntoView({ behavior: "smooth", block: "start" });
               summary?.focus({ preventScroll: true });
             });
             const start = new Date(`${stay.checkin}T12:00:00Z`);

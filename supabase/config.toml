@@ -88,3 +88,8 @@ verify_jwt = true
 # Explicit owner-only unpaid Checkout creation/expiry, separate from read diagnostics.
 [functions.stripe-checkout-diagnostic]
 verify_jwt = true
+
+# Server-to-server booking feed for the property website's operations tools.
+# OPERATIONS_FEED_TOKEN is checked in the handler; no user JWT is involved.
+[functions.operations-feed]
+verify_jwt = false
