@@ -249,7 +249,12 @@ export function classifyIcalHealth(
 /* ---------- Prisregler (datumstyrda) ---------- */
 
 export type RateRuleKind =
-  "price_override" | "price_multiplier" | "min_stay" | "closed" | "no_arrival" | "no_departure";
+  | "price_override"
+  | "price_multiplier"
+  | "min_stay"
+  | "closed"
+  | "no_arrival"
+  | "no_departure";
 
 export type RateRule = {
   ical_source_id?: string | null;
