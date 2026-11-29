@@ -67,6 +67,7 @@ import {
   isHostedStripeCheckout,
 } from "@/lib/glamping-embed";
 import { useGlampingEmbedFrame } from "@/lib/use-glamping-embed";
+import { copyToClipboard } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/boka/$slug")({
   component: PublicBookingPage,
@@ -975,9 +976,11 @@ function PublicBookingPage() {
                     <button
                       key={row.key}
                       onClick={() => {
-                        navigator.clipboard.writeText(row.value);
-                        setCopied(row.key);
-                        setTimeout(() => setCopied(null), 1500);
+                        void copyToClipboard(row.value).then((ok) => {
+                          if (!ok) return;
+                          setCopied(row.key);
+                          setTimeout(() => setCopied(null), 1500);
+                        });
                       }}
                       className="flex w-full items-center justify-between gap-4 py-3.5 text-left"
                     >
@@ -1003,9 +1006,11 @@ function PublicBookingPage() {
 
             <button
               onClick={() => {
-                navigator.clipboard.writeText(guestUrl!);
-                setCopied("link");
-                setTimeout(() => setCopied(null), 1500);
+                void copyToClipboard(guestUrl!).then((ok) => {
+                  if (!ok) return;
+                  setCopied("link");
+                  setTimeout(() => setCopied(null), 1500);
+                });
               }}
               className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[14px] font-bold text-white transition hover:opacity-90"
               style={{ background: C.forest }}
