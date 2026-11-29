@@ -46,7 +46,7 @@ export function BookkeepingExport({ property }: { property: Property }) {
       ]);
       const bookings = [...new Map([...paid, ...refunded].map((row) => [row.id, row])).values()];
       const rows = bookkeepingRows(bookings, { from, to }, property.accommodation_vat_rate);
-      const blob = new Blob(["﻿" + bookkeepingCsv(rows)], {
+      const blob = new Blob(["\uFEFF" + bookkeepingCsv(rows)], {
         type: "text/csv;charset=utf-8",
       });
       const url = URL.createObjectURL(blob);

@@ -124,7 +124,10 @@ it("exports last month's payments and refunds for the property, each booking onc
     ]);
     expect(mocks.downloads).toEqual([`bokforing-${month.monthStart.slice(0, 7)}.csv`]);
     const csv = await mocks.blobs[0].text();
-    const lines = csv.replace(/^﻿/, "").trim().split(/\r?\n/);
+    const lines = csv
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split(/\r?\n/);
     // Header, one payment, one refund and the total.
     expect(lines).toHaveLength(4);
     expect(lines[1]).toContain("Betalning");
