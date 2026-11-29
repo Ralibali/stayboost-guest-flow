@@ -15,6 +15,49 @@ const optionalArray = (value: unknown, valid: (item: unknown) => boolean) =>
 
 // A successful HTTP status can still carry an obsolete or malformed response.
 // Validate the fields the public pages render before replacing their current state.
+
+export function isGuestReceipt(value: unknown): boolean {
+  if (!record(value) || !record(value.seller)) return false;
+  const seller = value.seller;
+  return (
+    text(value.number) &&
+    text(value.paidAt) &&
+    ["stripe", "swish"].includes(String(value.method)) &&
+    text(seller.legalName) &&
+    text(seller.orgNumber) &&
+    text(seller.vatNumber) &&
+    optionalText(seller.address) &&
+    optionalText(value.buyerName) &&
+    optionalText(value.unitName) &&
+    day(value.checkin) &&
+    day(value.checkout) &&
+    finite(value.total) &&
+    Array.isArray(value.lines) &&
+    value.lines.length > 0 &&
+    value.lines.every(
+      (line) =>
+        record(line) &&
+        ["accommodation", "cleaning", "addon"].includes(String(line.kind)) &&
+        finite(line.amount) &&
+        isVatRate(line.vatRate) &&
+        (line.kind !== "addon" || (text(line.name) && finite(line.quantity))) &&
+        (line.kind !== "accommodation" || finite(line.nights)),
+    ) &&
+    Array.isArray(value.vat) &&
+    value.vat.every(
+      (group) =>
+        record(group) &&
+        isVatRate(group.rate) &&
+        finite(group.gross) &&
+        finite(group.vat) &&
+        finite(group.net),
+    ) &&
+    (value.refund == null ||
+      (record(value.refund) &&
+        ["pending", "refunded"].includes(String(value.refund.status)) &&
+        optionalText(value.refund.at)))
+  );
+}
 export function isGuestResponse(value: unknown): boolean {
   if (!record(value) || !record(value.property)) return false;
   const property = value.property;
@@ -47,6 +90,7 @@ export function isGuestResponse(value: unknown): boolean {
       !optionalText(value.unit.checkin_instructions))
   )
     return false;
+  if (value.receipt != null && !isGuestReceipt(value.receipt)) return false;
   if (value.payment != null) {
     if (!record(value.payment)) return false;
     const payment = value.payment;

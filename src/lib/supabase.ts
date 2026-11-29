@@ -52,6 +52,12 @@ export type Property = {
   chat_button_label: string;
   guest_ai_enabled: boolean;
   guest_ai_instructions: string | null;
+  // Seller details for guest receipts and the bookkeeping export.
+  legal_name?: string | null;
+  org_number?: string | null;
+  vat_number?: string | null;
+  legal_address?: string | null;
+  accommodation_vat_rate?: 0 | 12 | 25;
 };
 
 export type ChatMessage = {

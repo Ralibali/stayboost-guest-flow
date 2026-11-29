@@ -4,6 +4,7 @@ import { guestAccessAllowed, guestAddon, stayPhase } from "../_shared/guest-stay
 import { pendingCheckoutAllowed, resumeCheckout } from "../_shared/guest-checkout.ts";
 import { normalizeStripeSecret } from "../_shared/stripe-config.ts";
 import { projectPropertyGuestInfo } from "../_shared/property-guest-info.ts";
+import { buildReceipt } from "../_shared/receipt.ts";
 
 // Publik gästsida. Tokenen i länken är nyckeln; endast kuraterade fält lämnar servern.
 
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
   const { data, error } = await admin
     .from("bookings")
     .select(
-      "id, external_id, unit_id, property_id, stay_status, guest_name, checkin_date, checkout_date, status, payment_method, payment_status, payment_amount, payment_ref, payment_expires_at, stripe_session_id, unit:units(name, door_code, checkin_instructions), property:properties(name, slug, checkin_time, checkout_time, directions, guest_info_translations, wifi_name, wifi_password, house_rules, contact_phone, swish_number)",
+      "id, external_id, unit_id, property_id, stay_status, guest_name, checkin_date, checkout_date, created_at, status, payment_method, payment_status, payment_amount, payment_ref, payment_expires_at, payment_paid_at, payment_refunded_at, quote_snapshot, stripe_session_id, unit:units(name, door_code, checkin_instructions), property:properties(name, slug, checkin_time, checkout_time, directions, guest_info_translations, wifi_name, wifi_password, house_rules, contact_phone, swish_number, legal_name, org_number, vat_number, legal_address, accommodation_vat_rate)",
     )
     .eq("guest_token", token)
     .maybeSingle();
@@ -110,6 +111,8 @@ Deno.serve(async (req) => {
       wifi_name: access ? property.wifi_name : null,
       wifi_password: access ? property.wifi_password : null,
     },
+    // Built only from the booking-time snapshot and only when it matches the payment.
+    receipt: buildReceipt({ booking: data, unitName: unit?.name ?? null, property }),
     payment: data.payment_status
       ? {
           method: data.payment_method,
