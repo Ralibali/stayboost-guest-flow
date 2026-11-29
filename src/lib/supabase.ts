@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient, type Session } from "@supabase/supab
 import { createContext, useEffect, useState } from "react";
 import type { AddonTranslations, VatRate } from "../../supabase/functions/_shared/addon-content";
 import type { GuestInfoTranslations } from "../../supabase/functions/_shared/property-guest-info";
+import type { CancellationPolicy } from "../../supabase/functions/_shared/cancellation";
 import type {
   UnitGalleryImage,
   UnitTranslations,
@@ -58,6 +59,8 @@ export type Property = {
   vat_number?: string | null;
   legal_address?: string | null;
   accommodation_vat_rate?: 0 | 12 | 25;
+  /** Guest self-cancellation terms; null = guests contact the host. */
+  cancellation_policy?: CancellationPolicy | null;
 };
 
 export type ChatMessage = {
@@ -148,6 +151,10 @@ export type Booking = {
   payment_refund_requested_at: string | null;
   payment_refunded_at: string | null;
   payment_expired_at: string | null;
+  /** Whole SEK refunded when only part of the payment goes back; null = all. */
+  payment_refund_amount?: number | null;
+  /** Set when the guest cancelled on the guest page. */
+  guest_cancelled_at?: string | null;
   stripe_session_id: string | null;
   stripe_payment_intent_id: string | null;
   stripe_refund_id: string | null;

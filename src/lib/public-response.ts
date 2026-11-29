@@ -55,7 +55,41 @@ export function isGuestReceipt(value: unknown): boolean {
     (value.refund == null ||
       (record(value.refund) &&
         ["pending", "refunded"].includes(String(value.refund.status)) &&
-        optionalText(value.refund.at)))
+        optionalText(value.refund.at) &&
+        (value.refund.amount == null || finite(value.refund.amount))))
+  );
+}
+
+const wholeSek = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** What a guest cancellation would do right now (guest-page `cancellation`). */
+export function isGuestCancellation(value: unknown): boolean {
+  if (!record(value) || typeof value.available !== "boolean") return false;
+  if (!value.available)
+    return ["disabled", "not_direct", "not_confirmed", "too_late", "payment_state"].includes(
+      String(value.reason),
+    );
+  return (
+    Number.isSafeInteger(value.daysBefore) &&
+    wholeSek(value.refundPercent) &&
+    value.refundPercent <= 100 &&
+    wholeSek(value.refundAmount) &&
+    wholeSek(value.paidAmount) &&
+    value.refundAmount <= value.paidAmount &&
+    typeof value.protection === "boolean" &&
+    typeof value.protectionApplies === "boolean" &&
+    wholeSek(value.retainedProtectionFee) &&
+    ["stripe", "swish", "none"].includes(String(value.method)) &&
+    (value.protectionMinDays === null || wholeSek(value.protectionMinDays)) &&
+    Array.isArray(value.tiers) &&
+    value.tiers.every(
+      (tier) =>
+        record(tier) &&
+        wholeSek(tier.minDays) &&
+        wholeSek(tier.refundPercent) &&
+        tier.refundPercent <= 100,
+    )
   );
 }
 export function isGuestResponse(value: unknown): boolean {
@@ -78,10 +112,13 @@ export function isGuestResponse(value: unknown): boolean {
       "wifi_password",
       "house_rules",
       "contact_phone",
+      "contact_email",
       "swish_number",
     ].every((field) => optionalText(property[field]))
   )
     return false;
+  if (value.cancellation != null && !isGuestCancellation(value.cancellation)) return false;
+  if (!optionalText(value.guestCancelledAt)) return false;
   if (
     value.unit != null &&
     (!record(value.unit) ||
@@ -99,7 +136,8 @@ export function isGuestResponse(value: unknown): boolean {
       !["none", "swish", "stripe"].includes(String(payment.method)) ||
       (payment.amount != null && !finite(payment.amount)) ||
       !optionalText(payment.ref) ||
-      !optionalText(payment.expiresAt)
+      !optionalText(payment.expiresAt) ||
+      (payment.refundAmount != null && !finite(payment.refundAmount))
     )
       return false;
   }

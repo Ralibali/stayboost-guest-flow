@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Property } from "./supabase";
 import type { GuestInfoTranslations } from "../../supabase/functions/_shared/property-guest-info";
+import {
+  parseCancellationPolicy,
+  type CancellationPolicy,
+} from "../../supabase/functions/_shared/cancellation";
 
 export type PropertyGuestInfoSnapshot = {
   directions: string | null;
@@ -64,10 +68,41 @@ export function receiptDetailsIssue(property: Property): string | null {
   return null;
 }
 
+/** The guest self-cancellation terms; absent until their migration exists. */
+export function cancellationPolicyPatch(property: Property): {
+  cancellation_policy?: CancellationPolicy | null;
+} {
+  if (!Object.hasOwn(property, "cancellation_policy")) return {};
+  return { cancellation_policy: parseCancellationPolicy(property.cancellation_policy) };
+}
+
+/** Why the terms as edited cannot be saved, in words for the owner. */
+export function cancellationPolicyIssue(property: Property): string | null {
+  const policy = property.cancellation_policy;
+  if (!Object.hasOwn(property, "cancellation_policy") || policy == null) return null;
+  if (parseCancellationPolicy(policy)) return null;
+  const tiers = Array.isArray(policy.tiers) ? policy.tiers : [];
+  if (!tiers.length)
+    return "Avbokning: lägg till minst en nivå för återbetalning, eller stäng av självavbokning.";
+  const whole = (value: unknown, max: number) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
+  if (
+    tiers.some((tier) => !whole(tier.minDays, 365)) ||
+    !whole(policy.protection?.minDays ?? 0, 365)
+  )
+    return "Avbokning: antal dagar ska vara ett heltal mellan 0 och 365.";
+  if (tiers.some((tier) => !whole(tier.refundPercent, 100)))
+    return "Avbokning: återbetalningen ska vara ett heltal mellan 0 och 100 %.";
+  if (new Set(tiers.map((tier) => tier.minDays)).size !== tiers.length)
+    return "Avbokning: två nivåer har samma antal dagar. Ändra eller ta bort en av dem.";
+  return "Avbokning: kontrollera villkoren. Högst sex nivåer kan anges.";
+}
+
 /** Only fields edited by this Settings form; separate editors keep their own save boundaries. */
 export function propertySettingsPatch(property: Property) {
   return {
     ...receiptDetailsPatch(property),
+    ...cancellationPolicyPatch(property),
     name: property.name,
     checkin_time: property.checkin_time,
     checkout_time: property.checkout_time,

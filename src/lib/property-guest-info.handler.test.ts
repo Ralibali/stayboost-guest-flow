@@ -6,6 +6,15 @@ import * as guestCheckout from "../../supabase/functions/_shared/guest-checkout"
 import { normalizeStripeSecret } from "../../supabase/functions/_shared/stripe-config";
 import { projectPropertyGuestInfo } from "../../supabase/functions/_shared/property-guest-info";
 import { isGuestResponse } from "./public-response";
+import * as receipt from "../../supabase/functions/_shared/receipt";
+import * as cancellation from "../../supabase/functions/_shared/cancellation";
+import * as cancellationEmail from "../../supabase/functions/_shared/cancellation-email";
+import * as emailProvider from "../../supabase/functions/_shared/email-provider";
+import * as stripe from "../../supabase/functions/_shared/stripe";
+import * as lifecycle from "../../supabase/functions/_shared/payment-lifecycle";
+import * as refundFlow from "../../supabase/functions/_shared/stripe-refund-flow";
+import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
+import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 
 const token = "abc123".repeat(4);
 const source = readFileSync(
@@ -76,7 +85,16 @@ function runtime(patch: Record<string, unknown> = {}) {
     ...guestStay,
     ...guestCheckout,
     normalizeStripeSecret,
+    stripeConfigForProperty,
     projectPropertyGuestInfo,
+    ...receipt,
+    ...cancellation,
+    ...cancellationEmail,
+    ...emailProvider,
+    appBaseUrl,
+    ...stripe,
+    ...lifecycle,
+    ...refundFlow,
   };
   let handler!: (request: Request) => Promise<Response>;
   new Function("Deno", ...Object.keys(bindings), code)(

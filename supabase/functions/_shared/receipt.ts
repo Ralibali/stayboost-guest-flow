@@ -36,7 +36,8 @@ export type Receipt = {
   lines: ReceiptLine[];
   vat: ReceiptVatGroup[];
   total: number;
-  refund: { status: "pending" | "refunded"; at: string | null } | null;
+  /** amount: whole SEK returned, which can be part of the total. */
+  refund: { status: "pending" | "refunded"; at: string | null; amount: number } | null;
 };
 
 export type ReceiptBooking = {
@@ -50,6 +51,7 @@ export type ReceiptBooking = {
   payment_ref: string | null;
   payment_paid_at: string | null;
   payment_refunded_at?: string | null;
+  payment_refund_amount?: number | null;
   quote_snapshot: unknown;
 };
 
@@ -149,6 +151,16 @@ export function snapshotLines(
   return { lines, total };
 }
 
+/** A stored partial amount, or the whole payment. */
+function refundedKronor(partial: number | null | undefined, paid: number): number {
+  return typeof partial === "number" &&
+    Number.isSafeInteger(partial) &&
+    partial > 0 &&
+    partial < paid
+    ? partial
+    : paid;
+}
+
 export function buildReceipt(input: {
   booking: ReceiptBooking;
   unitName: string | null;
@@ -187,6 +199,7 @@ export function buildReceipt(input: {
         : {
             status: status === "refunded" ? "refunded" : "pending",
             at: text(booking.payment_refunded_at),
+            amount: refundedKronor(booking.payment_refund_amount, amount),
           },
   };
 }

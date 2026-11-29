@@ -7,6 +7,7 @@ import {
   persistStripeRefund,
   stripeEventLedgerPatch,
   supabasePaymentStore,
+  refundAmountSek,
 } from "../_shared/payment-lifecycle.ts";
 
 // Verifierade Stripe-events, återförsökbar audit-ledger och atomära state-övergångar.
@@ -132,11 +133,13 @@ Deno.serve(async (req) => {
       throw new PaymentTransitionError("booking_metadata_mismatch", 400);
     if (refund.metadata.payment_ref !== booking.payment_ref)
       throw new PaymentTransitionError("payment_ref_mismatch", 400);
+    // A partial refund (guest cancellation under the terms) carries its own amount.
+    const expectedRefund = refundAmountSek(booking);
     if (
       refund.currency !== "sek" ||
       !Number.isSafeInteger(refund.amount) ||
-      booking.payment_amount === null ||
-      refund.amount !== Math.round(booking.payment_amount * 100)
+      expectedRefund === null ||
+      refund.amount !== Math.round(expectedRefund * 100)
     ) {
       throw new PaymentTransitionError("refund_amount_mismatch", 400);
     }

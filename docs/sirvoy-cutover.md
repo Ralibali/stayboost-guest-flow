@@ -18,7 +18,18 @@ anslutning och verkliga provflöden innan Sirvoy stängs.
    Standardmallen för incheckning använder SMS. Anslut SMS-tjänsten eller ändra
    aktiva SMS-mallar till endast mejl i **Gästresa**. Det sker ingen automatisk
    ersättning av SMS med mejl; startkontrollen visar vilka kanalanslutningar som återstår.
-5. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
+5. Fyll i **Kvitton och moms** (företagsnamn, organisations- och
+   momsregistreringsnummer) så att gäster som betalat får ett kvitto på
+   gästsidan. Samma uppgifter används i **Intäkter → Export till bokföringen**.
+6. Slå på **Avbokning** i **Inställningar** och ange samma villkor som på
+   hemsidan, för Bergs Slussar minst 6 dagar före ankomst 100 % och minst 3 dagar
+   50 %. Säljs avbokningsskydd: lägg upp det som tillval, välj det under
+   Avbokning och ange till och med hur många dagar före ankomst det gäller och om
+   skyddets pris återbetalas. Gäster som bokat direkt kan sedan avboka själva på
+   gästsidan; kort återbetalas automatiskt, Swish hamnar under ”Behöver åtgärd”
+   med beloppet. Villkoren följer med varje ny bokning. Sjukdom och andra
+   undantag hanteras som förut: avboka och återbetala från bokningen.
+7. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
    leveransplan **Varje morgon**. Antalet gäller portioner per morgon. Leveranser
    skapas från dagen efter ankomst till och med avresedagen. Alla leveransdagar
    måste ligga inom tillvalets säsong. Äldre köp ändras inte när katalogen ändras.

@@ -19,6 +19,8 @@ import {
   type VatRate,
 } from "../../../supabase/functions/_shared/addon-content";
 import type { Receipt } from "../../../supabase/functions/_shared/receipt";
+import type { CancellationQuote } from "../../../supabase/functions/_shared/cancellation";
+import { GuestCancellation, fill } from "@/components/guest/GuestCancellation";
 
 export const Route = createFileRoute("/g/$token")({
   component: GuestPage,
@@ -68,6 +70,7 @@ type GuestData = {
     house_rules: string | null;
     guestInfoTranslations?: GuestInfoTranslations;
     contact_phone: string | null;
+    contact_email?: string | null;
     swish_number: string | null;
   };
   payment: {
@@ -77,8 +80,12 @@ type GuestData = {
     ref: string | null;
     expiresAt: string | null;
     canResume: boolean;
+    /** Whole SEK being or already returned. */
+    refundAmount?: number | null;
   } | null;
   receipt?: Receipt | null;
+  cancellation?: CancellationQuote | null;
+  guestCancelledAt?: string | null;
 };
 
 function GuestPage() {
@@ -342,6 +349,18 @@ function GuestPage() {
         )}
         {(cancelled || expired) && (
           <Status title={expired ? t.expired : t.cancelled}>
+            {data.guestCancelledAt && (
+              <p className="mb-2">
+                {fill(t.cancelledOn, {
+                  date: new Date(data.guestCancelledAt).toLocaleDateString(locale, {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "Europe/Stockholm",
+                  }),
+                })}
+              </p>
+            )}
             <p>{t.expiredBody}</p>
             {p.slug && (
               <a
@@ -355,10 +374,27 @@ function GuestPage() {
         )}
         {payment?.status === "refund_pending" && (
           <Status title={t.refundPending}>
-            <p>{t.refundPendingBody}</p>
+            {payment.refundAmount != null && (
+              <p className="mb-2 font-semibold">
+                {fill(t.refundOnWay, {
+                  amount: `${payment.refundAmount.toLocaleString(locale)} kr`,
+                })}
+              </p>
+            )}
+            <p>{payment.method === "stripe" ? t.refundToCard : t.refundPendingBody}</p>
           </Status>
         )}
-        {payment?.status === "refunded" && <Status title={t.refunded} />}
+        {payment?.status === "refunded" && (
+          <Status title={t.refunded}>
+            {payment.refundAmount != null && (
+              <p>
+                {fill(t.refundDone, {
+                  amount: `${payment.refundAmount.toLocaleString(locale)} kr`,
+                })}
+              </p>
+            )}
+          </Status>
+        )}
         {payment?.status === "paid" && !cancelled && (
           <Status title={t.paid}>
             <p>{t.paidBody}</p>
@@ -548,6 +584,19 @@ function GuestPage() {
         )}
         {guestInfo.directions && <Section title={t.directions}>{guestInfo.directions}</Section>}
         {guestInfo.house_rules && <Section title={t.houseRules}>{guestInfo.house_rules}</Section>}
+        {!cancelled && !expired && data.cancellation && (
+          <GuestCancellation
+            quote={data.cancellation}
+            lang={lang}
+            token={token}
+            endpoint={endpoint}
+            onCancelled={() => {
+              setPolls((value) => value + 1);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onChanged={() => setPolls((value) => value + 1)}
+          />
+        )}
         {p.contact_phone && (
           <a
             href={`tel:${p.contact_phone.replace(/\s/g, "")}`}
@@ -559,6 +608,23 @@ function GuestPage() {
                 {t.contact}
               </span>
               <span className="text-[16px] font-medium">{p.contact_phone}</span>
+            </span>
+            <span className="text-[18px]" style={{ color: C.muted }}>
+              →
+            </span>
+          </a>
+        )}
+        {p.contact_email && (
+          <a
+            href={`mailto:${p.contact_email}`}
+            className={`${p.contact_phone ? "" : "mt-10 border-t "}flex items-center justify-between border-b py-4`}
+            style={{ borderColor: C.line }}
+          >
+            <span>
+              <span className="block text-[12px]" style={{ color: C.muted }}>
+                {t.contact}
+              </span>
+              <span className="text-[16px] font-medium">{p.contact_email}</span>
             </span>
             <span className="text-[18px]" style={{ color: C.muted }}>
               →
@@ -674,7 +740,16 @@ function ReceiptCard({ receipt, lang }: { receipt: Receipt; lang: Lang }) {
       </p>
       {receipt.refund && (
         <p className="mt-3 font-semibold">
-          {receipt.refund.status === "refunded" ? t.receiptRefunded : t.receiptRefundPending}
+          {receipt.refund.amount != null && receipt.refund.amount < receipt.total
+            ? fill(
+                receipt.refund.status === "refunded"
+                  ? t.receiptRefundedAmount
+                  : t.receiptRefundPendingAmount,
+                { amount: kronor(receipt.refund.amount) },
+              )
+            : receipt.refund.status === "refunded"
+              ? t.receiptRefunded
+              : t.receiptRefundPending}
         </p>
       )}
       <button

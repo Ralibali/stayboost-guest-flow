@@ -1,5 +1,6 @@
 import { BookingEditor } from "@/components/app/BookingEditor";
 import { ImportedPaymentPanel } from "@/components/app/ImportedPaymentPanel";
+import { RefundForm } from "@/components/app/RefundForm";
 import { SirvoyCalendarPanel } from "@/components/app/SirvoyCalendarPanel";
 import {
   formatSirvoyDecimal,
@@ -87,19 +88,23 @@ type PaymentAction =
   | "request_swish_refund"
   | "confirm_swish_refunded";
 
-async function invokePaymentAction(bookingId: string, action: PaymentAction) {
+async function invokePaymentAction(
+  bookingId: string,
+  action: PaymentAction,
+  amount: number | null = null,
+) {
   if (!supabase) return { error: "Supabase är inte konfigurerat." };
   const { data, error } = await supabase.functions.invoke("payment-action", {
-    body: { bookingId, action },
+    body: { bookingId, action, ...(amount === null ? {} : { amount }) },
   });
   const payload = data as { error?: string } | null;
   return { error: payload?.error ?? error?.message ?? null };
 }
 
-async function invokeStripeRefund(bookingId: string) {
+async function invokeStripeRefund(bookingId: string, amount: number | null = null) {
   if (!supabase) return { error: "Supabase är inte konfigurerat." };
   const { data, error } = await supabase.functions.invoke("stripe-refund", {
-    body: { bookingId },
+    body: { bookingId, ...(amount === null ? {} : { amount }) },
   });
   const payload = data as { detail?: string; error?: string } | null;
   return { error: payload?.detail ?? payload?.error ?? error?.message ?? null };
@@ -620,7 +625,10 @@ function BookingCard({
   const [messagesError, setMessagesError] = useState("");
   const [editing, setEditing] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [refunding, setRefunding] = useState<"stripe" | "swish" | null>(null);
   const paymentLock = useRef(false);
+  // The amount a refund returns: a stored part of the payment, or all of it.
+  const refundAmount = b.payment_refund_amount ?? b.payment_amount;
   const external = ["ical", "sirvoy", "channex"].includes(b.source);
   const sourceCalendar = isSirvoyCalendarBooking(b);
   const documentary = matchingSirvoyValues(b, sourceValues);
@@ -646,15 +654,18 @@ function BookingCard({
     };
   }, [expanded, b.id, b.updated_at]);
 
-  const runPaymentAction = async (action: PaymentAction) => {
+  const runPaymentAction = async (action: PaymentAction, amount: number | null = null) => {
     if (paymentLock.current || sourceCalendar) return;
     paymentLock.current = true;
     setPaymentBusy(true);
     onError(null);
     try {
-      const result = await invokePaymentAction(b.id, action);
+      const result = await invokePaymentAction(b.id, action, amount);
       if (result.error) onError(result.error);
-      else onChanged();
+      else {
+        setRefunding(null);
+        onChanged();
+      }
     } catch {
       onError("Ingen kontakt med servern. Uppdatera bokningen innan du försöker igen.");
     } finally {
@@ -663,15 +674,18 @@ function BookingCard({
     }
   };
 
-  const refundStripe = async () => {
+  const refundStripe = async (amount: number | null = null) => {
     if (paymentLock.current || sourceCalendar) return;
     paymentLock.current = true;
     setPaymentBusy(true);
     onError(null);
     try {
-      const result = await invokeStripeRefund(b.id);
+      const result = await invokeStripeRefund(b.id, amount);
       if (result.error) onError(`Återbetalningen misslyckades: ${result.error}`);
-      else onChanged();
+      else {
+        setRefunding(null);
+        onChanged();
+      }
     } catch {
       onError(
         "Ingen kontakt med servern. Kontrollera återbetalningens status innan du försöker igen.",
@@ -712,7 +726,9 @@ function BookingCard({
             ) : (
               <SourceBadge source={b.source} />
             )}
-            {b.status === "cancelled" && <Badge tone="red">Avbokad</Badge>}
+            {b.status === "cancelled" && (
+              <Badge tone="red">{b.guest_cancelled_at ? "Avbokad av gästen" : "Avbokad"}</Badge>
+            )}
             {b.stay_status && b.stay_status !== "expected" && (
               <Badge tone="green">{STAY_STATUS[b.stay_status]}</Badge>
             )}
@@ -826,11 +842,33 @@ function BookingCard({
                   </p>
                 )}
 
+              {b.guest_cancelled_at && (
+                <p className="rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900">
+                  Gästen avbokade{" "}
+                  {new Date(b.guest_cancelled_at).toLocaleString("sv-SE", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: PROPERTY_TIME_ZONE,
+                  })}{" "}
+                  via gästsidan enligt avbokningsvillkoren.{" "}
+                  {b.payment_status === "paid" && b.payment_amount
+                    ? `Ingen återbetalning – ni behåller ${fmtKr(b.payment_amount)}.`
+                    : b.payment_status === "refunded" && refundAmount
+                      ? `${fmtKr(refundAmount)} av ${fmtKr(b.payment_amount ?? refundAmount)} är återbetalt.`
+                      : b.payment_status === "refund_pending" && refundAmount
+                        ? `${fmtKr(refundAmount)} av ${fmtKr(b.payment_amount ?? refundAmount)} ska återbetalas.`
+                        : ""}
+                </p>
+              )}
+
               {!sourceCalendar &&
                 b.payment_status === "refund_pending" &&
                 b.payment_method === "swish" && (
                   <p className="rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[11px] text-red-800">
-                    Återbetalning väntar. Swisha tillbaka beloppet först och bekräfta därefter i
+                    Återbetalning väntar. Swisha tillbaka{" "}
+                    {refundAmount ? fmtKr(refundAmount) : "beloppet"} först och bekräfta därefter i
                     systemet.
                   </p>
                 )}
@@ -919,54 +957,42 @@ function BookingCard({
 
                 {!sourceCalendar &&
                   b.payment_status === "paid" &&
-                  b.payment_method === "stripe" && (
+                  (b.payment_method === "stripe" || b.payment_method === "swish") &&
+                  !refunding && (
                     <button
-                      onClick={async () => {
-                        const amount = b.payment_amount
-                          ? ` ${b.payment_amount.toLocaleString("sv-SE")} kr`
-                          : "";
-                        if (
-                          !window.confirm(
-                            `Återbetala${amount} till ${b.guest_name ?? "gästen"}? Pengarna skickas tillbaka automatiskt via Stripe.`,
-                          )
-                        )
-                          return;
-                        await refundStripe();
-                      }}
+                      onClick={() => setRefunding(b.payment_method as "stripe" | "swish")}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2 text-[11px] font-bold text-[color:var(--ink)]/65 hover:border-black/20"
                     >
-                      <RotateCcw size={13} /> Återbetala via Stripe
+                      <RotateCcw size={13} />{" "}
+                      {b.payment_method === "stripe"
+                        ? "Återbetala via Stripe"
+                        : "Starta Swish-återbetalning"}
                     </button>
                   )}
 
-                {!sourceCalendar && b.payment_status === "paid" && b.payment_method === "swish" && (
-                  <button
-                    onClick={async () => {
-                      const amount = b.payment_amount
-                        ? ` ${b.payment_amount.toLocaleString("sv-SE")} kr`
-                        : "";
-                      if (
-                        !window.confirm(
-                          `Starta återbetalning${amount} till ${b.guest_name ?? "gästen"}? Status blir ”återbetalning krävs” tills du faktiskt har swishat tillbaka och bekräftat det.`,
-                        )
-                      )
-                        return;
-                      await runPaymentAction("request_swish_refund");
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2 text-[11px] font-bold text-[color:var(--ink)]/65 hover:border-black/20"
-                  >
-                    <RotateCcw size={13} /> Starta Swish-återbetalning
-                  </button>
+                {!sourceCalendar && b.payment_status === "paid" && refunding && (
+                  <RefundForm
+                    booking={b}
+                    method={refunding}
+                    busy={paymentBusy}
+                    onClose={() => setRefunding(null)}
+                    onSubmit={(amount) =>
+                      refunding === "stripe"
+                        ? refundStripe(amount)
+                        : runPaymentAction("request_swish_refund", amount)
+                    }
+                  />
                 )}
 
                 {!sourceCalendar &&
                   b.payment_status === "refund_pending" &&
                   b.payment_method === "stripe" && (
                     <button
-                      onClick={refundStripe}
+                      onClick={() => refundStripe()}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-red-800"
                     >
                       <RotateCcw size={13} /> Slutför Stripe-återbetalning
+                      {refundAmount ? ` · ${fmtKr(refundAmount)}` : ""}
                     </button>
                   )}
 
@@ -977,7 +1003,7 @@ function BookingCard({
                       onClick={async () => {
                         if (
                           !window.confirm(
-                            `Bekräfta endast om du redan har swishat tillbaka pengarna till ${b.guest_name ?? "gästen"}.`,
+                            `Bekräfta endast om du redan har swishat tillbaka ${refundAmount ? fmtKr(refundAmount) : "pengarna"} till ${b.guest_name ?? "gästen"}.`,
                           )
                         )
                           return;
@@ -986,6 +1012,7 @@ function BookingCard({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-red-800"
                     >
                       <Check size={13} /> Jag har swishat tillbaka
+                      {refundAmount ? ` ${fmtKr(refundAmount)}` : ""}
                     </button>
                   )}
 

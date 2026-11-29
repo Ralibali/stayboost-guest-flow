@@ -150,14 +150,36 @@ describe("guest receipts", () => {
         unitName: null,
         property,
       })?.refund,
-    ).toEqual({ status: "refunded", at: "2026-12-01T10:00:00.000Z" });
+    ).toEqual({ status: "refunded", at: "2026-12-01T10:00:00.000Z", amount: 4926 });
     expect(
       buildReceipt({
         booking: booking({ payment_status: "refund_pending" }),
         unitName: null,
         property,
       })?.refund,
-    ).toEqual({ status: "pending", at: null });
+    ).toEqual({ status: "pending", at: null, amount: 4926 });
+  });
+
+  it("shows a partial refund as the amount actually returned", () => {
+    expect(
+      buildReceipt({
+        booking: booking({
+          payment_status: "refunded",
+          payment_refunded_at: "2026-12-01T10:00:00.000Z",
+          payment_refund_amount: 2463,
+        }),
+        unitName: null,
+        property,
+      })?.refund,
+    ).toEqual({ status: "refunded", at: "2026-12-01T10:00:00.000Z", amount: 2463 });
+    // A stored amount that is not below the payment means the whole payment.
+    expect(
+      buildReceipt({
+        booking: booking({ payment_status: "refund_pending", payment_refund_amount: 4926 }),
+        unitName: null,
+        property,
+      })?.refund?.amount,
+    ).toBe(4926);
   });
 
   it("suggests the VAT number from the organisation number", () => {

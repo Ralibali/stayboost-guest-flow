@@ -1,7 +1,12 @@
 import { PartyPricing } from "@/components/app/PartyPricing";
 import { UnitContentEditor } from "@/components/app/UnitContentEditor";
 import { PropertyGuestInfoEditor } from "@/components/app/PropertyGuestInfoEditor";
-import { propertySettingsPatch, receiptDetailsIssue } from "@/lib/property-guest-info-save";
+import {
+  cancellationPolicyIssue,
+  propertySettingsPatch,
+  receiptDetailsIssue,
+} from "@/lib/property-guest-info-save";
+import { CancellationTermsEditor } from "@/components/app/CancellationTermsEditor";
 import { suggestedVatNumber } from "../../../supabase/functions/_shared/receipt";
 import { projectUnitContent } from "../../../supabase/functions/_shared/unit-content";
 import { SUPABASE_URL } from "@/lib/supabase-config";
@@ -91,7 +96,7 @@ function SettingsPage() {
       return;
     }
     patch.booking_terms_url = termsUrl;
-    const receiptIssue = receiptDetailsIssue(form);
+    const receiptIssue = receiptDetailsIssue(form) ?? cancellationPolicyIssue(form);
     if (receiptIssue) {
       setActionError(receiptIssue);
       return;
@@ -379,6 +384,15 @@ function SettingsPage() {
               under Tillval.
             </p>
           </div>
+        )}
+        {Object.hasOwn(form, "cancellation_policy") && (
+          <CancellationTermsEditor
+            propertyId={form.id}
+            policy={form.cancellation_policy ?? null}
+            onChange={(cancellation_policy) =>
+              setForm((f) => (f ? { ...f, cancellation_policy } : f))
+            }
+          />
         )}
         <button onClick={save} className="btn-primary !rounded-xl !px-5 !py-2.5 text-[14px]">
           {saved ? "✓ Sparat" : "Spara anläggningen"}

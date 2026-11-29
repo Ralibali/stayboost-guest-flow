@@ -503,6 +503,16 @@ Deno.serve(async (req) => {
       ? ` · Tillval: ${pricedAddons.map((p) => `${p.addon.name}×${p.quantity}`).join(", ")}`
       : "";
 
+    // The cancellation terms in force now are the ones this guest books under
+    // (validated by the database). Read separately so a database without the
+    // setting still takes bookings.
+    const { data: termsRow, error: termsError } = await admin
+      .from("properties")
+      .select("cancellation_policy")
+      .eq("id", property.id)
+      .maybeSingle();
+    const cancellationPolicy = (!termsError && termsRow?.cancellation_policy) || null;
+
     const { data: booking, error } = await admin
       .from("bookings")
       .insert({
@@ -526,6 +536,7 @@ Deno.serve(async (req) => {
             url: sanitizedHttpsUrl(property.booking_terms_url),
             acceptedAt: new Date().toISOString(),
           },
+          cancellationPolicy,
           party: party ?? { adults: guests, childrenAges: [] },
           partyPricingEnabled: unit.party_pricing_enabled === true,
           ...quote,

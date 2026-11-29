@@ -41,7 +41,8 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await userClient.auth.getUser();
   if (userError || !userData?.user) return json({ error: "unauthorized" }, 401);
 
-  let body: { bookingId?: string; action?: Action };
+  // `amount` (whole SEK) refunds part of a Swish payment; omitted = the full payment.
+  let body: { bookingId?: string; action?: Action; amount?: number | null };
   try {
     body = await req.json();
   } catch {
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
       booking.id,
       body.action,
       new Date().toISOString(),
+      body.action === "request_swish_refund" ? { refundAmount: body.amount ?? null } : {},
     );
     // Binding can win after the ownership read above. The atomic transition
     // returns the session it actually cancelled; close that session as well.

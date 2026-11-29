@@ -132,13 +132,32 @@ export async function retrieveRefund(
 }
 
 /** Full refund med stabil idempotency key så nätverks-/DB-retries inte kan dubbla utbetalningen. */
-export async function createFullRefund(params: {
+export function createFullRefund(params: {
   secretKey: string;
   paymentIntentId: string;
   idempotencyKey: string;
   metadata?: Record<string, string>;
 }): Promise<StripeRefund> {
+  return createRefund(params);
+}
+
+/**
+ * Refund the whole payment, or `amountOre` of it. The Idempotency-Key must be
+ * stable for the amount, so a retry can never refund twice or a different sum.
+ */
+export async function createRefund(params: {
+  secretKey: string;
+  paymentIntentId: string;
+  idempotencyKey: string;
+  metadata?: Record<string, string>;
+  amountOre?: number;
+}): Promise<StripeRefund> {
   const body = new URLSearchParams({ payment_intent: params.paymentIntentId });
+  if (params.amountOre !== undefined) {
+    if (!Number.isSafeInteger(params.amountOre) || params.amountOre < 1)
+      throw new Error("Ogiltigt återbetalningsbelopp");
+    body.set("amount", String(params.amountOre));
+  }
   for (const [key, value] of Object.entries(params.metadata ?? {})) {
     body.set(`metadata[${key}]`, value);
   }

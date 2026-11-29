@@ -5,8 +5,9 @@ import { fetchAllRows } from "@/lib/operator-bookings";
 import { propertyMidnight, propertyMonth } from "@/lib/property-dates";
 import { supabase, type Property } from "@/lib/supabase";
 
-const COLUMNS =
-  "id, guest_name, checkin_date, checkout_date, payment_method, payment_status, payment_amount, payment_ref, payment_paid_at, payment_refunded_at, quote_snapshot, unit:units(name)";
+// Every column, so the export also works before newer columns (such as a
+// partial refund amount) exist in the database.
+const COLUMNS = "*, unit:units(name)";
 
 /** Monthly payments and refunds with VAT per rate, as a CSV for the bookkeeping. */
 export function BookkeepingExport({ property }: { property: Property }) {
