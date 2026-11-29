@@ -44,7 +44,7 @@ export function filterBookings(bookings: Booking[], f: BookingFilters): Booking[
 }
 
 /** RFC 4180-kompatibel CSV-cell. */
-function csvCell(v: unknown): string {
+export function csvCell(v: unknown): string {
   const raw = v == null ? "" : String(v);
   // Guest-controlled strings must remain text when Excel opens the export.
   // Numeric values retain their numeric representation, including negative amounts.

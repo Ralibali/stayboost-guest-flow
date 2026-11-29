@@ -24,6 +24,7 @@ import {
 import { supabase, useProperty, useSession, type Booking } from "@/lib/supabase";
 import { bookingValueInWindow, fetchAllRows, occupiedUnitNights } from "@/lib/operator-bookings";
 import { propertyDay, propertyDateLabel, shiftPropertyDay } from "@/lib/property-dates";
+import { BookkeepingExport } from "@/components/app/BookkeepingExport";
 
 export const Route = createFileRoute("/app/intakter")({
   component: RevenuePage,
@@ -388,6 +389,7 @@ function RevenuePage() {
           </p>
         </section>
       </div>
+      <BookkeepingExport property={property} />
     </div>
   );
 }
