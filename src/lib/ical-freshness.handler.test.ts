@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
 import * as freshness from "../../supabase/functions/_shared/ical-freshness";
 import * as pricing from "../../supabase/functions/_shared/pricing";
 import * as rules from "../../supabase/functions/_shared/rate-rules";
@@ -133,6 +134,7 @@ function fixture(feeds: Row[] = []) {
     appBaseUrl,
     normalizeGuestPhone,
     stockholmDay,
+    ...discount,
     collectPages,
     sanitizedHttpsUrl,
     channelInventoryFresh,

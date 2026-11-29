@@ -127,6 +127,7 @@ const strings = {
     cancelledOn: "Du avbokade {date}.",
     refundOnWay: "{amount} återbetalas till dig.",
     refundDone: "{amount} har återbetalats till dig.",
+    discountLine: "Rabattkod {code}",
   },
   en: {
     welcome: "Welcome to",
@@ -254,6 +255,7 @@ const strings = {
     cancelledOn: "You cancelled on {date}.",
     refundOnWay: "{amount} is being refunded to you.",
     refundDone: "{amount} has been refunded to you.",
+    discountLine: "Discount code {code}",
   },
   de: {
     welcome: "Willkommen bei",
@@ -389,6 +391,7 @@ const strings = {
     cancelledOn: "Sie haben am {date} storniert.",
     refundOnWay: "{amount} werden Ihnen erstattet.",
     refundDone: "{amount} wurden Ihnen erstattet.",
+    discountLine: "Rabattcode {code}",
   },
   da: {
     welcome: "Velkommen til",
@@ -521,6 +524,7 @@ const strings = {
     cancelledOn: "Du afbestilte den {date}.",
     refundOnWay: "{amount} tilbagebetales til dig.",
     refundDone: "{amount} er tilbagebetalt til dig.",
+    discountLine: "Rabatkode {code}",
   },
   no: {
     welcome: "Velkommen til",
@@ -652,6 +656,7 @@ const strings = {
     cancelledOn: "Du avbestilte {date}.",
     refundOnWay: "{amount} tilbakebetales til deg.",
     refundDone: "{amount} er tilbakebetalt til deg.",
+    discountLine: "Rabattkode {code}",
   },
 } satisfies Record<Lang, Record<string, string>>;
 

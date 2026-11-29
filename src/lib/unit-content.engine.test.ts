@@ -3,6 +3,7 @@ import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe
 import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 import { expect, it } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
 import { projectUnitContent } from "../../supabase/functions/_shared/unit-content";
 import { projectAddonContent } from "../../supabase/functions/_shared/addon-content";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
@@ -101,6 +102,7 @@ it("the actual booking GET publishes complete content only through its explicit 
     createClient: () => client,
     collectPages,
     stockholmDay,
+    ...discount,
     sanitizedHttpsUrl,
     channelInventoryFresh,
     icalUnitFresh,

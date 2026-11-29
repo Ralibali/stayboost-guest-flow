@@ -37,10 +37,11 @@ export function isGuestReceipt(value: unknown): boolean {
     value.lines.every(
       (line) =>
         record(line) &&
-        ["accommodation", "cleaning", "addon"].includes(String(line.kind)) &&
+        ["accommodation", "cleaning", "addon", "discount"].includes(String(line.kind)) &&
         finite(line.amount) &&
         isVatRate(line.vatRate) &&
         (line.kind !== "addon" || (text(line.name) && finite(line.quantity))) &&
+        (line.kind !== "discount" || (text(line.code) && line.amount < 0)) &&
         (line.kind !== "accommodation" || finite(line.nights)),
     ) &&
     Array.isArray(value.vat) &&
@@ -178,7 +179,8 @@ export function isBookingEngineResponse(value: unknown): boolean {
     !optionalText(property.contactPhone) ||
     (property.acceptsInquiries !== undefined && typeof property.acceptsInquiries !== "boolean") ||
     !optionalText(property.swishNumber) ||
-    typeof property.stripeAvailable !== "boolean"
+    typeof property.stripeAvailable !== "boolean" ||
+    (property.discountCodes !== undefined && typeof property.discountCodes !== "boolean")
   )
     return false;
   return (

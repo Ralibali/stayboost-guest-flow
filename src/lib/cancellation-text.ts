@@ -1,0 +1,38 @@
+import type { Lang } from "./boka-i18n";
+import { getGuestStrings } from "./guest-i18n";
+import type { CancellationQuote } from "../../supabase/functions/_shared/cancellation";
+
+/** Replaces {name} placeholders in a translated text. */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in values ? String(values[key]) : match,
+  );
+}
+
+export function dayCount(lang: Lang, days: number): string {
+  const t = getGuestStrings(lang);
+  return days === 1 ? t.dayOne : fill(t.dayMany, { n: days });
+}
+
+/** The terms the guest booked under, as short lines. */
+export function cancellationTermLines(
+  quote: Extract<CancellationQuote, { available: true }>,
+  lang: Lang,
+): string[] {
+  const t = getGuestStrings(lang);
+  const lines = [...quote.tiers]
+    .sort((a, b) => b.minDays - a.minDays)
+    .map((tier) =>
+      tier.minDays === 0
+        ? fill(t.tierArrival, { percent: tier.refundPercent })
+        : fill(t.tierLine, { days: dayCount(lang, tier.minDays), percent: tier.refundPercent }),
+    );
+  if (!quote.tiers.some((tier) => tier.minDays === 0)) lines.push(t.tierRest);
+  if (quote.protection && quote.protectionMinDays !== null)
+    lines.push(
+      quote.protectionMinDays === 0
+        ? t.protectionArrival
+        : fill(t.protectionLine, { days: dayCount(lang, quote.protectionMinDays) }),
+    );
+  return lines;
+}

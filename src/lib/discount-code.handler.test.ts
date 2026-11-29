@@ -1,0 +1,362 @@
+import { readFileSync } from "node:fs";
+import { ScriptTarget, transpileModule } from "typescript";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
+import { icalUnitFresh } from "../../supabase/functions/_shared/ical-freshness";
+import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
+import * as pricing from "../../supabase/functions/_shared/pricing";
+import * as rules from "../../supabase/functions/_shared/rate-rules";
+import * as addons from "../../supabase/functions/_shared/addons";
+import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
+import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-contact";
+import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
+import { collectPages } from "../../supabase/functions/_shared/pagination";
+import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
+import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
+import { projectUnitContent } from "../../supabase/functions/_shared/unit-content";
+import {
+  localizedAddonText,
+  projectAddonContent,
+} from "../../supabase/functions/_shared/addon-content";
+import { buildReceipt } from "../../supabase/functions/_shared/receipt";
+import { isBookingEngineResponse } from "./public-response";
+
+type Row = Record<string, unknown>;
+const source = readFileSync(
+  new URL("../../supabase/functions/booking-engine/index.ts", import.meta.url),
+  "utf8",
+).replace(/import[\s\S]*?from\s+["'][^"']+["'];\s*/g, "");
+const compiled = transpileModule(source, {
+  compilerOptions: { target: ScriptTarget.ES2022 },
+}).outputText;
+const PROPERTY = "11111111-1111-4111-8111-111111111111";
+
+function code(patch: Row = {}): Row {
+  return {
+    id: "code-1",
+    property_id: PROPERTY,
+    code: "SOMMAR10",
+    kind: "percent",
+    value: 10,
+    valid_from: null,
+    valid_to: null,
+    min_nights: null,
+    max_uses: null,
+    uses: 0,
+    active: true,
+    ...patch,
+  };
+}
+
+function fixture(codes: Row[] = [code()], options: { refuseClaim?: boolean } = {}) {
+  const tables: Record<string, Row[]> = {
+    properties: [
+      {
+        id: PROPERTY,
+        name: "Glamping",
+        slug: "glamping",
+        booking_enabled: true,
+        max_stay: 30,
+        booking_terms_url: "https://example.test/terms",
+        checkin_time: "15:00",
+        checkout_time: "11:00",
+      },
+    ],
+    units: [
+      {
+        id: "tent1",
+        name: "Tält 1",
+        property_id: PROPERTY,
+        active: true,
+        max_guests: 2,
+        base_price: 1000,
+        weekend_pct: 0,
+        min_stay: 1,
+        cleaning_fee: 0,
+        monthly_mult: Array(12).fill(100),
+        amenities: [],
+      },
+    ],
+    addons: [
+      {
+        id: "pet",
+        property_id: PROPERTY,
+        name: "Husdjur",
+        price: 499,
+        price_type: "per_booking",
+        active: true,
+        max_quantity: 1,
+        unit_scope: "all",
+        addon_units: [],
+      },
+    ],
+    discount_codes: codes,
+    bookings: [],
+    booking_addons: [],
+  };
+  const client = {
+    from(table: string) {
+      let operation = "select";
+      let patch: Row | Row[] = {};
+      const filters: ((row: Row) => boolean)[] = [];
+      const run = (single: boolean) => {
+        const rows = tables[table] ?? [];
+        if (operation === "insert") {
+          if (table === "bookings" && options.refuseClaim && (patch as Row).discount_code_id)
+            return { data: null, error: { message: "discount_code_unavailable" } };
+          const inserted = (Array.isArray(patch) ? patch : [patch]).map((row) =>
+            table === "bookings"
+              ? { id: "booking", guest_token: "token", status: "confirmed", ...row }
+              : row,
+          );
+          rows.push(...inserted);
+          return { data: single ? inserted[0] : inserted, error: null };
+        }
+        const matching = rows.filter((row) => filters.every((filter) => filter(row)));
+        if (operation === "update") matching.forEach((row) => Object.assign(row, patch));
+        return {
+          data: single ? (matching[0] ?? null) : matching,
+          error: null,
+          count: matching.length,
+        };
+      };
+      const query = {
+        select: () => query,
+        insert: (value: Row | Row[]) => ((operation = "insert"), (patch = value), query),
+        update: (value: Row) => ((operation = "update"), (patch = value), query),
+        delete: () => ((operation = "delete"), query),
+        eq: (key: string, value: unknown) => (filters.push((row) => row[key] === value), query),
+        gte: () => query,
+        lte: () => query,
+        lt: () => query,
+        gt: () => query,
+        order: () => query,
+        limit: () => query,
+        range: () => query,
+        maybeSingle: () => Promise.resolve(run(true)),
+        single: () => Promise.resolve(run(true)),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve(run(false)).then(resolve),
+      };
+      return query;
+    },
+  };
+  const createCheckoutSession = vi.fn(async (_params: Record<string, unknown>) => ({
+    id: "cs_mock",
+    url: "https://checkout.stripe.com/mock",
+  }));
+  const bindings = {
+    stripeConfigForProperty,
+    createClient: () => client,
+    ...pricing,
+    ...rules,
+    ...addons,
+    ...discount,
+    createCheckoutSession,
+    expireCheckoutSession: vi.fn(),
+    appBaseUrl,
+    normalizeGuestPhone,
+    stockholmDay,
+    collectPages,
+    sanitizedHttpsUrl,
+    channelInventoryFresh,
+    icalUnitFresh,
+    projectUnitContent,
+    localizedAddonText,
+    projectAddonContent,
+  };
+  let handler!: (request: Request) => Promise<Response>;
+  new Function("Deno", ...Object.keys(bindings), compiled)(
+    {
+      serve: (callback: typeof handler) => {
+        handler = callback;
+      },
+      env: {
+        get: (key: string) =>
+          ({
+            STRIPE_SECRET_KEY: "sk_test_mock",
+            STRIPE_WEBHOOK_SECRET: "whsec_test",
+            STRIPE_PROPERTY_ID: PROPERTY,
+          })[key],
+      },
+    },
+    ...Object.values(bindings),
+  );
+  const post = (body: Row) =>
+    handler(
+      new Request("https://example.test/booking-engine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+  return {
+    tables,
+    createCheckoutSession,
+    get: () => handler(new Request("https://example.test/booking-engine?slug=glamping")),
+    check: (codeText: string, extra: Row = {}) =>
+      post({ action: "discount", slug: "glamping", code: codeText, ...extra }),
+    book: (extra: Row = {}) =>
+      post({
+        slug: "glamping",
+        unitId: "tent1",
+        checkin: "2026-10-07",
+        checkout: "2026-10-08",
+        guests: 2,
+        guest_name: "Synthetic Guest",
+        guest_email: "guest@example.test",
+        termsAccepted: true,
+        paymentMethod: "stripe",
+        addons: [{ id: "pet", quantity: 1 }],
+        ...extra,
+      }),
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-10-06T12:00:00Z");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => {
+      throw new Error("No external services in tests");
+    }),
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("discount codes in the booking engine", () => {
+  it("shows the code field only when the property has an active code", async () => {
+    const offer = await (await fixture().get()).json();
+    expect(isBookingEngineResponse(offer)).toBe(true);
+    expect(offer.property.discountCodes).toBe(true);
+    expect(
+      (await (await fixture([code({ active: false })]).get()).json()).property.discountCodes,
+    ).toBe(false);
+  });
+
+  it("checks a code the way a guest types it", async () => {
+    const response = await fixture().check(" sommar10 ");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      discount: { code: "SOMMAR10", kind: "percent", value: 10, minNights: null },
+    });
+  });
+
+  it("does not reveal whether an unusable code exists", async () => {
+    for (const codes of [
+      [],
+      [code({ active: false })],
+      [code({ valid_to: "2026-10-05" })],
+      [code({ valid_from: "2026-10-07" })],
+    ]) {
+      const response = await fixture(codes).check("SOMMAR10");
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "discount_invalid" });
+    }
+    expect((await fixture().check("<script>")).status).toBe(404);
+  });
+
+  it("explains a used-up code and a too-short stay", async () => {
+    const used = await fixture([code({ max_uses: 3, uses: 3 })]).check("SOMMAR10");
+    expect(used.status).toBe(409);
+    expect(await used.json()).toEqual({ error: "discount_used_up" });
+    const short = await fixture([code({ min_nights: 2 })]).check("SOMMAR10", {
+      checkin: "2026-10-07",
+      checkout: "2026-10-08",
+    });
+    expect(await short.json()).toEqual({ error: "discount_min_nights", minNights: 2 });
+  });
+
+  it("takes the discount off the accommodation only and keeps it on the booking", async () => {
+    const f = fixture();
+    // 1 000 kr night − 10 % + 499 kr add-on.
+    const response = await f.book({ discountCode: "sommar10", expectedTotal: 1399 });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ grandTotal: 1399, discount: { code: "SOMMAR10", amount: 100 } });
+    const booking = f.tables.bookings[0];
+    expect(booking).toMatchObject({
+      payment_amount: 1399,
+      discount_code_id: "code-1",
+      notes: expect.stringContaining("Rabattkod SOMMAR10 −100 kr"),
+    });
+    expect((booking.quote_snapshot as Row).discount).toEqual({
+      code: "SOMMAR10",
+      kind: "percent",
+      value: 10,
+      amount: 100,
+    });
+    expect(f.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({ amountSek: 1399 }),
+    );
+    // The receipt shows the discount at the accommodation VAT rate.
+    const receipt = buildReceipt({
+      booking: {
+        guest_name: "Synthetic Guest",
+        checkin_date: "2026-10-07",
+        checkout_date: "2026-10-08",
+        payment_method: "stripe",
+        payment_status: "paid",
+        payment_amount: 1399,
+        payment_ref: "SB-TEST",
+        payment_paid_at: "2026-10-06T12:00:00.000Z",
+        quote_snapshot: booking.quote_snapshot,
+      },
+      unitName: "Tält 1",
+      property: {
+        legal_name: "Aurora Media AB",
+        org_number: "559272-0220",
+        vat_number: "SE559272022001",
+        accommodation_vat_rate: 12,
+      },
+    });
+    expect(receipt?.lines).toContainEqual({
+      kind: "discount",
+      code: "SOMMAR10",
+      amount: -100,
+      vatRate: 12,
+    });
+    expect(receipt?.vat).toEqual([
+      { rate: 25, gross: 499, vat: 99.8, net: 399.2 },
+      { rate: 12, gross: 900, vat: 96.43, net: 803.57 },
+    ]);
+  });
+
+  it("refuses a total that leaves out the discount, and a booking without a valid code", async () => {
+    const f = fixture();
+    const changed = await f.book({ discountCode: "SOMMAR10", expectedTotal: 1499 });
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toEqual({ error: "price_changed", grandTotal: 1399 });
+    expect((await (await fixture([]).book({ discountCode: "SOMMAR10" })).json()).error).toBe(
+      "discount_invalid",
+    );
+    expect((await (await f.book({ discountCode: "!!" })).json()).error).toBe("discount_invalid");
+    expect(f.tables.bookings).toEqual([]);
+  });
+
+  it("reports the last use taken by someone else at the same moment", async () => {
+    const response = await fixture([code()], { refuseClaim: true }).book({
+      discountCode: "SOMMAR10",
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "discount_used_up" });
+  });
+
+  it("confirms a fully discounted stay without payment", async () => {
+    const f = fixture([code({ kind: "percent", value: 100 })]);
+    const response = await f.book({ discountCode: "SOMMAR10", addons: [], expectedTotal: 0 });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ grandTotal: 0, discount: { amount: 1000 } });
+    expect(f.tables.bookings[0]).toMatchObject({ payment_method: "none", payment_amount: 0 });
+    expect(f.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it("caps a fixed amount at the accommodation price", async () => {
+    const f = fixture([code({ kind: "amount", value: 5000 })]);
+    const response = await f.book({ discountCode: "SOMMAR10", expectedTotal: 499 });
+    expect(await response.json()).toMatchObject({ grandTotal: 499, discount: { amount: 1000 } });
+  });
+});

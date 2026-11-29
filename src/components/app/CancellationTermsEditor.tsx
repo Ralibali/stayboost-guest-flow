@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cancellationTermLines } from "@/components/guest/GuestCancellation";
+import { cancellationTermLines } from "@/lib/cancellation-text";
 import { supabase } from "@/lib/supabase";
 import {
   DEFAULT_CANCELLATION_TIERS,

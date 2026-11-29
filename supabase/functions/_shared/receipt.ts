@@ -20,7 +20,9 @@ export type ReceiptSeller = {
 export type ReceiptLine =
   | { kind: "accommodation"; nights: number; amount: number; vatRate: VatRate }
   | { kind: "cleaning"; amount: number; vatRate: VatRate }
-  | { kind: "addon"; name: string; quantity: number; amount: number; vatRate: VatRate };
+  | { kind: "addon"; name: string; quantity: number; amount: number; vatRate: VatRate }
+  /** A discount code off the accommodation price; amount is negative. */
+  | { kind: "discount"; code: string; amount: number; vatRate: VatRate };
 
 export type ReceiptVatGroup = { rate: VatRate; gross: number; vat: number; net: number };
 
@@ -127,6 +129,15 @@ export function snapshotLines(
   const lines: ReceiptLine[] = [
     { kind: "accommodation", nights, amount: subtotal, vatRate: accommodationRate },
   ];
+  if (quote.discount != null) {
+    // Off the accommodation price, so it carries the accommodation VAT rate.
+    const discount = record(quote.discount);
+    const code = text(discount?.code);
+    const amount = wholeKronor(discount?.amount);
+    if (!code || amount === null || amount > subtotal) return null;
+    if (amount > 0)
+      lines.push({ kind: "discount", code, amount: -amount, vatRate: accommodationRate });
+  }
   if (cleaning > 0) lines.push({ kind: "cleaning", amount: cleaning, vatRate: accommodationRate });
   const addons = quote.addons == null ? [] : quote.addons;
   if (!Array.isArray(addons)) return null;

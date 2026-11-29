@@ -29,6 +29,12 @@ import {
 } from "../../../supabase/functions/_shared/addon-content";
 import { stockholmDay } from "../../../supabase/functions/_shared/guest-stay";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
+import {
+  discountAmount,
+  isDiscountRule,
+  normalizeDiscountCode,
+  type DiscountRule,
+} from "../../../supabase/functions/_shared/discount";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -148,6 +154,15 @@ const EXTRA = {
     nights: (n: number) => `${n} ${n === 1 ? "natt" : "nätter"}`,
     taxesIncluded: "Pris enligt boendets aktuella prisregler.",
     editDates: "Ändra datum",
+    discountCode: "Rabattkod",
+    discountApply: "Använd",
+    discountRemove: "Ta bort",
+    discountChecking: "Kontrollerar…",
+    discountRow: (code: string) => `Rabattkod ${code}`,
+    discountInvalid: "Koden gäller inte. Kontrollera stavningen.",
+    discountUsedUp: "Koden har redan använts det tillåtna antalet gånger.",
+    discountMinNights: (n: number) => `Koden gäller vid minst ${n} nätter.`,
+    discountUnavailable: "Koden kunde inte kontrolleras just nu. Försök igen.",
   },
   en: {
     secureDirect: "Direct & secure",
@@ -201,6 +216,15 @@ const EXTRA = {
     nights: (n: number) => `${n} ${n === 1 ? "night" : "nights"}`,
     taxesIncluded: "Price based on the property's current pricing rules.",
     editDates: "Change dates",
+    discountCode: "Discount code",
+    discountApply: "Apply",
+    discountRemove: "Remove",
+    discountChecking: "Checking…",
+    discountRow: (code: string) => `Discount code ${code}`,
+    discountInvalid: "This code is not valid. Check the spelling.",
+    discountUsedUp: "This code has already been used the permitted number of times.",
+    discountMinNights: (n: number) => `This code applies to stays of at least ${n} nights.`,
+    discountUnavailable: "The code could not be checked right now. Please try again.",
   },
   de: {
     secureDirect: "Direkt & sicher",
@@ -254,6 +278,16 @@ const EXTRA = {
     nights: (n: number) => `${n} ${n === 1 ? "Nacht" : "Nächte"}`,
     taxesIncluded: "Preis gemäß den aktuellen Preisregeln der Unterkunft.",
     editDates: "Daten ändern",
+    discountCode: "Rabattcode",
+    discountApply: "Anwenden",
+    discountRemove: "Entfernen",
+    discountChecking: "Wird geprüft…",
+    discountRow: (code: string) => `Rabattcode ${code}`,
+    discountInvalid: "Dieser Code ist nicht gültig. Bitte prüfen Sie die Schreibweise.",
+    discountUsedUp: "Dieser Code wurde bereits so oft wie erlaubt verwendet.",
+    discountMinNights: (n: number) => `Der Code gilt ab ${n} Nächten.`,
+    discountUnavailable:
+      "Der Code konnte gerade nicht geprüft werden. Bitte versuchen Sie es erneut.",
   },
   da: {
     secureDirect: "Direkte og sikkert",
@@ -308,6 +342,15 @@ const EXTRA = {
     taxesIncluded:
       "Pris efter overnatningsstedets gældende prisregler. Alle beløb er i svenske kroner (SEK).",
     editDates: "Skift datoer",
+    discountCode: "Rabatkode",
+    discountApply: "Brug",
+    discountRemove: "Fjern",
+    discountChecking: "Kontrollerer…",
+    discountRow: (code: string) => `Rabatkode ${code}`,
+    discountInvalid: "Koden er ikke gyldig. Tjek stavningen.",
+    discountUsedUp: "Koden er allerede brugt det tilladte antal gange.",
+    discountMinNights: (n: number) => `Koden gælder ved mindst ${n} nætter.`,
+    discountUnavailable: "Koden kunne ikke kontrolleres lige nu. Prøv igen.",
   },
   no: {
     secureDirect: "Direkte og sikkert",
@@ -362,6 +405,15 @@ const EXTRA = {
     taxesIncluded:
       "Pris etter overnattingsstedets gjeldende prisregler. Alle beløp er i svenske kroner (SEK).",
     editDates: "Endre datoer",
+    discountCode: "Rabattkode",
+    discountApply: "Bruk",
+    discountRemove: "Fjern",
+    discountChecking: "Sjekker…",
+    discountRow: (code: string) => `Rabattkode ${code}`,
+    discountInvalid: "Koden er ikke gyldig. Sjekk stavemåten.",
+    discountUsedUp: "Koden er allerede brukt det tillatte antallet ganger.",
+    discountMinNights: (n: number) => `Koden gjelder ved minst ${n} netter.`,
+    discountUnavailable: "Koden kunne ikke sjekkes akkurat nå. Prøv igjen.",
   },
 } as const;
 
@@ -488,6 +540,10 @@ function PublicBookingPage() {
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountRule, setDiscountRule] = useState<DiscountRule | null>(null);
+  const [discountError, setDiscountError] = useState<string | null>(null);
+  const [checkingDiscount, setCheckingDiscount] = useState(false);
   const [done, setDone] = useState<{
     token: string;
     total: number;
@@ -604,7 +660,13 @@ function PublicBookingPage() {
   }, [data, quote, addonQty, availableAddons]);
 
   const addonsTotal = chosenAddons.reduce((sum, addon) => sum + addon.lineTotal, 0);
-  const grandTotal = (quote?.total ?? 0) + addonsTotal;
+  // Same rule as the booking engine: the code lowers the accommodation price only.
+  const discountApplies =
+    discountRule !== null &&
+    quote !== null &&
+    (discountRule.minNights === null || quote.nights >= discountRule.minNights);
+  const discountOff = discountApplies && quote ? discountAmount(discountRule!, quote.subtotal) : 0;
+  const grandTotal = (quote?.total ?? 0) - discountOff + addonsTotal;
   const minStayOk = !quote || quote.nights >= requiredMinStay;
 
   const payMethods = data
@@ -632,6 +694,79 @@ function PublicBookingPage() {
     data?.property.bookingEnabled !== false &&
     !sending,
   );
+
+  const discountMessage = (error: string, minNights?: number) =>
+    error === "discount_used_up"
+      ? x.discountUsedUp
+      : error === "discount_min_nights" && minNights
+        ? x.discountMinNights(minNights)
+        : error === "discount_invalid"
+          ? x.discountInvalid
+          : x.discountUnavailable;
+
+  const applyDiscount = async () => {
+    const code = normalizeDiscountCode(discountInput);
+    if (checkingDiscount) return;
+    if (!code) {
+      setDiscountError(x.discountInvalid);
+      return;
+    }
+    setCheckingDiscount(true);
+    setDiscountError(null);
+    try {
+      const response = await fetch(`${FUNCTIONS_BASE}/functions/v1/booking-engine`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "discount",
+          slug,
+          code,
+          ...(checkin && checkout ? { checkin, checkout } : {}),
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const payload = await response.json().catch(() => null);
+      if (response.ok && isDiscountRule(payload?.discount)) {
+        setDiscountRule(payload.discount);
+        setDiscountInput(payload.discount.code);
+      } else {
+        setDiscountRule(null);
+        setDiscountError(discountMessage(payload?.error ?? "", payload?.minNights));
+      }
+    } catch {
+      setDiscountError(x.discountUnavailable);
+    } finally {
+      setCheckingDiscount(false);
+    }
+  };
+
+  const discountField = data?.property.discountCodes ? (
+    <DiscountField
+      value={discountInput}
+      applied={discountRule}
+      off={discountOff}
+      applies={discountApplies}
+      error={
+        discountError ??
+        (discountRule && quote && !discountApplies && discountRule.minNights
+          ? x.discountMinNights(discountRule.minNights)
+          : null)
+      }
+      checking={checkingDiscount}
+      x={x}
+      fmtKr={fmtKr}
+      onChange={(value) => {
+        setDiscountInput(value);
+        setDiscountError(null);
+      }}
+      onApply={applyDiscount}
+      onRemove={() => {
+        setDiscountRule(null);
+        setDiscountInput("");
+        setDiscountError(null);
+      }}
+    />
+  ) : null;
 
   const resetDates = () => {
     setCheckin(null);
@@ -730,6 +865,7 @@ function PublicBookingPage() {
           termsAccepted,
           language: lang,
           expectedTotal: grandTotal,
+          ...(discountApplies ? { discountCode: discountRule!.code } : {}),
           website,
           ...(payMethod ? { paymentMethod: payMethod } : {}),
         }),
@@ -783,6 +919,14 @@ function PublicBookingPage() {
         if (payload.error === "channel_sync_in_progress") setFormError(t.channelSyncRetry);
         if (payload.error === "price_changed")
           setFormError(t.errPriceChanged(fmtKr(payload.grandTotal)));
+        if (
+          ["discount_invalid", "discount_used_up", "discount_min_nights"].includes(payload.error)
+        ) {
+          // The code no longer applies; show why and the price without it.
+          setDiscountRule(null);
+          setDiscountError(discountMessage(payload.error, payload.minNights));
+          setFormError(discountMessage(payload.error, payload.minNights));
+        }
         if (bookingOfferNeedsRefresh(payload.error)) {
           // Keep contact details and dates while replacing all price/inventory inputs.
           // The guest reviews the fresh total before submitting another request.
@@ -1403,6 +1547,10 @@ function PublicBookingPage() {
                   unit={unit}
                   quote={quote}
                   grandTotal={grandTotal}
+                  discount={
+                    discountOff > 0 ? { code: discountRule!.code, amount: discountOff } : null
+                  }
+                  discountField={discountField}
                   addons={chosenAddons}
                   name={name}
                   email={email}
@@ -1446,6 +1594,10 @@ function PublicBookingPage() {
                   unit={unit}
                   quote={quote}
                   grandTotal={grandTotal}
+                  discount={
+                    discountOff > 0 ? { code: discountRule!.code, amount: discountOff } : null
+                  }
+                  discountField={discountField}
                   addons={chosenAddons}
                   name={name}
                   email={email}
@@ -1678,6 +1830,8 @@ export function CheckoutForm({
   unit,
   quote,
   grandTotal,
+  discount = null,
+  discountField = null,
   addons,
   name,
   email,
@@ -1707,6 +1861,9 @@ export function CheckoutForm({
   unit: EngineUnit;
   quote: ReturnType<typeof quoteStay>;
   grandTotal: number;
+  /** A discount code in use and the whole SEK it takes off. */
+  discount?: { code: string; amount: number } | null;
+  discountField?: React.ReactNode;
   addons: Array<EngineAddon & { qty: number; lineTotal: number }>;
   name: string;
   email: string;
@@ -1789,6 +1946,9 @@ export function CheckoutForm({
             value={fmtKr(addon.lineTotal)}
           />
         ))}
+        {discount && (
+          <PriceRow label={x.discountRow(discount.code)} value={`−${fmtKr(discount.amount)}`} />
+        )}
         <div className="flex items-baseline justify-between gap-4 pt-2 font-bold">
           <span>{t.total}</span>
           <span className="text-[15px]">{fmtKr(grandTotal)}</span>
@@ -1797,6 +1957,7 @@ export function CheckoutForm({
           {x.taxesIncluded}
         </p>
       </div>
+      {discountField}
 
       <div className="mt-6">
         <h3 className="font-sans text-[13px] font-bold">{x.details}</h3>
@@ -1979,6 +2140,86 @@ function Input({
         style={{ borderColor: C.line }}
       />
     </label>
+  );
+}
+
+/** "Rabattkod" field under the price summary; shown only when codes exist. */
+export function DiscountField({
+  value,
+  applied,
+  off,
+  applies,
+  error,
+  checking,
+  x,
+  fmtKr,
+  onChange,
+  onApply,
+  onRemove,
+}: {
+  value: string;
+  applied: DiscountRule | null;
+  off: number;
+  applies: boolean;
+  error: string | null;
+  checking: boolean;
+  x: ExtraStrings;
+  fmtKr: (value: number) => string;
+  onChange: (value: string) => void;
+  onApply: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="mt-4">
+      {applied ? (
+        <div className="flex items-center justify-between gap-3 text-[13px]">
+          <span>
+            <span className="font-semibold">{x.discountRow(applied.code)}</span>
+            {applies && off > 0 && <span style={{ color: C.muted }}> · −{fmtKr(off)}</span>}
+          </span>
+          <button type="button" className="min-h-11 text-[13px] underline" onClick={onRemove}>
+            {x.discountRemove}
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <label className="sr-only" htmlFor="discount-code">
+            {x.discountCode}
+          </label>
+          <input
+            id="discount-code"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                onApply();
+              }
+            }}
+            placeholder={x.discountCode}
+            autoComplete="off"
+            autoCapitalize="characters"
+            maxLength={40}
+            className="min-h-11 min-w-0 flex-1 rounded-xl border px-3 text-[14px] uppercase"
+            style={{ borderColor: C.line }}
+          />
+          <button
+            type="button"
+            disabled={checking || !value.trim()}
+            onClick={onApply}
+            className="min-h-11 rounded-xl border px-4 text-[13px] font-semibold disabled:opacity-50"
+            style={{ borderColor: C.line }}
+          >
+            {checking ? x.discountChecking : x.discountApply}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[12px] text-red-800">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

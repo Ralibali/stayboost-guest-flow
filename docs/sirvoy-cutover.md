@@ -29,7 +29,11 @@ anslutning och verkliga provflöden innan Sirvoy stängs.
    gästsidan; kort återbetalas automatiskt, Swish hamnar under ”Behöver åtgärd”
    med beloppet. Villkoren följer med varje ny bokning. Sjukdom och andra
    undantag hanteras som förut: avboka och återbetala från bokningen.
-7. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
+7. Lägg upp rabattkoder som gäster ska kunna använda under **Pris & regler →
+   Rabattkoder** (procent eller kronor på boendet, valfritt period, minsta antal
+   nätter och antal bokningar). Fältet visas på bokningssidan först när det finns
+   en aktiv kod.
+8. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
    leveransplan **Varje morgon**. Antalet gäller portioner per morgon. Leveranser
    skapas från dagen efter ankomst till och med avresedagen. Alla leveransdagar
    måste ligga inom tillvalets säsong. Äldre köp ändras inte när katalogen ändras.

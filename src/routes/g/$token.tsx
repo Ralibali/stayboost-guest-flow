@@ -20,7 +20,8 @@ import {
 } from "../../../supabase/functions/_shared/addon-content";
 import type { Receipt } from "../../../supabase/functions/_shared/receipt";
 import type { CancellationQuote } from "../../../supabase/functions/_shared/cancellation";
-import { GuestCancellation, fill } from "@/components/guest/GuestCancellation";
+import { GuestCancellation } from "@/components/guest/GuestCancellation";
+import { fill } from "@/lib/cancellation-text";
 
 export const Route = createFileRoute("/g/$token")({
   component: GuestPage,
@@ -657,7 +658,9 @@ function ReceiptCard({ receipt, lang }: { receipt: Receipt; lang: Lang }) {
       ? `${t.accommodation}, ${line.nights} ${line.nights === 1 ? t.night : t.nights}`
       : line.kind === "cleaning"
         ? t.cleaningFee
-        : `${line.name} × ${line.quantity}`;
+        : line.kind === "discount"
+          ? fill(t.discountLine, { code: line.code })
+          : `${line.name} × ${line.quantity}`;
   return (
     <article
       className="receipt-print mt-3 rounded-2xl border bg-white p-5 text-sm"
