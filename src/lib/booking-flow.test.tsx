@@ -244,7 +244,7 @@ describe("the booking page's steps", () => {
         />,
       ),
     );
-    expect(container.textContent).toContain("12–15 juni · 3 nätter");
+    expect(container.textContent).toContain("12–15\u00a0juni · 3\u00a0nätter");
     expect(container.querySelector(".sr-only")!.textContent).toContain("Steg 1 av 4");
     await act(async () => button("Ändra: Datum och gäster")!.click());
     expect(edit).toHaveBeenCalledOnce();

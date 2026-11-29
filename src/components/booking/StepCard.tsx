@@ -52,7 +52,10 @@ export function StepCard({
               {progress ? <span className="sr-only">{progress}: </span> : null}
               {title}
             </h2>
-            <div className="line-clamp-2 text-[14px] font-semibold leading-snug">{summary}</div>
+            <div className="line-clamp-2 text-[14px] font-semibold leading-snug">
+              {/* "3 nätter" and "2 vuxna" stay on one line. */}
+              {typeof summary === "string" ? summary.replace(/(\d) /g, "$1\u00a0") : summary}
+            </div>
           </div>
           {onEdit ? (
             <button
