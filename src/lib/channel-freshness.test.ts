@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
 import {
   BOOKING_FEED_MAX_AGE_MS,
   CHANNEL_ARI_MAX_AGE_MS,
@@ -141,6 +142,7 @@ function engine(connections: ChannelFreshness[] | null, channelError: unknown = 
     channelInventoryFresh,
     icalUnitFresh,
     stockholmDay,
+    ...discount,
     normalizeGuestPhone,
     nightsBetween,
     collectPages,

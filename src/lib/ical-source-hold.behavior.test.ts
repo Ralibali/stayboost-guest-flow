@@ -67,10 +67,7 @@ function runtime(
         const patch = args.p_patch as Row;
         writes.push({ table: "bookings", patch: { ...patch } });
         if (args.p_booking_id)
-          Object.assign(
-            tables.bookings.find((b) => b.id === args.p_booking_id)!,
-            patch,
-          );
+          Object.assign(tables.bookings.find((b) => b.id === args.p_booking_id)!, patch);
         else tables.bookings.push({ id: "new", ...patch, ical_uid: args.p_uid });
         return { data: args.p_booking_id ?? "new", error: null };
       }

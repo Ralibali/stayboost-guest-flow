@@ -77,7 +77,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
         </button>
       </DialogTrigger>
       <DialogContent
-        className="max-h-[90dvh] max-w-2xl overflow-y-auto rounded-[24px] bg-white p-5 sm:p-7"
+        className="top-[calc(var(--sb-vp-top,0px)_+_var(--sb-vp-height,100dvh)/2)] max-h-[calc(var(--sb-vp-height,100dvh)*0.9)] max-w-2xl overflow-y-auto rounded-[24px] bg-white p-5 sm:p-7"
         aria-describedby={unit.description ? `unit-description-${unit.id}` : undefined}
       >
         <DialogTitle className="pr-7 font-[Fraunces] text-2xl leading-snug">
@@ -112,7 +112,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
             <img
               src={image.url}
               alt={image.altText || `${unit.name} · ${text.image} ${selected + 1}`}
-              className="max-h-[50dvh] w-full rounded-xl bg-[#F4F2ED] object-contain"
+              className="max-h-[calc(var(--sb-vp-height,100dvh)*0.5)] w-full rounded-xl bg-[#F4F2ED] object-contain"
             />
             <div className="mt-2 flex items-center justify-between gap-3">
               <button

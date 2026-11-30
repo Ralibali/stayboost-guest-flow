@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
 import * as pricing from "../../supabase/functions/_shared/pricing";
 import * as rules from "../../supabase/functions/_shared/rate-rules";
 import * as addons from "../../supabase/functions/_shared/addons";
@@ -247,6 +248,7 @@ function engine(
       appBaseUrl,
       normalizeGuestPhone,
       stockholmDay,
+      ...discount,
       collectPages,
       sanitizedHttpsUrl,
       channelInventoryFresh,

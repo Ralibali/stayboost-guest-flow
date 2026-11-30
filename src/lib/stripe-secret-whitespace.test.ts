@@ -11,6 +11,13 @@ import * as stripe from "../../supabase/functions/_shared/stripe";
 import * as lifecycle from "../../supabase/functions/_shared/payment-lifecycle";
 import * as guestCheckout from "../../supabase/functions/_shared/guest-checkout";
 import * as guestStay from "../../supabase/functions/_shared/guest-stay";
+import * as receipt from "../../supabase/functions/_shared/receipt";
+import * as cancellation from "../../supabase/functions/_shared/cancellation";
+import * as cancellationEmail from "../../supabase/functions/_shared/cancellation-email";
+import * as emailProvider from "../../supabase/functions/_shared/email-provider";
+import * as refundFlow from "../../supabase/functions/_shared/stripe-refund-flow";
+import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
+import { projectPropertyGuestInfo } from "../../supabase/functions/_shared/property-guest-info";
 
 const PROPERTY = "11111111-1111-4111-8111-111111111111";
 const WEBHOOK_SECRET = "whsec_synthetic";
@@ -211,8 +218,18 @@ describe("actual guest payment resume uses the same secret normalization", () =>
     const bindings = {
       createClient: () => ({ from }),
       normalizeStripeSecret,
+      stripeConfigForProperty,
       ...guestCheckout,
       ...guestStay,
+      projectPropertyGuestInfo,
+      ...receipt,
+      ...cancellation,
+      ...cancellationEmail,
+      ...emailProvider,
+      appBaseUrl,
+      ...stripe,
+      ...lifecycle,
+      ...refundFlow,
     };
     let handler!: (request: Request) => Promise<Response>;
     new Function("Deno", ...Object.keys(bindings), code)(

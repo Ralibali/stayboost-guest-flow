@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   propertyGuestInfoSnapshot,
   propertySettingsPatch,
+  receiptDetailsIssue,
   savePropertyGuestInfoDraft,
 } from "./property-guest-info-save";
 import type { Property } from "./supabase";
@@ -109,5 +110,30 @@ describe("property guest-info save boundary", () => {
     expect(chatDraft.chat_greeting).toBe("New greeting");
     expect(chatDraft.chat_enabled).toBe(true);
     expect(property.directions).toBe(exact);
+  });
+  it("saves normalised seller details only once the receipt columns exist", () => {
+    expect(Object.hasOwn(propertySettingsPatch(property), "legal_name")).toBe(false);
+    const withReceipts = {
+      ...property,
+      legal_name: " Aurora Media AB ",
+      org_number: "559272-0220",
+      vat_number: "se 5592 7202 2001",
+      legal_address: "",
+      accommodation_vat_rate: 12 as const,
+    };
+    expect(propertySettingsPatch(withReceipts)).toMatchObject({
+      legal_name: "Aurora Media AB",
+      org_number: "559272-0220",
+      vat_number: "SE559272022001",
+      legal_address: null,
+      accommodation_vat_rate: 12,
+    });
+    expect(receiptDetailsIssue(withReceipts)).toBeNull();
+    expect(receiptDetailsIssue({ ...withReceipts, org_number: "12345" })).toMatch(
+      /Organisationsnumret/,
+    );
+    expect(receiptDetailsIssue({ ...withReceipts, vat_number: "SE1234" })).toMatch(
+      /Momsregistreringsnumret/,
+    );
   });
 });

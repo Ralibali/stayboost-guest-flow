@@ -15,6 +15,84 @@ const optionalArray = (value: unknown, valid: (item: unknown) => boolean) =>
 
 // A successful HTTP status can still carry an obsolete or malformed response.
 // Validate the fields the public pages render before replacing their current state.
+
+export function isGuestReceipt(value: unknown): boolean {
+  if (!record(value) || !record(value.seller)) return false;
+  const seller = value.seller;
+  return (
+    text(value.number) &&
+    text(value.paidAt) &&
+    ["stripe", "swish"].includes(String(value.method)) &&
+    text(seller.legalName) &&
+    text(seller.orgNumber) &&
+    text(seller.vatNumber) &&
+    optionalText(seller.address) &&
+    optionalText(value.buyerName) &&
+    optionalText(value.unitName) &&
+    day(value.checkin) &&
+    day(value.checkout) &&
+    finite(value.total) &&
+    Array.isArray(value.lines) &&
+    value.lines.length > 0 &&
+    value.lines.every(
+      (line) =>
+        record(line) &&
+        ["accommodation", "cleaning", "addon", "discount"].includes(String(line.kind)) &&
+        finite(line.amount) &&
+        isVatRate(line.vatRate) &&
+        (line.kind !== "addon" || (text(line.name) && finite(line.quantity))) &&
+        (line.kind !== "discount" || (text(line.code) && line.amount < 0)) &&
+        (line.kind !== "accommodation" || finite(line.nights)),
+    ) &&
+    Array.isArray(value.vat) &&
+    value.vat.every(
+      (group) =>
+        record(group) &&
+        isVatRate(group.rate) &&
+        finite(group.gross) &&
+        finite(group.vat) &&
+        finite(group.net),
+    ) &&
+    (value.refund == null ||
+      (record(value.refund) &&
+        ["pending", "refunded"].includes(String(value.refund.status)) &&
+        optionalText(value.refund.at) &&
+        (value.refund.amount == null || finite(value.refund.amount))))
+  );
+}
+
+const wholeSek = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** What a guest cancellation would do right now (guest-page `cancellation`). */
+export function isGuestCancellation(value: unknown): boolean {
+  if (!record(value) || typeof value.available !== "boolean") return false;
+  if (!value.available)
+    return ["disabled", "not_direct", "not_confirmed", "too_late", "payment_state"].includes(
+      String(value.reason),
+    );
+  return (
+    Number.isSafeInteger(value.daysBefore) &&
+    wholeSek(value.refundPercent) &&
+    value.refundPercent <= 100 &&
+    wholeSek(value.refundAmount) &&
+    wholeSek(value.paidAmount) &&
+    value.refundAmount <= value.paidAmount &&
+    typeof value.protection === "boolean" &&
+    typeof value.protectionApplies === "boolean" &&
+    wholeSek(value.retainedProtectionFee) &&
+    ["stripe", "swish", "none"].includes(String(value.method)) &&
+    (value.protectionMinDays === null || wholeSek(value.protectionMinDays)) &&
+    Array.isArray(value.tiers) &&
+    value.tiers.every(
+      (tier) =>
+        record(tier) &&
+        wholeSek(tier.minDays) &&
+        wholeSek(tier.refundPercent) &&
+        tier.refundPercent <= 100,
+    )
+  );
+}
 export function isGuestResponse(value: unknown): boolean {
   if (!record(value) || !record(value.property)) return false;
   const property = value.property;
@@ -35,10 +113,13 @@ export function isGuestResponse(value: unknown): boolean {
       "wifi_password",
       "house_rules",
       "contact_phone",
+      "contact_email",
       "swish_number",
     ].every((field) => optionalText(property[field]))
   )
     return false;
+  if (value.cancellation != null && !isGuestCancellation(value.cancellation)) return false;
+  if (!optionalText(value.guestCancelledAt)) return false;
   if (
     value.unit != null &&
     (!record(value.unit) ||
@@ -47,6 +128,7 @@ export function isGuestResponse(value: unknown): boolean {
       !optionalText(value.unit.checkin_instructions))
   )
     return false;
+  if (value.receipt != null && !isGuestReceipt(value.receipt)) return false;
   if (value.payment != null) {
     if (!record(value.payment)) return false;
     const payment = value.payment;
@@ -55,7 +137,8 @@ export function isGuestResponse(value: unknown): boolean {
       !["none", "swish", "stripe"].includes(String(payment.method)) ||
       (payment.amount != null && !finite(payment.amount)) ||
       !optionalText(payment.ref) ||
-      !optionalText(payment.expiresAt)
+      !optionalText(payment.expiresAt) ||
+      (payment.refundAmount != null && !finite(payment.refundAmount))
     )
       return false;
   }
@@ -96,7 +179,8 @@ export function isBookingEngineResponse(value: unknown): boolean {
     !optionalText(property.contactPhone) ||
     (property.acceptsInquiries !== undefined && typeof property.acceptsInquiries !== "boolean") ||
     !optionalText(property.swishNumber) ||
-    typeof property.stripeAvailable !== "boolean"
+    typeof property.stripeAvailable !== "boolean" ||
+    (property.discountCodes !== undefined && typeof property.discountCodes !== "boolean")
   )
     return false;
   return (

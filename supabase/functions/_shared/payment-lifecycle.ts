@@ -13,6 +13,37 @@ export interface PaymentBooking {
   stripe_session_id: string | null;
   stripe_payment_intent_id: string | null;
   stripe_refund_id: string | null;
+  /**
+   * Whole SEK to refund when only part of the payment goes back (a guest
+   * cancellation under the terms, or the owner's choice). null/absent means the
+   * full payment. Fixed when the booking enters refund_pending.
+   */
+  payment_refund_amount?: number | null;
+}
+
+/** Whole SEK that a refund of this booking returns. */
+export function refundAmountSek(
+  booking: Pick<PaymentBooking, "payment_amount" | "payment_refund_amount">,
+): number | null {
+  if (booking.payment_amount === null) return null;
+  return booking.payment_refund_amount ?? booking.payment_amount;
+}
+
+/** null = full refund; otherwise validated whole SEK below the payment. */
+export function partialRefundAmount(
+  booking: Pick<PaymentBooking, "payment_amount">,
+  amount: unknown,
+): number | null {
+  if (amount === undefined || amount === null) return null;
+  if (
+    typeof amount !== "number" ||
+    !Number.isSafeInteger(amount) ||
+    amount < 1 ||
+    booking.payment_amount === null ||
+    amount > booking.payment_amount
+  )
+    throw new PaymentTransitionError("invalid_refund_amount", 400);
+  return amount === booking.payment_amount ? null : amount;
 }
 
 export interface PaymentStore {
@@ -197,6 +228,7 @@ export async function applyManualPaymentAction(
   bookingId: string,
   action: ManualPaymentAction,
   nowIso: string,
+  options: { refundAmount?: number | null } = {},
 ): Promise<{ booking: PaymentBooking; duplicate: boolean }> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const booking = await store.read(bookingId);
@@ -233,12 +265,72 @@ export async function applyManualPaymentAction(
         patch = { payment_status: "paid", payment_paid_at: nowIso, payment_expires_at: null };
       } else if (action === "request_swish_refund") {
         if (booking.payment_status !== "paid") throw new PaymentTransitionError("not_paid", 409);
-        patch = { payment_status: "refund_pending", payment_refund_requested_at: nowIso };
+        const partial = partialRefundAmount(booking, options.refundAmount);
+        patch = {
+          payment_status: "refund_pending",
+          payment_refund_requested_at: nowIso,
+          ...(partial === null ? {} : { payment_refund_amount: partial }),
+        };
       } else {
         if (booking.payment_status !== "refund_pending")
           throw new PaymentTransitionError("refund_not_requested", 409);
         patch = { payment_status: "refunded", payment_refunded_at: nowIso };
       }
+    }
+    const updated = await store.compareAndSet(booking, patch);
+    if (updated) return { booking: updated, duplicate: false };
+  }
+  throw new PaymentTransitionError("payment_state_changed");
+}
+
+export interface GuestCancellationPlan {
+  /** The payment state the refund was quoted for; any change needs a new quote. */
+  expectedPaymentStatus: PaymentStatus;
+  /** Whole SEK to return; 0 keeps a paid amount under the terms. */
+  refundAmount: number;
+}
+
+/**
+ * A guest cancels a direct booking. Cancelling, the refund decision and its
+ * amount are one compare-and-set write, so a concurrent payment, expiry or
+ * owner action can never leave a refund without a cancellation or the reverse.
+ */
+export async function applyGuestCancellation(
+  store: PaymentStore,
+  bookingId: string,
+  plan: GuestCancellationPlan,
+  nowIso: string,
+): Promise<{ booking: PaymentBooking; duplicate: boolean }> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const booking = await store.read(bookingId);
+    if (!booking) throw new PaymentTransitionError("booking_not_found", 404);
+    if (booking.status === "cancelled") return { booking, duplicate: true };
+    if (booking.source !== "direct") throw new PaymentTransitionError("not_direct", 409);
+    if (booking.status !== "confirmed") throw new PaymentTransitionError("not_confirmed", 409);
+    if (booking.payment_status !== plan.expectedPaymentStatus)
+      throw new PaymentTransitionError("cancellation_changed", 409);
+    const patch: Record<string, unknown> = { status: "cancelled", guest_cancelled_at: nowIso };
+    if (booking.payment_status === "pending") {
+      if (plan.refundAmount !== 0) throw new PaymentTransitionError("invalid_refund_amount", 409);
+      patch.payment_status = "expired";
+      patch.payment_expired_at = nowIso;
+      patch.payment_expires_at = null;
+    } else if (booking.payment_status === "paid") {
+      if (
+        !Number.isSafeInteger(plan.refundAmount) ||
+        plan.refundAmount < 0 ||
+        booking.payment_amount === null ||
+        plan.refundAmount > booking.payment_amount
+      )
+        throw new PaymentTransitionError("invalid_refund_amount", 409);
+      if (plan.refundAmount > 0) {
+        patch.payment_status = "refund_pending";
+        patch.payment_refund_requested_at = nowIso;
+        if (plan.refundAmount < booking.payment_amount)
+          patch.payment_refund_amount = plan.refundAmount;
+      }
+    } else if (booking.payment_status !== "none" || plan.refundAmount !== 0) {
+      throw new PaymentTransitionError("invalid_payment_state", 409);
     }
     const updated = await store.compareAndSet(booking, patch);
     if (updated) return { booking: updated, duplicate: false };
@@ -259,6 +351,20 @@ export function stripeEventLedgerPatch(
 
 const PAYMENT_COLUMNS =
   "id,source,status,payment_method,payment_status,payment_amount,payment_ref,payment_expires_at,stripe_session_id,stripe_payment_intent_id,stripe_refund_id";
+const REFUND_AMOUNT_COLUMNS = `${PAYMENT_COLUMNS},payment_refund_amount`;
+
+/**
+ * Until the refund-amount migration has run the column does not exist and no
+ * partial amount can have been stored, so reading without it means a full
+ * refund. Decided per query, never cached, so it ends the moment it runs.
+ */
+function missingRefundAmountColumn(error: { code?: string; message?: string } | null): boolean {
+  return (
+    !!error &&
+    (error.code === "42703" || error.code === "PGRST204") &&
+    (error.message ?? "").includes("payment_refund_amount")
+  );
+}
 
 /** Kept here so all payment writers use the same compare-and-set predicates. */
 export function supabasePaymentStore(
@@ -267,29 +373,39 @@ export function supabasePaymentStore(
 ): PaymentStore {
   return {
     async read(id) {
-      let query = client.from("bookings").select(PAYMENT_COLUMNS).eq("id", id);
-      if (propertyId !== undefined) query = query.eq("property_id", propertyId);
-      const { data, error } = await query.maybeSingle();
+      const run = (columns: string) => {
+        let query = client.from("bookings").select(columns).eq("id", id);
+        if (propertyId !== undefined) query = query.eq("property_id", propertyId);
+        return query.maybeSingle();
+      };
+      let { data, error } = await run(REFUND_AMOUNT_COLUMNS);
+      if (missingRefundAmountColumn(error)) ({ data, error } = await run(PAYMENT_COLUMNS));
       if (error) throw new Error(error.message);
       return data as PaymentBooking | null;
     },
     async compareAndSet(booking, patch) {
-      let query = client
-        .from("bookings")
-        .update(patch)
-        .eq("id", booking.id)
-        .eq("status", booking.status)
-        .eq("payment_method", booking.payment_method)
-        .eq("payment_status", booking.payment_status);
-      if (propertyId !== undefined) query = query.eq("property_id", propertyId);
-      for (const field of [
-        "stripe_session_id",
-        "stripe_refund_id",
-        "payment_expires_at",
-      ] as const) {
-        query = booking[field] === null ? query.is(field, null) : query.eq(field, booking[field]);
-      }
-      const { data, error } = await query.select(PAYMENT_COLUMNS).maybeSingle();
+      const run = (columns: string) => {
+        let query = client
+          .from("bookings")
+          .update(patch)
+          .eq("id", booking.id)
+          .eq("status", booking.status)
+          .eq("payment_method", booking.payment_method)
+          .eq("payment_status", booking.payment_status);
+        if (propertyId !== undefined) query = query.eq("property_id", propertyId);
+        for (const field of [
+          "stripe_session_id",
+          "stripe_refund_id",
+          "payment_expires_at",
+        ] as const) {
+          query = booking[field] === null ? query.is(field, null) : query.eq(field, booking[field]);
+        }
+        return query.select(columns).maybeSingle();
+      };
+      // A failed statement changes nothing, so retrying without the column is safe.
+      let { data, error } = await run(REFUND_AMOUNT_COLUMNS);
+      if (missingRefundAmountColumn(error) && !("payment_refund_amount" in patch))
+        ({ data, error } = await run(PAYMENT_COLUMNS));
       if (error) throw new Error(error.message);
       return data as PaymentBooking | null;
     },

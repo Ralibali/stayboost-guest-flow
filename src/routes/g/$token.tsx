@@ -18,6 +18,10 @@ import {
   type AddonTranslations,
   type VatRate,
 } from "../../../supabase/functions/_shared/addon-content";
+import type { Receipt } from "../../../supabase/functions/_shared/receipt";
+import type { CancellationQuote } from "../../../supabase/functions/_shared/cancellation";
+import { GuestCancellation } from "@/components/guest/GuestCancellation";
+import { fill } from "@/lib/cancellation-text";
 
 export const Route = createFileRoute("/g/$token")({
   component: GuestPage,
@@ -67,6 +71,7 @@ type GuestData = {
     house_rules: string | null;
     guestInfoTranslations?: GuestInfoTranslations;
     contact_phone: string | null;
+    contact_email?: string | null;
     swish_number: string | null;
   };
   payment: {
@@ -76,7 +81,12 @@ type GuestData = {
     ref: string | null;
     expiresAt: string | null;
     canResume: boolean;
+    /** Whole SEK being or already returned. */
+    refundAmount?: number | null;
   } | null;
+  receipt?: Receipt | null;
+  cancellation?: CancellationQuote | null;
+  guestCancelledAt?: string | null;
 };
 
 function GuestPage() {
@@ -93,6 +103,7 @@ function GuestPage() {
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [justPaid, setJustPaid] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
   const t = getGuestStrings(lang);
   const locale = LOCALES[lang];
   const date = (iso: string) =>
@@ -339,6 +350,18 @@ function GuestPage() {
         )}
         {(cancelled || expired) && (
           <Status title={expired ? t.expired : t.cancelled}>
+            {data.guestCancelledAt && (
+              <p className="mb-2">
+                {fill(t.cancelledOn, {
+                  date: new Date(data.guestCancelledAt).toLocaleDateString(locale, {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "Europe/Stockholm",
+                  }),
+                })}
+              </p>
+            )}
             <p>{t.expiredBody}</p>
             {p.slug && (
               <a
@@ -352,14 +375,51 @@ function GuestPage() {
         )}
         {payment?.status === "refund_pending" && (
           <Status title={t.refundPending}>
-            <p>{t.refundPendingBody}</p>
+            {payment.refundAmount != null && (
+              <p className="mb-2 font-semibold">
+                {fill(t.refundOnWay, {
+                  amount: `${payment.refundAmount.toLocaleString(locale)} kr`,
+                })}
+              </p>
+            )}
+            <p>{payment.method === "stripe" ? t.refundToCard : t.refundPendingBody}</p>
           </Status>
         )}
-        {payment?.status === "refunded" && <Status title={t.refunded} />}
+        {payment?.status === "refunded" && (
+          <Status title={t.refunded}>
+            {payment.refundAmount != null && (
+              <p>
+                {fill(t.refundDone, {
+                  amount: `${payment.refundAmount.toLocaleString(locale)} kr`,
+                })}
+              </p>
+            )}
+          </Status>
+        )}
         {payment?.status === "paid" && !cancelled && (
           <Status title={t.paid}>
             <p>{t.paidBody}</p>
           </Status>
+        )}
+        {data.receipt ? (
+          <section className="mt-4">
+            <button
+              className="min-h-11 text-sm font-semibold underline"
+              aria-expanded={showReceipt}
+              onClick={() => setShowReceipt((value) => !value)}
+            >
+              {showReceipt ? t.hideReceipt : t.showReceipt}
+            </button>
+            {showReceipt && <ReceiptCard receipt={data.receipt} lang={lang} />}
+          </section>
+        ) : (
+          payment &&
+          ["paid", "refund_pending", "refunded"].includes(payment.status) &&
+          payment.method !== "none" && (
+            <p className="mt-4 text-sm" style={{ color: C.muted }}>
+              {t.receiptMissing}
+            </p>
+          )
         )}
         {pending && payment?.method === "stripe" && (
           <Status title={justPaid ? t.processing : t.cardPending}>
@@ -525,6 +585,19 @@ function GuestPage() {
         )}
         {guestInfo.directions && <Section title={t.directions}>{guestInfo.directions}</Section>}
         {guestInfo.house_rules && <Section title={t.houseRules}>{guestInfo.house_rules}</Section>}
+        {!cancelled && !expired && data.cancellation && (
+          <GuestCancellation
+            quote={data.cancellation}
+            lang={lang}
+            token={token}
+            endpoint={endpoint}
+            onCancelled={() => {
+              setPolls((value) => value + 1);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onChanged={() => setPolls((value) => value + 1)}
+          />
+        )}
         {p.contact_phone && (
           <a
             href={`tel:${p.contact_phone.replace(/\s/g, "")}`}
@@ -542,11 +615,154 @@ function GuestPage() {
             </span>
           </a>
         )}
+        {p.contact_email && (
+          <a
+            href={`mailto:${p.contact_email}`}
+            className={`${p.contact_phone ? "" : "mt-10 border-t "}flex items-center justify-between border-b py-4`}
+            style={{ borderColor: C.line }}
+          >
+            <span>
+              <span className="block text-[12px]" style={{ color: C.muted }}>
+                {t.contact}
+              </span>
+              <span className="text-[16px] font-medium">{p.contact_email}</span>
+            </span>
+            <span className="text-[18px]" style={{ color: C.muted }}>
+              →
+            </span>
+          </a>
+        )}
         <p className="mt-14 text-center text-[12px]" style={{ color: C.muted }}>
           {t.powered}
         </p>
       </motion.main>
     </div>
+  );
+}
+
+function ReceiptCard({ receipt, lang }: { receipt: Receipt; lang: Lang }) {
+  const t = getGuestStrings(lang);
+  const locale = LOCALES[lang];
+  const kronor = (value: number) => `${value.toLocaleString(locale)} kr`;
+  const ore = (value: number) =>
+    `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kr`;
+  const day = (iso: string) =>
+    new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: iso.length === 10 ? "UTC" : "Europe/Stockholm",
+    });
+  const label = (line: Receipt["lines"][number]) =>
+    line.kind === "accommodation"
+      ? `${t.accommodation}, ${line.nights} ${line.nights === 1 ? t.night : t.nights}`
+      : line.kind === "cleaning"
+        ? t.cleaningFee
+        : line.kind === "discount"
+          ? fill(t.discountLine, { code: line.code })
+          : `${line.name} × ${line.quantity}`;
+  return (
+    <article
+      className="receipt-print mt-3 rounded-2xl border bg-white p-5 text-sm"
+      style={{ borderColor: C.line, color: C.ink }}
+      aria-label={t.receipt}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-[Fraunces] text-2xl">{t.receipt}</h2>
+          <p className="mt-1" style={{ color: C.muted }}>
+            {t.receiptNumber} <span className="font-mono">{receipt.number}</span>
+          </p>
+          <p style={{ color: C.muted }}>
+            {t.paidOn} {day(receipt.paidAt)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-semibold">{receipt.seller.legalName}</p>
+          {receipt.seller.address && (
+            <p className="whitespace-pre-line" style={{ color: C.muted }}>
+              {receipt.seller.address}
+            </p>
+          )}
+          <p style={{ color: C.muted }}>
+            {t.orgNumber} {receipt.seller.orgNumber}
+          </p>
+          <p style={{ color: C.muted }}>
+            {t.vatNumber} {receipt.seller.vatNumber}
+          </p>
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 border-t pt-4" style={{ borderColor: C.line }}>
+        {receipt.buyerName && (
+          <div>
+            <dt className={eyebrow} style={{ color: C.muted }}>
+              {t.customer}
+            </dt>
+            <dd className="mt-1">{receipt.buyerName}</dd>
+          </div>
+        )}
+        <div>
+          <dt className={eyebrow} style={{ color: C.muted }}>
+            {t.stay}
+          </dt>
+          <dd className="mt-1">
+            {receipt.unitName ? `${receipt.unitName}, ` : ""}
+            {day(receipt.checkin)} – {day(receipt.checkout)}
+          </dd>
+        </div>
+      </dl>
+      <table className="mt-4 w-full border-t" style={{ borderColor: C.line }}>
+        <tbody>
+          {receipt.lines.map((line, index) => (
+            <tr key={index} className="border-b" style={{ borderColor: C.line }}>
+              <td className="py-2 pr-3">{label(line)}</td>
+              <td className="py-2 pr-3 text-right text-xs" style={{ color: C.muted }}>
+                {line.vatRate} %
+              </td>
+              <td className="py-2 text-right tabular-nums">{kronor(line.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="mt-3 space-y-1 text-right" style={{ color: C.muted }}>
+        {receipt.vat.map((group) => (
+          <p key={group.rate} className="tabular-nums">
+            {t.vat} {group.rate} %: {ore(group.vat)} ({t.vatBasis} {ore(group.net)})
+          </p>
+        ))}
+      </div>
+      <p
+        className="mt-3 flex justify-between border-t pt-3 text-base font-semibold"
+        style={{ borderColor: C.line }}
+      >
+        <span>{t.totalPaid}</span>
+        <span className="tabular-nums">{kronor(receipt.total)}</span>
+      </p>
+      <p className="mt-1 text-right" style={{ color: C.muted }}>
+        {receipt.method === "stripe" ? t.paidByCard : t.paidBySwish}
+      </p>
+      {receipt.refund && (
+        <p className="mt-3 font-semibold">
+          {receipt.refund.amount != null && receipt.refund.amount < receipt.total
+            ? fill(
+                receipt.refund.status === "refunded"
+                  ? t.receiptRefundedAmount
+                  : t.receiptRefundPendingAmount,
+                { amount: kronor(receipt.refund.amount) },
+              )
+            : receipt.refund.status === "refunded"
+              ? t.receiptRefunded
+              : t.receiptRefundPending}
+        </p>
+      )}
+      <button
+        className="mt-5 min-h-11 w-full rounded-xl border p-3 font-semibold print:hidden"
+        style={{ borderColor: C.line }}
+        onClick={() => window.print()}
+      >
+        {t.printReceipt}
+      </button>
+    </article>
   );
 }
 

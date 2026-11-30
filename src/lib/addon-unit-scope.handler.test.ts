@@ -3,6 +3,7 @@ import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe
 import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as discount from "../../supabase/functions/_shared/discount";
 import * as pricing from "../../supabase/functions/_shared/pricing";
 import * as rules from "../../supabase/functions/_shared/rate-rules";
 import * as addons from "../../supabase/functions/_shared/addons";
@@ -169,6 +170,7 @@ function fixture(
     appBaseUrl,
     normalizeGuestPhone,
     stockholmDay,
+    ...discount,
     collectPages,
     sanitizedHttpsUrl,
     channelInventoryFresh,

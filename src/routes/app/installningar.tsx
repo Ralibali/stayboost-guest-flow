@@ -1,7 +1,13 @@
 import { PartyPricing } from "@/components/app/PartyPricing";
 import { UnitContentEditor } from "@/components/app/UnitContentEditor";
 import { PropertyGuestInfoEditor } from "@/components/app/PropertyGuestInfoEditor";
-import { propertySettingsPatch } from "@/lib/property-guest-info-save";
+import {
+  cancellationPolicyIssue,
+  propertySettingsPatch,
+  receiptDetailsIssue,
+} from "@/lib/property-guest-info-save";
+import { CancellationTermsEditor } from "@/components/app/CancellationTermsEditor";
+import { suggestedVatNumber } from "../../../supabase/functions/_shared/receipt";
 import { projectUnitContent } from "../../../supabase/functions/_shared/unit-content";
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { BookingSettings } from "@/components/app/BookingSettings";
@@ -90,6 +96,11 @@ function SettingsPage() {
       return;
     }
     patch.booking_terms_url = termsUrl;
+    const receiptIssue = receiptDetailsIssue(form) ?? cancellationPolicyIssue(form);
+    if (receiptIssue) {
+      setActionError(receiptIssue);
+      return;
+    }
     const { error } = await supabase.from("properties").update(patch).eq("id", id);
     if (error) {
       setActionError(`Kunde inte spara anläggningen: ${error.message}`);
@@ -290,6 +301,99 @@ function SettingsPage() {
             />
           </Field>
         </div>
+        {Object.hasOwn(form, "accommodation_vat_rate") && (
+          <div className="space-y-4 border-t border-[color:var(--line)] pt-4">
+            <div>
+              <h3 className="text-[15px] font-bold">Kvitton och moms</h3>
+              <p className="mt-1 text-xs text-ink/60">
+                Gäster som betalat med kort eller Swish får ett kvitto på gästsidan när
+                företagsnamn, organisationsnummer och momsregistreringsnummer är ifyllda. Samma
+                uppgifter används i exporten till bokföringen.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Företagsnamn på kvittot">
+                <input
+                  value={form.legal_name ?? ""}
+                  onChange={set("legal_name")}
+                  placeholder="Aurora Media AB"
+                  className="inp"
+                />
+              </Field>
+              <Field label="Organisationsnummer">
+                <input
+                  value={form.org_number ?? ""}
+                  onChange={set("org_number")}
+                  placeholder="559272-0220"
+                  className="inp"
+                />
+              </Field>
+              <Field label="Momsregistreringsnummer">
+                <input
+                  value={form.vat_number ?? ""}
+                  onChange={set("vat_number")}
+                  placeholder={suggestedVatNumber(form.org_number) ?? "SE559272022001"}
+                  className="inp"
+                />
+                {!form.vat_number && suggestedVatNumber(form.org_number) && (
+                  <button
+                    type="button"
+                    className="mt-1 text-xs underline"
+                    onClick={() =>
+                      setForm((f) =>
+                        f ? { ...f, vat_number: suggestedVatNumber(f.org_number) } : f,
+                      )
+                    }
+                  >
+                    Använd {suggestedVatNumber(form.org_number)}
+                  </button>
+                )}
+              </Field>
+              <Field label="Moms på logi">
+                <select
+                  value={form.accommodation_vat_rate ?? 12}
+                  onChange={(e) =>
+                    setForm((f) =>
+                      f
+                        ? {
+                            ...f,
+                            accommodation_vat_rate: Number(e.target.value) as 0 | 12 | 25,
+                          }
+                        : f,
+                    )
+                  }
+                  className="inp"
+                >
+                  <option value={12}>12 % (logi)</option>
+                  <option value={25}>25 %</option>
+                  <option value={0}>0 % (ej momspliktig)</option>
+                </select>
+              </Field>
+            </div>
+            <Field label="Adress på kvittot">
+              <textarea
+                value={form.legal_address ?? ""}
+                onChange={set("legal_address")}
+                rows={2}
+                placeholder="Gatuadress, postnummer och ort"
+                className="inp"
+              />
+            </Field>
+            <p className="text-xs text-ink/60">
+              Tillval utan angiven moms redovisas med 25 %. Ange rätt momssats på varje tillval
+              under Tillval.
+            </p>
+          </div>
+        )}
+        {Object.hasOwn(form, "cancellation_policy") && (
+          <CancellationTermsEditor
+            propertyId={form.id}
+            policy={form.cancellation_policy ?? null}
+            onChange={(cancellation_policy) =>
+              setForm((f) => (f ? { ...f, cancellation_policy } : f))
+            }
+          />
+        )}
         <button onClick={save} className="btn-primary !rounded-xl !px-5 !py-2.5 text-[14px]">
           {saved ? "✓ Sparat" : "Spara anläggningen"}
         </button>

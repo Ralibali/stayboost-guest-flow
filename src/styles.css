@@ -282,3 +282,19 @@ select.field {
 #lovable-badge * {
   display: none !important;
 }
+
+/* Guest receipt: printing the guest page prints only the receipt. */
+@media print {
+  body:has(.receipt-print) * {
+    visibility: hidden;
+  }
+  body:has(.receipt-print) .receipt-print,
+  body:has(.receipt-print) .receipt-print * {
+    visibility: visible;
+  }
+  body:has(.receipt-print) .receipt-print {
+    position: absolute;
+    inset: 0 0 auto 0;
+    border: 0;
+  }
+}

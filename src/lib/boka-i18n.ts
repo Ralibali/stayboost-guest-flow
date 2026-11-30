@@ -5,12 +5,12 @@
 
 export type Lang = "sv" | "en" | "de" | "da" | "no";
 
-export const LANGS: { id: Lang; label: string }[] = [
-  { id: "sv", label: "SV" },
-  { id: "en", label: "EN" },
-  { id: "de", label: "DE" },
-  { id: "da", label: "DA" },
-  { id: "no", label: "NO" },
+export const LANGS: { id: Lang; label: string; name: string }[] = [
+  { id: "sv", label: "SV", name: "Svenska" },
+  { id: "en", label: "EN", name: "English" },
+  { id: "de", label: "DE", name: "Deutsch" },
+  { id: "da", label: "DA", name: "Dansk" },
+  { id: "no", label: "NO", name: "Norsk" },
 ];
 
 export function isLang(value: unknown): value is Lang {
@@ -76,16 +76,17 @@ const STR = {
     card: "Kort",
     cardHint: "Visa · Mastercard · Stripe",
     swishHint: "Direkt i appen",
-    payWithCard: (total: string) => `Betala ${total} med kort`,
+    toPayment: "Till betalning",
     bookFor: (total: string) => `Boka · ${total}`,
     booking: "Bokar…",
-    stripeFineprint: "Säker kortbetalning via Stripe — bokningen bekräftas direkt.",
+    paymentFineprint:
+      "Du väljer betalsätt i nästa steg hos vår betalpartner Stripe. Bokningen bekräftas direkt när betalningen är klar.",
     swishFineprint: "Du betalar smidigt med Swish direkt efter bokningen.",
     noPaymentFineprint: "Betalning sker enligt överenskommelse med värden.",
     errUnavailable: "Datumen hann tyvärr bokas av någon annan — välj andra datum.",
     errMinStay: (n: number) => `Minsta vistelse är ${n} ${n === 1 ? "natt" : "nätter"}.`,
     errContact: "Ange e-post eller telefon så vi kan skicka bekräftelsen.",
-    errStripe: "Kortbetalningen kunde inte startas — försök igen eller välj Swish.",
+    errStripe: "Betalningen kunde inte startas — försök igen om en stund.",
     errGeneric: "Något gick fel — försök igen om en stund.",
     errAddons:
       "Ett valt tillval är inte längre tillgängligt. Ta bort tillvalet eller ladda om sidan.",
@@ -152,16 +153,17 @@ const STR = {
     card: "Card",
     cardHint: "Visa · Mastercard · Stripe",
     swishHint: "Direct in the app",
-    payWithCard: (total: string) => `Pay ${total} by card`,
+    toPayment: "Continue to payment",
     bookFor: (total: string) => `Book · ${total}`,
     booking: "Booking…",
-    stripeFineprint: "Secure card payment via Stripe — your booking is confirmed instantly.",
+    paymentFineprint:
+      "You choose how to pay in the next step with our payment partner Stripe. Your booking is confirmed as soon as payment is complete.",
     swishFineprint: "Pay easily with Swish right after booking.",
     noPaymentFineprint: "Payment is arranged with your host.",
     errUnavailable: "Those dates were just booked by someone else — please pick other dates.",
     errMinStay: (n: number) => `Minimum stay is ${n} ${n === 1 ? "night" : "nights"}.`,
     errContact: "Please add your email or phone so we can send the confirmation.",
-    errStripe: "Card payment could not be started — try again or choose Swish.",
+    errStripe: "Payment could not be started — please try again in a moment.",
     errGeneric: "Something went wrong — please try again in a moment.",
     errAddons: "A selected extra is no longer available. Remove the extra or reload the page.",
     errPaymentMethod:
@@ -227,18 +229,18 @@ const STR = {
     card: "Karte",
     cardHint: "Visa · Mastercard · Stripe",
     swishHint: "Direkt in der App",
-    payWithCard: (total: string) => `${total} per Karte zahlen`,
+    toPayment: "Weiter zur Zahlung",
     bookFor: (total: string) => `Buchen · ${total}`,
     booking: "Bucht…",
-    stripeFineprint: "Sichere Kartenzahlung über Stripe — Ihre Buchung wird sofort bestätigt.",
+    paymentFineprint:
+      "Die Zahlungsart wählen Sie im nächsten Schritt bei unserem Zahlungspartner Stripe. Ihre Buchung wird bestätigt, sobald die Zahlung abgeschlossen ist.",
     swishFineprint: "Bezahlen Sie direkt nach der Buchung bequem mit Swish.",
     noPaymentFineprint: "Die Zahlung wird mit dem Gastgeber vereinbart.",
     errUnavailable:
       "Diese Daten wurden leider gerade von jemand anderem gebucht — bitte wählen Sie andere Daten.",
     errMinStay: (n: number) => `Mindestaufenthalt ist ${n} ${n === 1 ? "Nacht" : "Nächte"}.`,
     errContact: "Bitte geben Sie E-Mail oder Telefon an, damit wir die Bestätigung senden können.",
-    errStripe:
-      "Kartenzahlung konnte nicht gestartet werden — versuchen Sie es erneut oder wählen Sie Swish.",
+    errStripe: "Die Zahlung konnte nicht gestartet werden — bitte versuchen Sie es gleich erneut.",
     errGeneric: "Etwas ist schiefgelaufen — bitte versuchen Sie es gleich erneut.",
     errAddons:
       "Ein gewähltes Extra ist nicht mehr verfügbar. Entfernen Sie das Extra oder laden Sie die Seite neu.",
@@ -307,16 +309,17 @@ const STR = {
     card: "Kort",
     cardHint: "Visa · Mastercard · Stripe",
     swishHint: "Direkte i appen",
-    payWithCard: (total: string) => `Betal ${total} med kort`,
+    toPayment: "Til betaling",
     bookFor: (total: string) => `Book · ${total}`,
     booking: "Booker…",
-    stripeFineprint: "Sikker kortbetaling via Stripe – bookingen bekræftes med det samme.",
+    paymentFineprint:
+      "Du vælger betalingsmetode i næste trin hos vores betalingspartner Stripe. Bookingen bekræftes, så snart betalingen er gennemført.",
     swishFineprint: "Betal nemt med Swish umiddelbart efter bookingen.",
     noPaymentFineprint: "Betaling aftales med værten.",
     errUnavailable: "Datoerne er netop blevet booket af en anden – vælg andre datoer.",
     errMinStay: (n: number) => `Mindste ophold er ${n} ${n === 1 ? "nat" : "nætter"}.`,
     errContact: "Angiv e-mail eller telefon, så vi kan sende bekræftelsen.",
-    errStripe: "Kortbetalingen kunne ikke startes – prøv igen eller vælg Swish.",
+    errStripe: "Betalingen kunne ikke startes – prøv igen om lidt.",
     errGeneric: "Noget gik galt – prøv igen om lidt.",
     errAddons:
       "Et valgt tilvalg er ikke længere tilgængeligt. Fjern tilvalget eller genindlæs siden.",
@@ -383,16 +386,17 @@ const STR = {
     card: "Kort",
     cardHint: "Visa · Mastercard · Stripe",
     swishHint: "Direkte i appen",
-    payWithCard: (total: string) => `Betal ${total} med kort`,
+    toPayment: "Til betaling",
     bookFor: (total: string) => `Bestill · ${total}`,
     booking: "Bestiller…",
-    stripeFineprint: "Sikker kortbetaling via Stripe – bestillingen bekreftes med en gang.",
+    paymentFineprint:
+      "Du velger betalingsmåte i neste steg hos vår betalingspartner Stripe. Bestillingen bekreftes så snart betalingen er fullført.",
     swishFineprint: "Betal enkelt med Swish rett etter bestillingen.",
     noPaymentFineprint: "Betaling avtales med verten.",
     errUnavailable: "Datoene ble nettopp bestilt av noen andre – velg andre datoer.",
     errMinStay: (n: number) => `Minste opphold er ${n} ${n === 1 ? "natt" : "netter"}.`,
     errContact: "Oppgi e-post eller telefon, slik at vi kan sende bekreftelsen.",
-    errStripe: "Kortbetalingen kunne ikke startes – prøv igjen eller velg Swish.",
+    errStripe: "Betalingen kunne ikke startes – prøv igjen om litt.",
     errGeneric: "Noe gikk galt – prøv igjen om litt.",
     errAddons:
       "Et valgt tillegg er ikke lenger tilgjengelig. Fjern tillegget eller last siden på nytt.",

@@ -63,6 +63,8 @@ supabase secrets set \
 | `STRIPE_WEBHOOK_SECRET`      | Gästernas bokningsbetalningar — steg 6                                                                             |
 | `SAAS_STRIPE_WEBHOOK_SECRET` | StayBoost-abonnemanget — steg 6 (valfri, status synkas även utan)                                                  |
 | `RATE_LIMIT_SALT`            | Valfri. Faller tillbaka på service-role-nyckeln.                                                                   |
+| `OPERATIONS_FEED_TOKEN`      | Valfri. Driftflödet till anläggningens webbplats, se [docs/operations-feed.md](docs/operations-feed.md).           |
+| `OPERATIONS_FEED_PROPERTY_SLUG` | Krävs tillsammans med `OPERATIONS_FEED_TOKEN`: anläggningens slug.                                               |
 
 För gästmejl kan `EMAIL_PROVIDER=resend` användas tillsammans med
 `RESEND_API_KEY`, `RESEND_SENDER_EMAIL` och valfritt `RESEND_SENDER_NAME`.

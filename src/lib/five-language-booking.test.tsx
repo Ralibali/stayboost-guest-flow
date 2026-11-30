@@ -1,12 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StaySearch } from "../components/StaySearch";
+import { GuestPicker } from "../components/booking/GuestPicker";
+import { StayCalendar } from "../components/booking/StayCalendar";
 import { PartySelector } from "../components/PartySelector";
 import { UnitDetails } from "../components/UnitDetails";
 import { CheckoutForm } from "../routes/boka/$slug";
 import { detectLang, getStrings, LANGS, LOCALES, persistLang, type Lang } from "./boka-i18n";
 import { getGuestStrings } from "./guest-i18n";
+import { bookingExtraStrings } from "./booking-extra-i18n";
+import { flowStrings } from "./booking-flow-i18n";
+import { createStayPlanner, planCalendar } from "./stay-planner";
 import { bookingLanguage } from "./glamping-embed";
 import { childSupplementLabel } from "./party-i18n";
 import { localizedUnitText } from "../../supabase/functions/_shared/unit-content";
@@ -82,7 +86,7 @@ describe("five-language public booking", () => {
   it("has complete booking, checkout and guest dictionaries for every selectable language", () => {
     expect(LANGS.map((x) => x.id)).toEqual(["sv", "en", "de", "da", "no"]);
     for (const { id } of LANGS) {
-      for (const getter of [getStrings, getGuestStrings]) {
+      for (const getter of [getStrings, getGuestStrings, flowStrings, bookingExtraStrings]) {
         const original = getter("sv");
         const translated = getter(id);
         expect(Object.keys(translated).sort()).toEqual(Object.keys(original).sort());
@@ -100,7 +104,7 @@ describe("five-language public booking", () => {
       "da",
       "Vælg alder",
       "Børnetillæg · én gang pr. ophold",
-      "Find dit ophold",
+      "Pris pr. nat fra",
       "Se alle billeder og læs mere",
       "Betalingen er modtaget",
     ],
@@ -108,13 +112,13 @@ describe("five-language public booking", () => {
       "no",
       "Velg alder",
       "Barnetillegg · én gang per opphold",
-      "Finn ditt opphold",
+      "Pris per natt fra",
       "Se alle bilder og les mer",
       "Betalingen er mottatt",
     ],
   ] as const)(
     "renders actual party, search, details and checkout components in %s",
-    (language, chooseAge, childLabel, searchTitle, galleryLabel, paidLabel) => {
+    (language, chooseAge, childLabel, calendarLegend, galleryLabel, paidLabel) => {
       const lang = bookingLanguage(`?lang=${language}`)!;
       const localized = { ...unit, ...localizedUnitText(unit, lang) };
       const addon = {
@@ -149,11 +153,40 @@ describe("five-language public booking", () => {
           />,
         ),
       ).toContain(chooseAge);
-      expect(
-        renderToStaticMarkup(
-          <StaySearch units={[unit]} maxStay={14} bookingEnabled lang={lang} onChoose={noop} />,
-        ),
-      ).toContain(searchTitle);
+      const planner = createStayPlanner([unit], {
+        today: "2027-06-01",
+        through: "2027-08-31",
+        maxNights: 14,
+      });
+      const calendar = renderToStaticMarkup(
+        <StayCalendar
+          today="2027-06-01"
+          monthOffset={0}
+          maxOffset={2}
+          onMonthOffset={noop}
+          day={planCalendar(planner, party, null).day}
+          checkin={null}
+          checkout={null}
+          shortest={null}
+          onPick={noop}
+          lang={lang}
+          locale={LOCALES[lang]}
+        />,
+      );
+      expect(calendar).toContain(calendarLegend);
+      expect(calendar).toContain(getStrings(lang).weekdays[0]);
+      const guests = renderToStaticMarkup(
+        <GuestPicker
+          party={{ adults: 2, childrenAges: [-1] }}
+          withChildren
+          maxGuests={4}
+          maxChildAge={12}
+          lang={lang}
+          onChange={noop}
+        />,
+      );
+      expect(guests).toContain(chooseAge);
+      expect(guests).toContain(flowStrings(lang).childAge(1));
       expect(renderToStaticMarkup(<UnitDetails unit={localized} lang={lang} />)).toContain(
         galleryLabel,
       );
@@ -168,7 +201,6 @@ describe("five-language public booking", () => {
           phone=""
           guests={2}
           party={party}
-          payMethods={["stripe"]}
           payMethod="stripe"
           termsAccepted={false}
           termsUrl="https://example.test/terms"
@@ -183,20 +215,23 @@ describe("five-language public booking", () => {
           onName={noop}
           onEmail={noop}
           onPhone={noop}
-          onGuests={noop}
-          onPay={noop}
           onTerms={noop}
           onSubmit={noop}
         />,
       );
+      // Prices keep "kr" on the same line as the amount.
+      expect(checkout).not.toMatch(/\d kr/);
+      const prices = checkout.replace(/\u00a0kr/g, " kr");
       expect(checkout).toContain(texts[language].name);
       expect(checkout).toContain(childLabel);
       expect(checkout).not.toContain("Barntillägg");
-      expect(checkout).toContain("329 kr");
+      expect(prices).toContain("329 kr");
       expect(checkout).toContain("SEK");
-      expect(checkout).toContain(
-        getStrings(lang).payWithCard(`${(quote.total + 400).toLocaleString(LOCALES[lang])} kr`),
-      );
+      // One button to Stripe Checkout, which offers the payment methods.
+      expect(checkout).toContain(getStrings(lang).toPayment);
+      expect(checkout).toContain(getStrings(lang).paymentFineprint);
+      expect(prices).toContain(`${(quote.total + 400).toLocaleString(LOCALES[lang])} kr`);
+      expect(checkout).not.toContain("Kortbetaling");
       expect(checkout).not.toContain("undefined");
       expect(getGuestStrings(lang).paid).toBe(paidLabel);
       expect(addonVatLabel(12, lang)).toBe(

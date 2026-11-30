@@ -1,16 +1,35 @@
 import { useEffect, useState } from "react";
 import { setAnalyticsConsent } from "@/lib/ga4Runtime";
-import { parseStatisticsConsent, storeStatisticsConsent } from "@/lib/statisticsConsent";
+import {
+  CONSENT_SETTINGS_EVENT,
+  hasOwnConsentLink,
+  parseStatisticsConsent,
+  storeStatisticsConsent,
+} from "@/lib/statisticsConsent";
+import { isFramedBookingPage } from "@/lib/use-glamping-embed";
 const KEY = "stayboost_ga4_consent_v1";
 export default function AnalyticsConsent() {
   const [open, setOpen] = useState(false);
+  // A booking form framed by the property's own website follows that website's
+  // consent banner. Optional statistics stay off without a stored choice.
+  const [framed, setFramed] = useState(false);
+  const [ownLink, setOwnLink] = useState(false);
   useEffect(() => {
+    if (isFramedBookingPage()) {
+      setFramed(true);
+      return;
+    }
+    setOwnLink(hasOwnConsentLink(window.location.pathname));
     try {
       setOpen(!parseStatisticsConsent(localStorage.getItem(KEY)));
     } catch {
       setOpen(true);
     }
+    const reopen = () => setOpen(true);
+    window.addEventListener(CONSENT_SETTINGS_EVENT, reopen);
+    return () => window.removeEventListener(CONSENT_SETTINGS_EVENT, reopen);
   }, []);
+  if (framed) return null;
   const choose = (accepted: boolean) => {
     try {
       storeStatisticsConsent(KEY, accepted);
@@ -20,6 +39,7 @@ export default function AnalyticsConsent() {
     setAnalyticsConsent(accepted);
     setOpen(false);
   };
+  if (!open && ownLink) return null;
   if (!open)
     return (
       <button

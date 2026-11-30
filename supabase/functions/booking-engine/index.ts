@@ -25,6 +25,13 @@ import { icalUnitFresh, type IcalFreshnessSource } from "../_shared/ical-freshne
 import { channelInventoryFresh } from "../_shared/channel-freshness.ts";
 import { projectUnitContent } from "../_shared/unit-content.ts";
 import { localizedAddonText, projectAddonContent } from "../_shared/addon-content.ts";
+import {
+  discountAmount,
+  discountIssue,
+  discountRule,
+  normalizeDiscountCode,
+  type DiscountRow,
+} from "../_shared/discount.ts";
 
 // Publik bokningsmotor. All prissättning, kapacitet och tillgänglighet
 // verifieras server-side. Databastriggern serialiserar samtidiga direktbokningar.
@@ -35,6 +42,8 @@ const corsHeaders = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DISCOUNT_COLUMNS =
+  "id, code, kind, value, valid_from, valid_to, min_nights, max_uses, uses, active";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Stripe requires Checkout expiry to be at least 30 minutes from session creation.
 // Use 31 minutes so DB work before the API call cannot push us below that minimum.
@@ -245,8 +254,36 @@ Deno.serve(async (req) => {
       ]);
     }
 
+    // Show the code field only when there is a code to enter. A database
+    // without discount codes simply has none.
+    let discountCodes = false;
+    try {
+      const { count, error } = await admin
+        .from("discount_codes")
+        .select("id", { count: "exact", head: true })
+        .eq("property_id", property.id)
+        .eq("active", true);
+      discountCodes = !error && (count ?? 0) > 0;
+    } catch {
+      discountCodes = false;
+    }
+
+    // The cancellation terms a guest would book under, shown before paying.
+    // The database only stores valid terms; one without the setting has none.
+    let cancellationPolicy: unknown = null;
+    try {
+      const { data: terms, error } = await admin
+        .from("properties")
+        .select("cancellation_policy")
+        .eq("id", property.id)
+        .maybeSingle();
+      cancellationPolicy = (!error && terms?.cancellation_policy) || null;
+    } catch {
+      cancellationPolicy = null;
+    }
+
     return json({
-      property: { ...publicProperty, availableThrough: until },
+      property: { ...publicProperty, availableThrough: until, discountCodes, cancellationPolicy },
       units: availableUnits.map((u) => ({
         id: u.id,
         name: u.name,
@@ -323,6 +360,44 @@ Deno.serve(async (req) => {
       .from("booking_attempts")
       .delete()
       .lt("created_at", new Date(Date.now() - 86400000).toISOString());
+
+    // A guest checks a code before booking. Counted as an attempt above, so
+    // codes cannot be guessed at speed. Prices are computed by the caller with
+    // the same rule and verified again when the booking is made.
+    if (body?.action === "discount") {
+      const { data: owner, error: ownerError } = await admin
+        .from("properties")
+        .select("id, booking_enabled")
+        .eq("slug", String(body?.slug ?? ""))
+        .maybeSingle();
+      if (ownerError) return json({ error: "booking_unavailable" }, 503);
+      if (!owner?.booking_enabled) return json({ error: "not_found" }, 404);
+      const code = normalizeDiscountCode(body?.code);
+      if (!code) return json({ error: "discount_invalid" }, 404);
+      const { data: row, error: codeError } = await admin
+        .from("discount_codes")
+        .select(DISCOUNT_COLUMNS)
+        .eq("property_id", owner.id)
+        .eq("code", code)
+        .maybeSingle();
+      if (codeError) return json({ error: "discount_invalid" }, 404);
+      const stayNights =
+        ISO_DATE.test(body?.checkin ?? "") &&
+        ISO_DATE.test(body?.checkout ?? "") &&
+        body.checkout > body.checkin
+          ? nightsBetween(body.checkin, body.checkout).length
+          : null;
+      const issue = discountIssue(row as DiscountRow | null, stockholmDay(), stayNights);
+      if (issue)
+        return json(
+          {
+            error: issue,
+            ...(issue === "discount_min_nights" ? { minNights: row!.min_nights } : {}),
+          },
+          issue === "discount_invalid" ? 404 : 409,
+        );
+      return json({ discount: discountRule(row as DiscountRow) });
+    }
 
     const { slug, unitId, checkin, checkout } = body ?? {};
     const guestName = String(body?.guest_name ?? "").trim();
@@ -461,7 +536,41 @@ Deno.serve(async (req) => {
     });
     if (pricedAddons.length !== rawSelections.length) return json({ error: "invalid_addons" }, 400);
     const addonsTotal = sumAddons(pricedAddons);
-    const grandTotal = quote.total + addonsTotal;
+
+    // A discount code lowers the accommodation price only.
+    const rawCode = body?.discountCode;
+    const requestedCode = rawCode == null || rawCode === "" ? null : normalizeDiscountCode(rawCode);
+    if (rawCode != null && rawCode !== "" && !requestedCode)
+      return json({ error: "discount_invalid" }, 400);
+    let discount: { id: string; code: string; kind: string; value: number; amount: number } | null =
+      null;
+    if (requestedCode) {
+      const { data: row, error: codeError } = await admin
+        .from("discount_codes")
+        .select(DISCOUNT_COLUMNS)
+        .eq("property_id", property.id)
+        .eq("code", requestedCode)
+        .maybeSingle();
+      if (codeError) return json({ error: "discount_invalid" }, 400);
+      const issue = discountIssue(row as DiscountRow | null, today, quote.nights);
+      if (issue)
+        return json(
+          {
+            error: issue,
+            ...(issue === "discount_min_nights" ? { minNights: row!.min_nights } : {}),
+          },
+          409,
+        );
+      const rule = discountRule(row as DiscountRow);
+      discount = {
+        id: (row as DiscountRow).id,
+        code: rule.code,
+        kind: rule.kind,
+        value: rule.value,
+        amount: discountAmount(rule, quote.subtotal),
+      };
+    }
+    const grandTotal = quote.total - (discount?.amount ?? 0) + addonsTotal;
     if (!Number.isSafeInteger(grandTotal) || grandTotal < 0)
       return json({ error: "pricing_unavailable" }, 409);
     if (
@@ -482,6 +591,8 @@ Deno.serve(async (req) => {
     else if (requested) return json({ error: "payment_method_unavailable" }, 400);
     else if (stripeOk) paymentMethod = "stripe";
     else if (swishOk) paymentMethod = "swish";
+    // Nothing to pay (a full discount): the stay is confirmed without payment.
+    if (grandTotal === 0) paymentMethod = "none";
 
     // Vid Swish krävs telefon för att kunna följa upp betalning och skicka SMS-påminnelse.
     if (paymentMethod === "swish" && !normalizedPhone) {
@@ -502,6 +613,17 @@ Deno.serve(async (req) => {
     const addonsNote = pricedAddons.length
       ? ` · Tillval: ${pricedAddons.map((p) => `${p.addon.name}×${p.quantity}`).join(", ")}`
       : "";
+    const discountNote = discount ? ` · Rabattkod ${discount.code} −${discount.amount} kr` : "";
+
+    // The cancellation terms in force now are the ones this guest books under
+    // (validated by the database). Read separately so a database without the
+    // setting still takes bookings.
+    const { data: termsRow, error: termsError } = await admin
+      .from("properties")
+      .select("cancellation_policy")
+      .eq("id", property.id)
+      .maybeSingle();
+    const cancellationPolicy = (!termsError && termsRow?.cancellation_policy) || null;
 
     const { data: booking, error } = await admin
       .from("bookings")
@@ -526,6 +648,7 @@ Deno.serve(async (req) => {
             url: sanitizedHttpsUrl(property.booking_terms_url),
             acceptedAt: new Date().toISOString(),
           },
+          cancellationPolicy,
           party: party ?? { adults: guests, childrenAges: [] },
           partyPricingEnabled: unit.party_pricing_enabled === true,
           ...quote,
@@ -545,10 +668,21 @@ Deno.serve(async (req) => {
             };
           }),
           addonsTotal,
+          ...(discount
+            ? {
+                discount: {
+                  code: discount.code,
+                  kind: discount.kind,
+                  value: discount.value,
+                  amount: discount.amount,
+                },
+              }
+            : {}),
           grandTotal,
         },
         addons_total: addonsTotal,
-        notes: `Direktbokning via bokningssidan · ${grandTotal} kr${addonsNote}`,
+        ...(discount ? { discount_code_id: discount.id } : {}),
+        notes: `Direktbokning via bokningssidan · ${grandTotal} kr${addonsNote}${discountNote}`,
         payment_method: paymentMethod,
         payment_amount: grandTotal,
         payment_expires_at: paymentExpiresAt,
@@ -559,6 +693,8 @@ Deno.serve(async (req) => {
 
     if (error) {
       if (error.message.includes("booking_closed")) return json({ error: "closed" }, 409);
+      if (error.message.includes("discount_code_unavailable"))
+        return json({ error: "discount_used_up" }, 409);
       if (error.message.includes("ical_sync_required"))
         return json({ error: "ical_sync_required" }, 503);
       if (
@@ -633,6 +769,7 @@ Deno.serve(async (req) => {
             lineTotal: p.lineTotal,
           })),
           grandTotal,
+          discount: discount ? { code: discount.code, amount: discount.amount } : null,
           paymentMethod: "stripe",
           paymentExpiresAt,
           checkoutUrl: session.url,
@@ -676,6 +813,7 @@ Deno.serve(async (req) => {
         lineTotal: p.lineTotal,
       })),
       grandTotal,
+      discount: discount ? { code: discount.code, amount: discount.amount } : null,
       ...(paymentMethod === "swish"
         ? {
             swishNumber: property.swish_number,

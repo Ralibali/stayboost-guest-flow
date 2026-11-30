@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DiscountCodes } from "@/components/app/DiscountCodes";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -577,6 +578,8 @@ function RateRulesPage() {
           </article>
         ))}
       </div>
+
+      <DiscountCodes propertyId={property.id} />
     </div>
   );
 }

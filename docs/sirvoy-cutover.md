@@ -18,7 +18,22 @@ anslutning och verkliga provflöden innan Sirvoy stängs.
    Standardmallen för incheckning använder SMS. Anslut SMS-tjänsten eller ändra
    aktiva SMS-mallar till endast mejl i **Gästresa**. Det sker ingen automatisk
    ersättning av SMS med mejl; startkontrollen visar vilka kanalanslutningar som återstår.
-5. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
+5. Fyll i **Kvitton och moms** (företagsnamn, organisations- och
+   momsregistreringsnummer) så att gäster som betalat får ett kvitto på
+   gästsidan. Samma uppgifter används i **Intäkter → Export till bokföringen**.
+6. Slå på **Avbokning** i **Inställningar** och ange samma villkor som på
+   hemsidan, för Bergs Slussar minst 6 dagar före ankomst 100 % och minst 3 dagar
+   50 %. Säljs avbokningsskydd: lägg upp det som tillval, välj det under
+   Avbokning och ange till och med hur många dagar före ankomst det gäller och om
+   skyddets pris återbetalas. Gäster som bokat direkt kan sedan avboka själva på
+   gästsidan; kort återbetalas automatiskt, Swish hamnar under ”Behöver åtgärd”
+   med beloppet. Villkoren följer med varje ny bokning. Sjukdom och andra
+   undantag hanteras som förut: avboka och återbetala från bokningen.
+7. Lägg upp rabattkoder som gäster ska kunna använda under **Pris & regler →
+   Rabattkoder** (procent eller kronor på boendet, valfritt period, minsta antal
+   nätter och antal bokningar). Fältet visas på bokningssidan först när det finns
+   en aktiv kod.
+8. Frukost som kostar per portion och morgon ska ha pris **Per natt** och
    leveransplan **Varje morgon**. Antalet gäller portioner per morgon. Leveranser
    skapas från dagen efter ankomst till och med avresedagen. Alla leveransdagar
    måste ligga inom tillvalets säsong. Äldre köp ändras inte när katalogen ändras.
@@ -72,6 +87,24 @@ källa för tillgänglighet och priser. Stäng inte Sirvoy förrän varje avsedd
 läser rätt data från den nya anslutningen och en verklig bokning syns korrekt i
 StayBoost. Byt därefter hemsidans bokningsknapp och kontrollera både mobil och
 dator, gästlänk, betalning, meddelande och leveransuppgifter.
+
+## Byt hemsidan och driftverktygen
+
+goglampingsweden.se bäddar in `/boka/<slug>?embed=goglamping`. Ramen anpassar
+höjden efter innehållet, öppnar dialoger där gästen tittar och tar emot
+handskakningen från både `goglampingsweden.se` och `www.goglampingsweden.se`.
+Kortbetalning öppnas alltid i hela fönstret via Stripe.
+
+Webbplatsens städschema, frukostlista och ankomstutskick läser bokningar från
+[driftflödet](operations-feed.md) i stället för Sirvoy-CSV. Sätt
+`OPERATIONS_FEED_TOKEN` och `OPERATIONS_FEED_PROPERTY_SLUG` här och samma token
+hos webbplatsen, kör en synk och kontrollera att kommande tält, gäster och
+frukostportioner stämmer innan Sirvoy stängs.
+
+Webbplatsen skickar redan ankomstinformation fem dagar före ankomst och
+välkomstmeddelandet vid incheckning. Stäng av motsvarande mallar i **Gästresa**
+(före ankomst och incheckningsdag) så gästen inte får dubbla meddelanden. Behåll
+bokningsbekräftelsen; den ersätter Sirvoys bekräftelsemejl.
 
 ## Fel efter öppning
 

@@ -33,7 +33,16 @@ vi.mock("./supabase", async (importOriginal) => {
     useSession: () => ({ user: { id: "owner" } }),
     useProperty: () => ({ property, units }),
     supabase: {
-      from: () => {
+      from: (table: string) => {
+        // The page also lists discount codes; this property has none.
+        if (table === "discount_codes") {
+          const empty = {
+            select: () => empty,
+            eq: () => empty,
+            order: () => Promise.resolve({ data: [], error: null }),
+          };
+          return empty;
+        }
         const query = {
           select: () => query,
           eq: () => query,

@@ -11,7 +11,9 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const migration = read("supabase/migrations/20260830230000_payment_lifecycle.sql");
 const bookingEngine = read("supabase/functions/booking-engine/index.ts");
 const webhook = read("supabase/functions/stripe-webhook/index.ts");
-const refund = read("supabase/functions/stripe-refund/index.ts");
+// The owner's refund function and the guest's cancellation share one refund flow.
+const refund = read("supabase/functions/_shared/stripe-refund-flow.ts");
+const refundHandler = read("supabase/functions/stripe-refund/index.ts");
 const paymentAction = read("supabase/functions/payment-action/index.ts");
 const transitions = read("supabase/functions/_shared/payment-lifecycle.ts");
 const bookingAdmin = read("src/routes/app/bokningar.tsx");
@@ -58,9 +60,11 @@ describe("BP-3 payment lifecycle", () => {
 
   it("makes Stripe refunds resumable and API-idempotent", () => {
     expect(refund).toContain('payment_status: "refund_pending"');
-    expect(refund).toContain("stayboost-refund-${booking.id}");
+    expect(refund).toContain("stayboost-refund-${bookingId}");
     expect(transitions).toContain("stripe_refund_id: refund.id");
     expect(refund).toContain("retrySafe: true");
+    expect(refundHandler).toContain("refundStripeBooking(");
+    expect(guestApi).toContain("refundStripeBooking(");
   });
 
   it("keeps Swish refunds two-step so requested is not confused with money returned", () => {

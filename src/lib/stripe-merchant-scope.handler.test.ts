@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import * as stripe from "../../supabase/functions/_shared/stripe";
 import * as lifecycle from "../../supabase/functions/_shared/payment-lifecycle";
+import * as refundFlow from "../../supabase/functions/_shared/stripe-refund-flow";
 
 const PROPERTY = "11111111-1111-4111-8111-111111111111";
 const env = {
@@ -75,7 +76,13 @@ function runtime(
   const code = transpileModule(source, {
     compilerOptions: { target: ScriptTarget.ES2022 },
   }).outputText;
-  const bindings = { createClient: () => client, stripeConfigForProperty, ...stripe, ...lifecycle };
+  const bindings = {
+    createClient: () => client,
+    stripeConfigForProperty,
+    ...stripe,
+    ...lifecycle,
+    ...refundFlow,
+  };
   let handler!: (request: Request) => Promise<Response>;
   new Function("Deno", ...Object.keys(bindings), code)(
     {

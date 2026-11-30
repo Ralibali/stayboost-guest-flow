@@ -32,7 +32,7 @@ export function buildEmailRequest(
   config: EmailProviderConfiguration,
   message: {
     deliveryId: string;
-    deliveryKind?: "scheduled" | "chat";
+    deliveryKind?: "scheduled" | "chat" | "cancellation";
     recipientEmail: string;
     recipientName?: string;
     subject: string;

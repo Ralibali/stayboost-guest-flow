@@ -5,7 +5,7 @@ import type { Booking } from "./supabase";
 import { propertyDay } from "./property-dates";
 
 export type BookingFilters = {
-  search: string; // fritext mot namn/e-post/telefon
+  search: string; // fritext mot namn/e-post/telefon/bokningsnummer/boende
   unitId: string; // "alla" eller unit-id
   status: "all" | "confirmed" | "cancelled";
   source: "all" | Booking["source"];
@@ -35,16 +35,27 @@ export function filterBookings(bookings: Booking[], f: BookingFilters): Booking[
     if (f.from && b.checkout_date < f.from) return false;
     if (f.to && b.checkin_date > f.to) return false;
     if (q) {
+      // The booking number as the glamping site and the operations feed show
+      // it: SB- plus the first ten hex digits of the id, or the Sirvoy number.
+      const feedRef = `sb-${b.id.replace(/-/g, "").slice(0, 10)}`;
       const hay =
-        `${b.guest_name ?? ""} ${b.guest_email ?? ""} ${b.guest_phone ?? ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+        `${b.guest_name ?? ""} ${b.guest_email ?? ""} ${b.guest_phone ?? ""} ${b.payment_ref ?? ""} ${b.id} ${feedRef} ${b.external_id ?? ""} ${b.unit?.name ?? ""}`.toLowerCase();
+      // Phone numbers match however they are written: 070-123 45 67 finds +46701234567.
+      const digits = q.replace(/\D/g, "");
+      const phone = (b.guest_phone ?? "").replace(/\D/g, "");
+      const phoneMatch =
+        digits.length >= 4 &&
+        (phone.includes(digits) ||
+          phone.replace(/^46/, "0").includes(digits) ||
+          phone.includes(digits.replace(/^0/, "46")));
+      if (!hay.includes(q) && !phoneMatch) return false;
     }
     return true;
   });
 }
 
 /** RFC 4180-kompatibel CSV-cell. */
-function csvCell(v: unknown): string {
+export function csvCell(v: unknown): string {
   const raw = v == null ? "" : String(v);
   // Guest-controlled strings must remain text when Excel opens the export.
   // Numeric values retain their numeric representation, including negative amounts.

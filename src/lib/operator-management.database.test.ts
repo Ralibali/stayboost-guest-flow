@@ -19,6 +19,8 @@ const asService = async () => {
 };
 const row = async <T = Record<string, unknown>>(sql: string, values: unknown[] = []) =>
   (await db.query<T>(sql, values)).rows[0];
+const rows = async <T = Record<string, unknown>>(sql: string, values: unknown[] = []) =>
+  (await db.query<T>(sql, values)).rows;
 const booking = async (extra = "") => {
   await asOwner();
   const unit = await row<{ id: string }>(
@@ -77,6 +79,8 @@ beforeAll(async () => {
     "20260830210000_canonical_booking_write_lock.sql",
     "20260830230000_payment_lifecycle.sql",
     "20260906233429_operator_management.sql",
+    "20261130090000_one_tap_stay_status.sql",
+    "20261130120000_website_check_in.sql",
   ])
     await db.exec(read(name));
   await db.exec(
@@ -131,6 +135,108 @@ describe("Real Postgres admin operations and RLS", () => {
       [b.id],
     );
     expect(queue.total).toBeGreaterThan(0);
+  });
+  it("checks in a guest who checked in on the property website, only on the day of a confirmed stay", async () => {
+    const first = await booking();
+    const second = await booking();
+    const checkIn = (ids: string[], today: string, property = pid) =>
+      rows<{ booking_id: string; result: string }>(
+        "select booking_id::text, result from website_check_in($1,$2::uuid[],$3::date)",
+        [property, ids, today],
+      );
+    const status = async (id: string) =>
+      (await row<{ stay_status: string }>("select stay_status from bookings where id=$1", [id]))
+        .stay_status;
+    // Only the website's server, through the service role, may call it.
+    await asOwner();
+    await expect(checkIn([first.id], "2099-06-01")).rejects.toThrow();
+    await asService();
+    // Before the stay nothing changes.
+    expect(await checkIn([first.id], "2099-05-31")).toEqual([
+      { booking_id: first.id, result: "outside_stay" },
+    ]);
+    expect(await status(first.id)).toBe("expected");
+    const results = await checkIn([first.id, second.id], "2099-06-01");
+    expect(results.map((r) => r.result)).toEqual(["checked_in", "checked_in"]);
+    expect(await status(first.id)).toBe("checked_in");
+    // A second report, or one after the host checked the guest out, leaves it alone.
+    expect((await checkIn([first.id], "2099-06-02"))[0].result).toBe("unchanged");
+    await db.query("update bookings set stay_status='checked_out' where id=$1", [second.id]);
+    expect((await checkIn([second.id], "2099-06-02"))[0].result).toBe("unchanged");
+    expect(await status(second.id)).toBe("checked_out");
+    // Another property's bookings are not found; cancelled stays are not checked in.
+    expect(await checkIn([first.id], "2099-06-01", "00000000-0000-4000-8000-000000000000")).toEqual(
+      [],
+    );
+    const third = await booking();
+    await asService();
+    await db.query("update bookings set status='cancelled' where id=$1", [third.id]);
+    expect((await checkIn([third.id], "2099-06-01"))[0].result).toBe("not_confirmed");
+    // Channel and imported stays can be checked in too.
+    const channel = await booking();
+    await asService();
+    await db.query("update bookings set source='sirvoy' where id=$1", [channel.id]);
+    expect((await checkIn([channel.id], "2099-06-03"))[0].result).toBe("checked_in");
+    await expect(
+      checkIn(
+        Array.from({ length: 21 }, () => first.id),
+        "2099-06-01",
+      ),
+    ).rejects.toThrow("too_many_bookings");
+    await expect(checkIn([], "2099-06-01")).rejects.toThrow("invalid_check_in");
+    await asOwner();
+  });
+
+  it("checks a guest in and out with one tap, guarded like a full edit", async () => {
+    const tap = (b: { id: string; updated_at: string }, status: string) =>
+      row<{ changed: string }>("select admin_set_stay_status($1,$2,$3)::text changed", [
+        b.id,
+        b.updated_at,
+        status,
+      ]);
+    const b = await booking();
+    const first = await tap(b, "checked_in");
+    expect(
+      (await row<{ stay_status: string }>("select stay_status from bookings where id=$1", [b.id]))
+        .stay_status,
+    ).toBe("checked_in");
+    const audit = await row<{ changes: { fields: string[] } }>(
+      "select changes from admin_audit_log where entity_id=$1 and action='UPDATE' order by created_at desc limit 1",
+      [b.id],
+    );
+    expect(audit.changes.fields).toEqual(["stay_status"]);
+    // A second tap from a stale screen does not overwrite the first.
+    await expect(tap(b, "no_show")).rejects.toThrow("stale_booking");
+    await tap({ id: b.id, updated_at: first.changed }, "checked_out");
+    await expect(tap({ id: b.id, updated_at: first.changed }, "expected")).rejects.toThrow(
+      "stale_booking",
+    );
+    const fresh = async () =>
+      (
+        await row<{ updated_at: string }>("select updated_at::text from bookings where id=$1", [
+          b.id,
+        ])
+      ).updated_at;
+    await expect(tap({ id: b.id, updated_at: await fresh() }, "gone")).rejects.toThrow(
+      "invalid_booking_details",
+    );
+    const stamp = await fresh();
+    await asOwner(OTHER);
+    await expect(tap({ id: b.id, updated_at: stamp }, "expected")).rejects.toThrow(
+      "booking_not_found",
+    );
+    await asOwner();
+    // Channel bookings can be checked in; cancelled bookings cannot.
+    await asService();
+    await db.query("update bookings set source='sirvoy' where id=$1", [b.id]);
+    await asOwner();
+    await tap({ id: b.id, updated_at: await fresh() }, "checked_in");
+    await asService();
+    await db.query("update bookings set status='cancelled' where id=$1", [b.id]);
+    await asOwner();
+    await expect(tap({ id: b.id, updated_at: await fresh() }, "no_show")).rejects.toThrow(
+      "cancelled_booking_edit",
+    );
   });
   it("rejects lost updates while preserving the first edit", async () => {
     const b = await booking();

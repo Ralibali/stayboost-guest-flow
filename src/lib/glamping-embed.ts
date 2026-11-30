@@ -1,9 +1,20 @@
 import { isLang, type Lang } from "./boka-i18n";
 
 export const GLAMPING_ORIGIN = "https://goglampingsweden.se";
+// The website answers on both the apex and the www host. Both belong to the same
+// property; any other parent (including look-alike hosts) gets no handshake.
+export const GLAMPING_ORIGINS: readonly string[] = [
+  GLAMPING_ORIGIN,
+  "https://www.goglampingsweden.se",
+];
 // This public property identifier must work in published builds without a host override.
 export const GOGLAMPING_PROPERTY_SLUG =
   import.meta.env.VITE_GOGLAMPING_PROPERTY_SLUG?.trim() || "anlaggning-c96440";
+
+// Bounds for the height the parent page gives the booking frame. They keep a
+// malfunctioning layout from collapsing the frame or growing it without limit.
+export const EMBED_MIN_HEIGHT = 480;
+export const EMBED_MAX_HEIGHT = 12000;
 
 export function isGlampingProperty(slug: string, configuredSlug?: string) {
   return Boolean(configuredSlug && slug === configuredSlug);
@@ -21,7 +32,8 @@ export function glampingEmbedTarget(
   )
     return null;
   try {
-    return new URL(referrer).origin === GLAMPING_ORIGIN ? GLAMPING_ORIGIN : null;
+    const origin = new URL(referrer).origin;
+    return GLAMPING_ORIGINS.includes(origin) ? origin : null;
   } catch {
     return null;
   }
@@ -40,4 +52,30 @@ export function isHostedStripeCheckout(value: unknown): value is string {
   } catch {
     return false;
   }
+}
+
+/** Whole CSS pixels within the frame bounds, or null for an unusable measurement. */
+export function embedFrameHeight(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return Math.min(EMBED_MAX_HEIGHT, Math.max(EMBED_MIN_HEIGHT, Math.ceil(value)));
+}
+
+export type EmbedViewport = { top: number; height: number };
+
+/**
+ * The parent reports which part of the frame is visible: `top` is how far the
+ * frame's own top edge is scrolled above the browser viewport and `height` is the
+ * visible height. Dialogs use it to open where the guest is actually looking.
+ */
+export function parseEmbedViewport(data: unknown): EmbedViewport | null {
+  if (!data || typeof data !== "object") return null;
+  const message = data as { type?: unknown; top?: unknown; height?: unknown };
+  if (message.type !== "stayboost:viewport") return null;
+  const { top, height } = message;
+  if (typeof top !== "number" || typeof height !== "number") return null;
+  if (!Number.isFinite(top) || !Number.isFinite(height) || top < 0 || height <= 0) return null;
+  return {
+    top: Math.min(EMBED_MAX_HEIGHT, Math.round(top)),
+    height: Math.min(EMBED_MAX_HEIGHT, Math.round(height)),
+  };
 }

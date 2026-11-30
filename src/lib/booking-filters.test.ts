@@ -68,6 +68,32 @@ describe("filterBookings", () => {
     expect(r.map((b) => b.id)).toEqual(["2"]);
   });
 
+  it("hittar bokningar på bokningsnummer och på mobilnummer hur det än skrivs", () => {
+    const search = (text: string) =>
+      filterBookings(
+        [mk({ id: "1" }), mk({ id: "2", guest_phone: "+4670555", payment_ref: "SB-XYZ999" })],
+        {
+          ...emptyFilters,
+          search: text,
+        },
+      ).map((b) => b.id);
+    expect(search("sb-xyz")).toEqual(["2"]);
+    expect(search("070-123 45 67")).toEqual(["1"]);
+    expect(search("+46 70 123")).toEqual(["1"]);
+    expect(search("sjöbris")).toEqual(["1", "2"]);
+  });
+
+  it("hittar bokningar på numret som glampingsajten och Sirvoy visar", () => {
+    const list = [
+      mk({ id: "0b6f2a4e-1d2c-4f3e-9a8b-7c6d5e4f3a2b" }),
+      mk({ id: "2", source: "sirvoy", external_id: "sirvoy-csv:48213:room-2" }),
+    ];
+    const search = (text: string) =>
+      filterBookings(list, { ...emptyFilters, search: text }).map((b) => b.id);
+    expect(search("SB-0B6F2A4E1D")).toEqual(["0b6f2a4e-1d2c-4f3e-9a8b-7c6d5e4f3a2b"]);
+    expect(search("48213")).toEqual(["2"]);
+  });
+
   it("filtrerar på källa och status", () => {
     expect(
       filterBookings(bookings, { ...emptyFilters, source: "sirvoy" }).map((b) => b.id),

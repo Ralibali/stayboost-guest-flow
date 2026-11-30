@@ -75,6 +75,10 @@ export type EngineData = {
     swishNumber: string | null;
     stripeAvailable: boolean;
     availableThrough?: string;
+    /** The property has active discount codes, so the code field is shown. */
+    discountCodes?: boolean;
+    /** The cancellation terms in force, as stored; read with parseCancellationPolicy. */
+    cancellationPolicy?: unknown;
   };
   units: EngineUnit[];
   addons: EngineAddon[];

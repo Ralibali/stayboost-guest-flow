@@ -930,7 +930,8 @@ describe("boka-i18n", () => {
     expect(getStrings("en").nights(3)).toBe("nights");
     expect(getStrings("de").nights(1)).toBe("Nacht");
     expect(getStrings("de").nights(3)).toBe("Nächte");
-    expect(getStrings("de").payWithCard("1 250 kr")).toContain("1 250 kr");
+    expect(getStrings("de").bookFor("1 250 kr")).toContain("1 250 kr");
+    expect(getStrings("de").toPayment).toBe("Weiter zur Zahlung");
     expect(getStrings("en").minStayWarning("Tältet", 2)).toContain("2 nights");
   });
 
