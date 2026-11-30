@@ -91,6 +91,7 @@ Deno.serve(async (req) => {
         .from("ical_sources")
         .select("id, property_id, unit_id, paused, last_success_at, consecutive_failures")
         .eq("property_id", propertyId)
+        .is("retired_at", null)
         .order("id")
         .range(from, to),
     );
