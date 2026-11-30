@@ -63,6 +63,7 @@ jobs:
           supabase/functions/send-scheduled-messages/index.ts
           supabase/functions/chat-message/index.ts
           supabase/functions/operations-feed/index.ts
+          supabase/functions/operations-checkin/index.ts
 
       - name: Check Guest AI function
         run: deno check supabase/functions/guest-ai-draft/index.ts

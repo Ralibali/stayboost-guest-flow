@@ -45,3 +45,26 @@ aldrig anropa flödet.
 Flödet innehåller aldrig gästsidans token, Stripe-id:n eller koder. En vistelse
 som försvinner ur flödet ska granskas av mottagaren, inte tolkas som avbokad.
 Ett databasfel ger `503` i stället för ett ofullständigt svar.
+
+## Incheckning från webbplatsen
+
+När en gäst checkar in på anläggningens webbplats skickar webbplatsens server
+vistelsernas id:n från flödet hit:
+
+```
+POST <SUPABASE_URL>/functions/v1/operations-checkin
+Authorization: Bearer <OPERATIONS_FEED_TOKEN>
+Content-Type: application/json
+
+{ "ids": ["<bokningens id>"] }
+```
+
+Högst 20 id:n per anrop. StayBoost markerar en bekräftad vistelse som incheckad
+om den fortfarande väntas och dagens datum (svensk tid) ligger mellan in- och
+utcheckning. Allt annat lämnas orört, så värdens egna val skrivs aldrig över.
+Svaret säger vad som hände med varje bokning: `checked_in`, `unchanged` (redan
+incheckad, utcheckad eller utebliven), `not_confirmed` eller `outside_stay`.
+
+Funktionen använder samma hemligheter som flödet. Kör migreringen
+`20261130120000_website_check_in.sql` och deploya med
+`supabase functions deploy operations-checkin`.
