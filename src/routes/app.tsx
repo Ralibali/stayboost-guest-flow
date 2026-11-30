@@ -9,6 +9,7 @@ import {
   useProperty,
   useSession,
 } from "@/lib/supabase";
+import { safeReturnPath } from "@/lib/return-path";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -22,12 +23,16 @@ function AppLayout() {
   const onLoginPage = location.pathname === "/app/login";
   const onOnboardingPage = location.pathname === "/app/onboarding";
 
+  // A link such as /app/bokningar?booking=… survives the login step.
+  const returnPath = safeReturnPath(`${location.pathname}${location.searchStr ?? ""}`);
   useEffect(() => {
     if (!supabaseConfigured) return;
     if (session === null && !onLoginPage) {
-      navigate({ to: "/app/login" });
+      navigate(
+        returnPath ? { to: "/app/login", search: { next: returnPath } } : { to: "/app/login" },
+      );
     }
-  }, [session, onLoginPage, navigate]);
+  }, [session, onLoginPage, navigate, returnPath]);
 
   useEffect(() => {
     if (!supabaseConfigured || !session) return;

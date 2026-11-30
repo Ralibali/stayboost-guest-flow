@@ -17,6 +17,9 @@ import { guestPageUrl, supabase, useProperty, useSession, type Booking } from "@
 import { fetchAllRows } from "@/lib/operator-bookings";
 import { propertyDay, propertyDateLabel, shiftPropertyDay } from "@/lib/property-dates";
 import { STAY_STATUS } from "@/lib/booking-admin";
+import { ContactActions } from "@/components/app/ContactActions";
+import { StayStatusControl } from "@/components/app/StayStatusControl";
+import { partyText } from "@/lib/booking-details";
 
 export const Route = createFileRoute("/app/idag")({
   component: TodayPage,
@@ -249,6 +252,10 @@ function TodayPage() {
                 subtitle="Gäster som ska checka in"
                 bookings={board.arrivals}
                 empty="Inga ankomster idag."
+                today={board.today}
+                propertyName={property.name}
+                onChanged={load}
+                onError={setError}
               />
               <StayList
                 title="Åker idag"
@@ -256,6 +263,10 @@ function TodayPage() {
                 bookings={board.departures}
                 empty="Inga avresor idag."
                 departure
+                today={board.today}
+                propertyName={property.name}
+                onChanged={load}
+                onError={setError}
               />
             </div>
 
@@ -275,7 +286,16 @@ function TodayPage() {
               </div>
               <div className="divide-y divide-black/[0.055]">
                 {board.tomorrowArrivals.length ? (
-                  board.tomorrowArrivals.map((b) => <BookingRow key={b.id} booking={b} />)
+                  board.tomorrowArrivals.map((b) => (
+                    <BookingRow
+                      key={b.id}
+                      booking={b}
+                      today={board.today}
+                      propertyName={property.name}
+                      onChanged={load}
+                      onError={setError}
+                    />
+                  ))
                 ) : (
                   <Empty text="Inga ankomster imorgon." />
                 )}
@@ -288,19 +308,27 @@ function TodayPage() {
   );
 }
 
+type RowActions = {
+  today: string;
+  propertyName: string;
+  onChanged: () => void;
+  onError: (message: string | null) => void;
+};
+
 function StayList({
   title,
   subtitle,
   bookings,
   empty,
   departure = false,
+  ...actions
 }: {
   title: string;
   subtitle: string;
   bookings: OpsBooking[];
   empty: string;
   departure?: boolean;
-}) {
+} & RowActions) {
   return (
     <section className="overflow-hidden rounded-[24px] border border-black/[0.07] bg-white shadow-[0_8px_28px_rgba(25,40,31,0.04)]">
       <div className="border-b border-black/[0.06] px-5 py-4 sm:px-6">
@@ -311,7 +339,9 @@ function StayList({
       </div>
       <div className="divide-y divide-black/[0.055]">
         {bookings.length ? (
-          bookings.map((b) => <BookingRow key={b.id} booking={b} departure={departure} />)
+          bookings.map((b) => (
+            <BookingRow key={b.id} booking={b} departure={departure} {...actions} />
+          ))
         ) : (
           <Empty text={empty} />
         )}
@@ -323,10 +353,14 @@ function StayList({
 function BookingRow({
   booking: b,
   departure = false,
+  today,
+  propertyName,
+  onChanged,
+  onError,
 }: {
   booking: OpsBooking;
   departure?: boolean;
-}) {
+} & RowActions) {
   return (
     <div className="px-5 py-4 sm:px-6">
       <div className="flex items-start gap-3">
@@ -352,7 +386,7 @@ function BookingRow({
             ) : null}
           </div>
           <p className="mt-0.5 text-[11px] text-[color:var(--ink)]/45">
-            {b.unit?.name ?? "Ingen enhet"} · {b.guests ?? "?"} gäster ·{" "}
+            {b.unit?.name ?? "Ingen enhet"} · {partyText(b)} ·{" "}
             {departure ? `ut ${dateLabel(b.checkout_date)}` : `in ${dateLabel(b.checkin_date)}`}
           </p>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-[color:var(--ink)]/40">
@@ -371,6 +405,21 @@ function BookingRow({
                 <DoorOpen size={11} /> Kod finns
               </span>
             ) : null}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <StayStatusControl
+              booking={b}
+              today={today}
+              compact
+              onChanged={onChanged}
+              onError={onError}
+            />
+            <ContactActions
+              phone={b.guest_phone}
+              email={b.guest_email}
+              emailSubject={`Din bokning hos ${propertyName}`}
+              compact
+            />
           </div>
         </div>
         <a

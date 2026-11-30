@@ -9,6 +9,20 @@ import {
   type SirvoyCalendarValues,
 } from "@/lib/sirvoy-calendar";
 import { AdminHistory } from "@/components/app/AdminHistory";
+import { ContactActions } from "@/components/app/ContactActions";
+import { StayStatusControl } from "@/components/app/StayStatusControl";
+import {
+  bookingGroups,
+  guestLinkMessage,
+  mailHref,
+  partyText,
+  paymentLabel,
+  paymentSummary,
+  priceBreakdown,
+  smsHref,
+  stayMoment,
+  swishReminder,
+} from "@/lib/booking-details";
 import {
   STAY_STATUS,
   bookingAdminError,
@@ -32,8 +46,11 @@ import {
   Download,
   ExternalLink,
   Mail,
+  MessageSquare,
+  Pencil,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Smartphone,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -126,6 +143,7 @@ function BookingsPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [historyLimit, setHistoryLimit] = useState(80);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const generation = useRef(0);
   const propertyId = property?.id;
 
@@ -213,10 +231,17 @@ function BookingsPage() {
     () => bookingsNeedingAttention(filtered, today, conflictIds),
     [filtered, today, conflictIds],
   );
+  // A link to one booking (from the glamping site's admin, an e-mail or the
+  // Today page) opens it once. Later reloads, e.g. after a check-in, leave
+  // whatever the owner has opened since alone.
+  const openedLink = useRef<string | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   useEffect(() => {
-    if (!search.booking || loading) return;
+    if (!search.booking || loading || openedLink.current === search.booking) return;
     const booking = bookings.find((item) => item.id === search.booking);
     if (!booking) return;
+    openedLink.current = booking.id;
+    setScrollTarget(booking.id);
     setExpanded(booking.id);
     if (booking.status !== "confirmed" || booking.checkout_date < today) {
       setView("history");
@@ -224,6 +249,11 @@ function BookingsPage() {
       if (index >= 0) setHistoryLimit((limit) => Math.max(limit, index + 1));
     } else setView("upcoming");
   }, [search.booking, bookings, loading, today, past]);
+  useEffect(() => {
+    if (!scrollTarget || expanded !== scrollTarget) return;
+    document.getElementById(`bokning-${scrollTarget}`)?.scrollIntoView({ block: "start" });
+    setScrollTarget(null);
+  }, [scrollTarget, expanded, view, historyLimit]);
   useEffect(() => {
     if (search.create) setModalOpen(true);
   }, [search.create, search.unitId, search.checkin, search.checkout]);
@@ -273,39 +303,125 @@ function BookingsPage() {
   if (!property) return null;
 
   const visible = view === "attention" ? attention : upcoming;
+  const card = (booking: Booking) => (
+    <BookingCard
+      key={booking.id}
+      booking={booking}
+      sourceValues={sourceValues[booking.id]}
+      units={units}
+      maxStay={property.max_stay ?? 30}
+      today={today}
+      propertyName={property.name}
+      swishNumber={property.swish_number}
+      conflicting={conflictIds.has(booking.id)}
+      expanded={expanded === booking.id}
+      onToggle={() => setExpanded(expanded === booking.id ? null : booking.id)}
+      onCancel={() => cancel(booking)}
+      onCopy={() => copyLink(booking)}
+      copied={copied === booking.id}
+      onChanged={load}
+      onError={setPageError}
+    />
+  );
+  const filterControls = (
+    <>
+      <select
+        value={filters.unitId}
+        onChange={(e) => updateFilter("unitId", e.target.value)}
+        className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[13px]"
+        aria-label="Filtrera på boende"
+      >
+        <option value="alla">Alla boenden</option>
+        {units.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.name}
+          </option>
+        ))}
+      </select>
+      <select
+        value={filters.source}
+        onChange={(e) => updateFilter("source", e.target.value as BookingFilters["source"])}
+        className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[13px]"
+        aria-label="Filtrera på källa"
+      >
+        <option value="all">Alla källor</option>
+        <option value="direct">Direkt</option>
+        <option value="sirvoy">Sirvoy</option>
+        <option value="channex">Bokningskanaler</option>
+        <option value="ical">iCal</option>
+        <option value="manual">Manuell</option>
+      </select>
+      <select
+        value={filters.payment}
+        onChange={(e) => updateFilter("payment", e.target.value as BookingFilters["payment"])}
+        className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[13px]"
+        aria-label="Filtrera på betalning"
+      >
+        <option value="all">Alla betalningar</option>
+        <option value="none">Ingen betalning</option>
+        <option value="pending">Väntar</option>
+        <option value="paid">Betald</option>
+        <option value="refund_pending">Återbetalning krävs</option>
+        <option value="refunded">Återbetald</option>
+        <option value="expired">Utgången</option>
+      </select>
+      <span className="inline-flex items-center gap-2">
+        <input
+          type="date"
+          value={filters.from}
+          onChange={(e) => updateFilter("from", e.target.value)}
+          className="inp !w-auto !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[13px]"
+          aria-label="Från datum"
+        />
+        <span className="text-[12px] text-[color:var(--ink)]/35">till</span>
+        <input
+          type="date"
+          value={filters.to}
+          onChange={(e) => updateFilter("to", e.target.value)}
+          className="inp !w-auto !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[13px]"
+          aria-label="Till datum"
+        />
+      </span>
+    </>
+  );
+  const extraFilters =
+    activeFilterCount - (filters.search ? 1 : 0) > 0
+      ? activeFilterCount - (filters.search ? 1 : 0)
+      : 0;
 
   return (
-    <div className="space-y-5" data-private="true">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]/60">
+    <div className="space-y-4 sm:space-y-5" data-private="true">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="hidden text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]/60 sm:block">
             Drift & gäster
           </p>
-          <h1 className="mt-1.5 font-[Fraunces] text-[32px] font-semibold leading-tight text-[#173c2b] sm:text-[38px]">
+          <h1 className="font-[Fraunces] text-[30px] font-semibold leading-tight text-[#173c2b] sm:mt-1.5 sm:text-[38px]">
             Bokningar
           </h1>
-          <p className="mt-1 text-[12px] text-[color:var(--ink)]/45">
-            En arbetsvy för ankomster, betalningar, kontaktuppgifter och gästkommunikation.
+          <p className="mt-1 hidden text-[12px] text-[color:var(--ink)]/45 sm:block">
+            Ankomster, betalningar, kontakt och utskick för varje bokning.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 gap-2">
           <button
             onClick={exportCsv}
             disabled={filtered.length === 0 || loading || Boolean(pageError)}
-            className="inline-flex items-center gap-2 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2.5 text-[12px] font-bold text-[color:var(--ink)]/60 shadow-sm transition hover:border-black/20 disabled:opacity-35"
+            aria-label="Exportera bokningarna som CSV"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/60 shadow-sm transition hover:border-black/20 disabled:opacity-35"
           >
-            <Download size={14} /> Exportera
+            <Download size={15} /> <span className="hidden sm:inline">Exportera</span>
           </button>
           <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#173c2b] px-4 py-2.5 text-[12px] font-bold text-white shadow-[0_8px_22px_rgba(23,60,43,0.18)] transition hover:-translate-y-0.5"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173c2b] px-4 text-[13px] font-bold text-white shadow-[0_8px_22px_rgba(23,60,43,0.18)] transition hover:-translate-y-0.5"
           >
             <CalendarPlus size={15} /> Ny bokning
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-4">
         <SummaryCard label="Kommande" value={String(upcoming.length)} sub="bekräftade vistelser" />
         <SummaryCard label="Ankommer idag" value={String(arrivingToday)} sub="gäster att ta emot" />
         <SummaryCard
@@ -322,8 +438,8 @@ function BookingsPage() {
       </div>
 
       <section className="rounded-[22px] border border-black/[0.07] bg-white p-3 shadow-[0_7px_26px_rgba(25,40,31,0.04)] sm:p-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="inline-flex w-full rounded-xl bg-[#f1f3ef] p-1 xl:w-auto">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="inline-flex w-full shrink-0 rounded-xl bg-[#f1f3ef] p-1 lg:w-auto">
             <ViewButton
               active={view === "upcoming"}
               onClick={() => setView("upcoming")}
@@ -342,99 +458,74 @@ function BookingsPage() {
             />
           </div>
 
-          <label className="relative min-w-0 flex-1">
-            <Search
-              size={14}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--ink)]/35"
-            />
-            <input
-              value={filters.search}
-              onChange={(e) => updateFilter("search", e.target.value)}
-              placeholder="Sök gäst, e-post eller mobil…"
-              className="inp !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !pl-9"
-              aria-label="Sök i bokningar"
-            />
-          </label>
-
-          <div className="scrollbar-none flex gap-2 overflow-x-auto">
-            <select
-              value={filters.unitId}
-              onChange={(e) => updateFilter("unitId", e.target.value)}
-              className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[12px]"
-              aria-label="Filtrera på boende"
+          <div className="flex min-w-0 flex-1 gap-2">
+            <label className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--ink)]/35"
+              />
+              <input
+                type="search"
+                value={filters.search}
+                onChange={(e) => updateFilter("search", e.target.value)}
+                placeholder="Sök namn, mobil, e-post eller bokningsnr"
+                className="inp !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !pl-9 !text-[16px] sm:!text-[13px]"
+                aria-label="Sök i bokningar"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-black/[0.08] bg-[#fafbf9] px-3 text-[13px] font-bold text-[color:var(--ink)]/60 xl:hidden"
             >
-              <option value="alla">Alla boenden</option>
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filters.source}
-              onChange={(e) => updateFilter("source", e.target.value as BookingFilters["source"])}
-              className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[12px]"
-              aria-label="Filtrera på källa"
-            >
-              <option value="all">Alla källor</option>
-              <option value="direct">Direkt</option>
-              <option value="sirvoy">Sirvoy</option>
-              <option value="channex">Bokningskanaler</option>
-              <option value="ical">iCal</option>
-              <option value="manual">Manuell</option>
-            </select>
-            <select
-              value={filters.payment}
-              onChange={(e) => updateFilter("payment", e.target.value as BookingFilters["payment"])}
-              className="inp !w-auto !shrink-0 !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[12px]"
-              aria-label="Filtrera på betalning"
-            >
-              <option value="all">Alla betalningar</option>
-              <option value="none">Ingen betalning</option>
-              <option value="pending">Väntar</option>
-              <option value="paid">Betald</option>
-              <option value="refund_pending">Återbetalning krävs</option>
-              <option value="refunded">Återbetald</option>
-              <option value="expired">Utgången</option>
-            </select>
+              <SlidersHorizontal size={15} />
+              <span className="hidden sm:inline">Filter</span>
+              {extraFilters > 0 ? (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#173c2b] px-1 text-[10px] text-white">
+                  {extraFilters}
+                </span>
+              ) : null}
+            </button>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/[0.055] pt-3">
-          <input
-            type="date"
-            value={filters.from}
-            onChange={(e) => updateFilter("from", e.target.value)}
-            className="inp !w-auto !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[12px]"
-            aria-label="Från datum"
-          />
-          <span className="text-[11px] text-[color:var(--ink)]/30">till</span>
-          <input
-            type="date"
-            value={filters.to}
-            onChange={(e) => updateFilter("to", e.target.value)}
-            className="inp !w-auto !rounded-xl !border-black/[0.08] !bg-[#fafbf9] !text-[12px]"
-            aria-label="Till datum"
-          />
-          {activeFilterCount > 0 && (
+        <div className="mt-3 hidden flex-wrap items-center gap-2 border-t border-black/[0.055] pt-3 xl:flex">
+          {filterControls}
+        </div>
+
+        {filtersOpen ? (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-black/[0.055] pt-3 xl:hidden">
+            {filterControls}
+          </div>
+        ) : null}
+
+        {activeFilterCount > 0 && (
+          <div className="mt-3 flex items-center border-t border-black/[0.055] pt-3">
+            <span className="text-[12px] text-[color:var(--ink)]/50">
+              {filtered.length} {filtered.length === 1 ? "bokning matchar" : "bokningar matchar"}
+            </span>
             <button
               onClick={() => setFilters(emptyFilters)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[color:var(--ink)]/45 hover:bg-[#f1f3ef] hover:text-[color:var(--ink)]/70"
+              className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[12px] font-bold text-[color:var(--ink)]/50 hover:bg-[#f1f3ef] hover:text-[color:var(--ink)]/75"
             >
-              <RotateCcw size={12} /> Rensa filter ({activeFilterCount})
+              <RotateCcw size={13} /> Rensa filter ({activeFilterCount})
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
       {pageError && (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-medium text-red-700">
+        <p
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700"
+        >
           {pageError}
         </p>
       )}
 
       {conflictIds.size > 0 && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-[12px] text-red-800">
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-[13px] text-red-800">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" />
           <span>
             <strong>{conflictIds.size} bokningar krockar.</strong> Kontrollera dem direkt och avboka
@@ -452,27 +543,11 @@ function BookingsPage() {
           <EmptyState text="Ingen historik matchar filtren." />
         ) : (
           <div className="space-y-2">
-            {past.slice(0, historyLimit).map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                sourceValues={sourceValues[booking.id]}
-                units={units}
-                maxStay={property.max_stay ?? 30}
-                conflicting={conflictIds.has(booking.id)}
-                expanded={expanded === booking.id}
-                onToggle={() => setExpanded(expanded === booking.id ? null : booking.id)}
-                onCancel={() => cancel(booking)}
-                onCopy={() => copyLink(booking)}
-                copied={copied === booking.id}
-                onChanged={load}
-                onError={setPageError}
-              />
-            ))}
+            {past.slice(0, historyLimit).map(card)}
             {past.length > historyLimit && (
               <button
                 onClick={() => setHistoryLimit((limit) => limit + 80)}
-                className="w-full rounded-xl border bg-white p-3 text-sm font-semibold"
+                className="min-h-11 w-full rounded-xl border bg-white p-3 text-sm font-semibold"
               >
                 Visa fler ({past.length - historyLimit} återstår)
               </button>
@@ -487,24 +562,20 @@ function BookingsPage() {
               : "Inga kommande bokningar matchar filtren."
           }
         />
+      ) : view === "attention" ? (
+        <div className="space-y-2.5">{visible.map(card)}</div>
       ) : (
-        <div className="space-y-2.5">
-          {visible.map((booking) => (
-            <BookingCard
-              key={booking.id}
-              booking={booking}
-              sourceValues={sourceValues[booking.id]}
-              units={units}
-              maxStay={property.max_stay ?? 30}
-              conflicting={conflictIds.has(booking.id)}
-              expanded={expanded === booking.id}
-              onToggle={() => setExpanded(expanded === booking.id ? null : booking.id)}
-              onCancel={() => cancel(booking)}
-              onCopy={() => copyLink(booking)}
-              copied={copied === booking.id}
-              onChanged={load}
-              onError={setPageError}
-            />
+        <div className="space-y-5">
+          {bookingGroups(visible, today).map((group) => (
+            <section key={group.key} aria-label={group.label}>
+              <h2 className="mb-2 flex items-center gap-2 px-1 font-sans text-[12px] font-bold uppercase tracking-[0.12em] text-[color:var(--ink)]/45">
+                {group.label}
+                <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] tracking-normal">
+                  {group.bookings.length}
+                </span>
+              </h2>
+              <div className="space-y-2.5">{group.bookings.map(card)}</div>
+            </section>
           ))}
         </div>
       )}
@@ -517,6 +588,7 @@ function BookingsPage() {
           initialCheckin={search.checkin}
           initialCheckout={search.checkout}
           units={units.filter((u) => u.active)}
+          bookings={bookings}
           onClose={() => setModalOpen(false)}
           onCreated={() => {
             setModalOpen(false);
@@ -541,19 +613,19 @@ function SummaryCard({
 }) {
   return (
     <div
-      className={`rounded-[18px] border bg-white p-4 shadow-[0_5px_18px_rgba(25,40,31,0.035)] ${warn ? "border-amber-200" : "border-black/[0.06]"}`}
+      className={`min-w-[138px] shrink-0 rounded-[18px] border bg-white px-3.5 py-3 shadow-[0_5px_18px_rgba(25,40,31,0.035)] sm:min-w-0 sm:p-4 ${warn ? "border-amber-200" : "border-black/[0.06]"}`}
     >
       <p
-        className={`text-[9px] font-bold uppercase tracking-[0.13em] ${warn ? "text-amber-700" : "text-[color:var(--ink)]/35"}`}
+        className={`text-[10px] font-bold uppercase tracking-[0.13em] ${warn ? "text-amber-700" : "text-[color:var(--ink)]/40"}`}
       >
         {label}
       </p>
       <p
-        className={`mt-2 font-[Fraunces] text-[25px] font-semibold leading-none ${warn ? "text-amber-900" : "text-[#173c2b]"}`}
+        className={`mt-1.5 whitespace-nowrap font-[Fraunces] text-[22px] font-semibold leading-none sm:mt-2 sm:text-[25px] ${warn ? "text-amber-900" : "text-[#173c2b]"}`}
       >
         {value}
       </p>
-      <p className="mt-1.5 text-[9px] text-[color:var(--ink)]/35">{sub}</p>
+      <p className="mt-1.5 hidden text-[11px] text-[color:var(--ink)]/40 sm:block">{sub}</p>
     </div>
   );
 }
@@ -572,7 +644,7 @@ function ViewButton({
   return (
     <button
       onClick={onClick}
-      className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-bold transition xl:flex-none ${
+      className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-[12px] font-bold transition xl:flex-none ${
         active
           ? "bg-white text-[#173c2b] shadow-sm"
           : warn
@@ -599,6 +671,9 @@ function BookingCard({
   sourceValues,
   units,
   maxStay,
+  today,
+  propertyName,
+  swishNumber,
   conflicting,
   expanded,
   onToggle,
@@ -612,6 +687,9 @@ function BookingCard({
   sourceValues?: SirvoyCalendarValues;
   units: Unit[];
   maxStay: number;
+  today: string;
+  propertyName: string;
+  swishNumber: string | null;
   conflicting: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -697,10 +775,14 @@ function BookingCard({
   };
 
   const needsContact = !b.guest_email || !b.guest_phone;
+  const payment = paymentSummary(b);
+  const breakdown = b.source === "direct" ? priceBreakdown(b.quote_snapshot) : null;
+  const moment = stayMoment(b, today);
 
   return (
     <div
-      className={`overflow-hidden rounded-[20px] border bg-white shadow-[0_6px_24px_rgba(25,40,31,0.035)] transition ${conflicting ? "border-red-300 ring-1 ring-red-200" : "border-black/[0.065] hover:border-black/[0.11]"}`}
+      id={`bokning-${b.id}`}
+      className={`scroll-mt-24 overflow-hidden rounded-[20px] border bg-white shadow-[0_6px_24px_rgba(25,40,31,0.035)] transition ${conflicting ? "border-red-300 ring-1 ring-red-200" : "border-black/[0.065] hover:border-black/[0.11]"}`}
     >
       <button
         onClick={onToggle}
@@ -745,10 +827,18 @@ function BookingCard({
             {conflicting && <Badge tone="red">Krock</Badge>}
             {needsContact && <Badge tone="amber">Kontakt saknas</Badge>}
             {!b.unit_id && <Badge tone="red">Boende saknas</Badge>}
+            {moment ? <Badge tone={moment.tone}>{moment.label}</Badge> : null}
           </div>
-          <div className="mt-0.5 truncate text-[11px] text-[color:var(--ink)]/43 sm:text-[12px]">
+          <div className="mt-0.5 line-clamp-2 text-[12px] text-[color:var(--ink)]/50 sm:truncate">
             {b.unit?.name ?? "Ingen enhet"} · {svDate(b.checkin_date)}–{svDate(b.checkout_date)} ·{" "}
-            {b.guests ?? "?"} gäster
+            {partyText(b)}
+          </div>
+          <div className="mt-0.5 text-[12px] font-bold text-[#173c2b] md:hidden">
+            {sourceCalendar
+              ? formatSirvoyDecimal(documentary?.accommodation_amount)
+              : b.payment_amount
+                ? `${fmtKr(b.payment_amount)} · ${paymentLabel(b)}`
+                : paymentLabel(b)}
           </div>
         </div>
         <div className="hidden shrink-0 text-right md:block">
@@ -762,7 +852,7 @@ function BookingCard({
           <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-[color:var(--ink)]/28">
             {sourceCalendar
               ? `Sirvoy-underlag · ${documentary?.currency ?? "valuta ej verifierad"}`
-              : (b.payment_method ?? b.source)}
+              : paymentLabel(b)}
           </p>
         </div>
         <ChevronDown
@@ -779,7 +869,7 @@ function BookingCard({
             exit={{ height: 0 }}
             className="overflow-hidden"
           >
-            <div className="space-y-5 border-t border-black/[0.055] bg-[#fafbf9] px-4 py-4 sm:px-5 sm:py-5">
+            <div className="border-t border-black/[0.055] bg-[#fafbf9] px-3 py-4 sm:px-5 sm:py-5">
               {editing ? (
                 <BookingEditor
                   booking={b}
@@ -792,252 +882,400 @@ function BookingCard({
                   }}
                 />
               ) : (
-                <div className="space-y-2 text-sm">
-                  <p>
-                    {b.guest_email ?? "E-post saknas"} · {b.guest_phone ?? "Telefon saknas"}
-                  </p>
-                  <p>{STAY_STATUS[b.stay_status ?? "expected"]}</p>
-                  {b.internal_notes && (
-                    <p className="whitespace-pre-wrap rounded-xl bg-amber-50 p-3">
-                      {b.internal_notes}
-                    </p>
-                  )}
-                  <button
-                    onClick={() => setEditing(true)}
-                    className="rounded-xl border bg-white px-4 py-2.5 font-semibold"
-                  >
-                    Ändra bokning
-                  </button>
-                </div>
-              )}
-              <details>
-                <summary className="cursor-pointer text-sm font-semibold">
-                  Visa ändringshistorik
-                </summary>
-                <AdminHistory propertyId={b.property_id} bookingId={b.id} />
-              </details>
-              <ImportedPaymentPanel booking={b} onChanged={onChanged} />
-              {sourceCalendar && <SirvoyCalendarPanel booking={b} values={documentary} />}
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="space-y-3">
+                    <Panel title="Gäst">
+                      <p className="text-[15px] font-bold">{b.guest_name ?? "Okänd gäst"}</p>
+                      <p className="mt-0.5 break-words text-[13px] text-[color:var(--ink)]/55">
+                        {[b.guest_phone, b.guest_email].filter(Boolean).join(" · ") ||
+                          "Kontaktuppgifter saknas"}
+                      </p>
+                      <div className="mt-3">
+                        <ContactActions
+                          phone={b.guest_phone}
+                          email={b.guest_email}
+                          emailSubject={`Din bokning hos ${propertyName}`}
+                        />
+                      </div>
+                    </Panel>
 
-              {!sourceCalendar && b.payment_status === "pending" && b.payment_expires_at && (
-                <p className="rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-800">
-                  Reservationen löper ut{" "}
-                  {new Date(b.payment_expires_at).toLocaleString("sv-SE", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZone: PROPERTY_TIME_ZONE,
-                  })}{" "}
-                  om betalningen inte bekräftas.
-                </p>
-              )}
+                    <Panel title="Vistelse">
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
+                        <Fact label="Boende" value={b.unit?.name ?? "Inget boende valt"} />
+                        <Fact label="Gäster" value={partyText(b)} />
+                        <Fact label="Incheckning" value={longDate(b.checkin_date)} />
+                        <Fact label="Utcheckning" value={longDate(b.checkout_date)} />
+                      </dl>
+                      <div className="mt-4">
+                        <StayStatusControl
+                          booking={b}
+                          today={today}
+                          onChanged={onChanged}
+                          onError={onError}
+                        />
+                      </div>
+                    </Panel>
 
-              {!sourceCalendar &&
-                b.payment_status === "pending" &&
-                b.payment_method === "stripe" && (
-                  <p className="rounded-xl border border-sky-100 bg-sky-50 px-3.5 py-2.5 text-[11px] text-sky-800">
-                    Stripe-betalningar kan inte markeras betalda manuellt. Status uppdateras endast
-                    av en verifierad Stripe-webhook.
-                  </p>
-                )}
+                    {b.internal_notes || (b.notes && b.source !== "direct") ? (
+                      <Panel title="Anteckningar">
+                        {b.internal_notes ? (
+                          <p className="whitespace-pre-wrap rounded-xl bg-amber-50 p-3 text-[13px] text-amber-950">
+                            {b.internal_notes}
+                          </p>
+                        ) : null}
+                        {b.notes && b.source !== "direct" ? (
+                          <p className="mt-2 whitespace-pre-wrap text-[12px] text-[color:var(--ink)]/55">
+                            {b.notes}
+                          </p>
+                        ) : null}
+                      </Panel>
+                    ) : null}
+                  </div>
 
-              {b.guest_cancelled_at && (
-                <p className="rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900">
-                  Gästen avbokade{" "}
-                  {new Date(b.guest_cancelled_at).toLocaleString("sv-SE", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZone: PROPERTY_TIME_ZONE,
-                  })}{" "}
-                  via gästsidan enligt avbokningsvillkoren.{" "}
-                  {b.payment_status === "paid" && b.payment_amount
-                    ? `Ingen återbetalning – ni behåller ${fmtKr(b.payment_amount)}.`
-                    : b.payment_status === "refunded" && refundAmount
-                      ? `${fmtKr(refundAmount)} av ${fmtKr(b.payment_amount ?? refundAmount)} är återbetalt.`
-                      : b.payment_status === "refund_pending" && refundAmount
-                        ? `${fmtKr(refundAmount)} av ${fmtKr(b.payment_amount ?? refundAmount)} ska återbetalas.`
-                        : ""}
-                </p>
-              )}
+                  <div className="space-y-3">
+                    <Panel title="Betalning">
+                      {!sourceCalendar ? (
+                        <div
+                          className={`rounded-xl px-3.5 py-3 ${
+                            payment.tone === "green"
+                              ? "bg-emerald-50 text-emerald-900"
+                              : payment.tone === "amber"
+                                ? "bg-amber-50 text-amber-900"
+                                : payment.tone === "red"
+                                  ? "bg-red-50 text-red-900"
+                                  : "bg-[#f1f3ef] text-[color:var(--ink)]/70"
+                          }`}
+                        >
+                          <p className="text-[14px] font-bold">{payment.title}</p>
+                          {payment.detail ? (
+                            <p className="mt-0.5 text-[12px] opacity-75">{payment.detail}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {breakdown ? (
+                        <div className="mt-3 space-y-1.5 text-[13px]">
+                          {breakdown.lines.map((line, index) => (
+                            <div key={index} className="flex justify-between gap-4">
+                              <span className="text-[color:var(--ink)]/60">{line.label}</span>
+                              <span className="shrink-0 font-semibold tabular-nums">
+                                {line.amount < 0 ? "−" : ""}
+                                {fmtKr(Math.abs(line.amount))}
+                              </span>
+                            </div>
+                          ))}
+                          <div className="flex justify-between gap-4 border-t border-black/[0.06] pt-2 font-bold">
+                            <span>Totalt</span>
+                            <span className="tabular-nums">{fmtKr(breakdown.total)}</span>
+                          </div>
+                          {breakdown.nightly.length > 1 ? (
+                            <details className="pt-1 text-[12px] text-[color:var(--ink)]/55">
+                              <summary className="cursor-pointer font-semibold">
+                                Pris per natt
+                              </summary>
+                              <ul className="mt-1.5 space-y-0.5">
+                                {breakdown.nightly.map((night) => (
+                                  <li key={night.date} className="flex justify-between gap-4">
+                                    <span>
+                                      {propertyDateLabel(night.date, {
+                                        weekday: "short",
+                                        day: "numeric",
+                                        month: "short",
+                                      })}
+                                    </span>
+                                    <span className="tabular-nums">{fmtKr(night.price)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          ) : null}
+                        </div>
+                      ) : null}
 
-              {!sourceCalendar &&
-                b.payment_status === "refund_pending" &&
-                b.payment_method === "swish" && (
-                  <p className="rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[11px] text-red-800">
-                    Återbetalning väntar. Swisha tillbaka{" "}
-                    {refundAmount ? fmtKr(refundAmount) : "beloppet"} först och bekräfta därefter i
-                    systemet.
-                  </p>
-                )}
+                      {!sourceCalendar &&
+                      b.payment_status === "pending" &&
+                      b.payment_method === "stripe" ? (
+                        <p className="mt-3 rounded-xl border border-sky-100 bg-sky-50 px-3.5 py-2.5 text-[12px] text-sky-800">
+                          Kortbetalningen blir betald automatiskt när Stripe bekräftar den.
+                          Stripe-betalningar kan inte markeras betalda manuellt.
+                        </p>
+                      ) : null}
 
-              <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[color:var(--ink)]/35">
-                  Meddelandekö
-                </p>
-                <div className="mt-2 space-y-1.5">
-                  {messagesError ? (
-                    <p role="alert" className="text-xs text-red-700">
-                      {messagesError}
-                    </p>
-                  ) : !messages ? (
-                    <p className="text-[12px] text-[color:var(--ink)]/40">Laddar…</p>
-                  ) : messages.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-black/[0.09] bg-white px-3 py-3 text-[11px] text-[color:var(--ink)]/40">
-                      Inga meddelanden schemalagda.
-                    </p>
-                  ) : (
-                    messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className="flex items-center gap-2.5 rounded-xl border border-black/[0.055] bg-white px-3 py-2.5 text-[11px]"
-                      >
-                        {message.channel === "email" ? (
-                          <Mail size={13} />
-                        ) : (
-                          <Smartphone size={13} />
-                        )}
-                        <span className="font-bold">
-                          {message.template
-                            ? (TRIGGER_LABELS[
-                                message.template.trigger_type as keyof typeof TRIGGER_LABELS
-                              ] ?? "Meddelande")
-                            : "Meddelande"}
-                        </span>
-                        <span className="text-[color:var(--ink)]/40">
-                          {new Date(message.send_at).toLocaleString("sv-SE", {
+                      {b.guest_cancelled_at ? (
+                        <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-900">
+                          Gästen avbokade{" "}
+                          {new Date(b.guest_cancelled_at).toLocaleString("sv-SE", {
                             day: "numeric",
                             month: "short",
                             hour: "2-digit",
                             minute: "2-digit",
                             timeZone: PROPERTY_TIME_ZONE,
-                          })}
-                        </span>
-                        <span
-                          className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-bold ${message.status === "sent" ? "bg-emerald-100 text-emerald-800" : message.status === "failed" ? "bg-red-50 text-red-700" : message.status === "cancelled" ? "bg-black/5 text-[color:var(--ink)]/45" : "bg-amber-100 text-amber-800"}`}
-                          title={message.error ?? undefined}
-                        >
-                          {message.status === "sent"
-                            ? "Skickat"
-                            : message.status === "failed"
-                              ? "Misslyckades"
-                              : message.status === "cancelled"
-                                ? "Avbrutet"
-                                : "Väntar"}
-                        </span>
+                          })}{" "}
+                          via gästsidan enligt avbokningsvillkoren.{" "}
+                          {b.payment_status === "paid" && b.payment_amount
+                            ? `Ingen återbetalning – ni behåller ${fmtKr(b.payment_amount)}.`
+                            : ""}
+                        </p>
+                      ) : null}
+
+                      {!sourceCalendar &&
+                      b.payment_status === "refund_pending" &&
+                      b.payment_method === "swish" ? (
+                        <p className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800">
+                          Swisha tillbaka {refundAmount ? fmtKr(refundAmount) : "beloppet"} till{" "}
+                          {b.guest_phone ?? "gästen"} och bekräfta sedan här.
+                        </p>
+                      ) : null}
+
+                      <div className="mt-3 empty:hidden">
+                        <ImportedPaymentPanel booking={b} onChanged={onChanged} />
                       </div>
-                    ))
-                  )}
+                      {sourceCalendar && <SirvoyCalendarPanel booking={b} values={documentary} />}
+
+                      <fieldset
+                        disabled={paymentBusy}
+                        className="mt-3 flex flex-wrap gap-2 empty:hidden disabled:opacity-50"
+                      >
+                        {!sourceCalendar &&
+                          b.payment_status === "pending" &&
+                          b.payment_method === "swish" && (
+                            <>
+                              <button
+                                onClick={() => runPaymentAction("mark_swish_paid")}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-[12px] font-bold text-white hover:bg-emerald-800"
+                              >
+                                <CreditCard size={14} /> Markera Swish betald
+                                {b.payment_amount ? ` · ${fmtKr(b.payment_amount)}` : ""}
+                              </button>
+                              {swishNumber && smsHref(b.guest_phone) ? (
+                                <a
+                                  href={smsHref(b.guest_phone, swishReminder(b, swishNumber))!}
+                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                                >
+                                  <MessageSquare size={14} /> Påminn om Swish
+                                </a>
+                              ) : null}
+                            </>
+                          )}
+
+                        {!sourceCalendar &&
+                          b.payment_status === "paid" &&
+                          (b.payment_method === "stripe" || b.payment_method === "swish") &&
+                          !refunding && (
+                            <button
+                              onClick={() => setRefunding(b.payment_method as "stripe" | "swish")}
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                            >
+                              <RotateCcw size={14} />{" "}
+                              {b.payment_method === "stripe"
+                                ? "Återbetala via Stripe"
+                                : "Starta Swish-återbetalning"}
+                            </button>
+                          )}
+
+                        {!sourceCalendar && b.payment_status === "paid" && refunding && (
+                          <RefundForm
+                            booking={b}
+                            method={refunding}
+                            busy={paymentBusy}
+                            onClose={() => setRefunding(null)}
+                            onSubmit={(amount) =>
+                              refunding === "stripe"
+                                ? refundStripe(amount)
+                                : runPaymentAction("request_swish_refund", amount)
+                            }
+                          />
+                        )}
+
+                        {!sourceCalendar &&
+                          b.payment_status === "refund_pending" &&
+                          b.payment_method === "stripe" && (
+                            <button
+                              onClick={() => refundStripe()}
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-[12px] font-bold text-white hover:bg-red-800"
+                            >
+                              <RotateCcw size={14} /> Slutför Stripe-återbetalning
+                              {refundAmount ? ` · ${fmtKr(refundAmount)}` : ""}
+                            </button>
+                          )}
+
+                        {!sourceCalendar &&
+                          b.payment_status === "refund_pending" &&
+                          b.payment_method === "swish" && (
+                            <button
+                              onClick={async () => {
+                                if (
+                                  !window.confirm(
+                                    `Bekräfta endast om du redan har swishat tillbaka ${refundAmount ? fmtKr(refundAmount) : "pengarna"} till ${b.guest_name ?? "gästen"}.`,
+                                  )
+                                )
+                                  return;
+                                await runPaymentAction("confirm_swish_refunded");
+                              }}
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-[12px] font-bold text-white hover:bg-red-800"
+                            >
+                              <Check size={14} /> Jag har swishat tillbaka
+                              {refundAmount ? ` ${fmtKr(refundAmount)}` : ""}
+                            </button>
+                          )}
+                      </fieldset>
+                    </Panel>
+
+                    <Panel title="Gästsidan">
+                      <p className="text-[12px] text-[color:var(--ink)]/55">
+                        Gästens egen sida med bokningen, kvitto, avbokning och allt inför vistelsen.
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          onClick={onCopy}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                        >
+                          {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
+                          {copied ? "Kopierad" : "Kopiera länk"}
+                        </button>
+                        {smsHref(b.guest_phone) ? (
+                          <a
+                            href={
+                              smsHref(
+                                b.guest_phone,
+                                guestLinkMessage(b, propertyName, guestPageUrl(b.guest_token)),
+                              )!
+                            }
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                          >
+                            <MessageSquare size={14} /> Skicka med sms
+                          </a>
+                        ) : null}
+                        {mailHref(b.guest_email) ? (
+                          <a
+                            href={
+                              mailHref(
+                                b.guest_email,
+                                `Din bokning hos ${propertyName}`,
+                                guestLinkMessage(b, propertyName, guestPageUrl(b.guest_token)),
+                              )!
+                            }
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                          >
+                            <Mail size={14} /> Skicka med e-post
+                          </a>
+                        ) : null}
+                        <a
+                          href={guestPageUrl(b.guest_token)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/70 hover:border-black/20"
+                        >
+                          <ExternalLink size={14} /> Öppna
+                        </a>
+                      </div>
+                    </Panel>
+
+                    <Panel title="Utskick till gästen">
+                      {messagesError ? (
+                        <p role="alert" className="text-xs text-red-700">
+                          {messagesError}
+                        </p>
+                      ) : !messages ? (
+                        <p className="text-[12px] text-[color:var(--ink)]/40">Laddar…</p>
+                      ) : messages.length === 0 ? (
+                        <p className="text-[12px] text-[color:var(--ink)]/45">
+                          Inga meddelanden schemalagda.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {messages.map((message) => (
+                            <div
+                              key={message.id}
+                              className="flex items-center gap-2.5 rounded-xl border border-black/[0.055] bg-white px-3 py-2.5 text-[12px]"
+                            >
+                              {message.channel === "email" ? (
+                                <Mail size={13} />
+                              ) : (
+                                <Smartphone size={13} />
+                              )}
+                              <span className="font-bold">
+                                {message.template
+                                  ? (TRIGGER_LABELS[
+                                      message.template.trigger_type as keyof typeof TRIGGER_LABELS
+                                    ] ?? "Meddelande")
+                                  : "Meddelande"}
+                              </span>
+                              <span className="text-[color:var(--ink)]/45">
+                                {new Date(message.send_at).toLocaleString("sv-SE", {
+                                  day: "numeric",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  timeZone: PROPERTY_TIME_ZONE,
+                                })}
+                              </span>
+                              <span
+                                className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${message.status === "sent" ? "bg-emerald-100 text-emerald-800" : message.status === "failed" ? "bg-red-50 text-red-700" : message.status === "cancelled" ? "bg-black/5 text-[color:var(--ink)]/45" : "bg-amber-100 text-amber-800"}`}
+                                title={message.error ?? undefined}
+                              >
+                                {message.status === "sent"
+                                  ? "Skickat"
+                                  : message.status === "failed"
+                                    ? "Misslyckades"
+                                    : message.status === "cancelled"
+                                      ? "Avbrutet"
+                                      : "Väntar"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Panel>
+                  </div>
                 </div>
-              </div>
-
-              {external && (
-                <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-                  Den här bokningen styrs av ursprungskanalen. Avboka där så uppdateras kalendern
-                  vid nästa synkning.
-                </p>
               )}
-              <fieldset
-                disabled={paymentBusy}
-                className="flex flex-wrap gap-2 border-t border-black/[0.055] pt-4 disabled:opacity-50"
-              >
-                {!sourceCalendar &&
-                  b.payment_status === "pending" &&
-                  b.payment_method === "swish" && (
-                    <button
-                      onClick={() => runPaymentAction("mark_swish_paid")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-emerald-800"
-                    >
-                      <CreditCard size={13} /> Markera Swish betald
-                      {b.payment_amount ? ` · ${fmtKr(b.payment_amount)}` : ""}
-                    </button>
-                  )}
 
-                {!sourceCalendar &&
-                  b.payment_status === "paid" &&
-                  (b.payment_method === "stripe" || b.payment_method === "swish") &&
-                  !refunding && (
-                    <button
-                      onClick={() => setRefunding(b.payment_method as "stripe" | "swish")}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2 text-[11px] font-bold text-[color:var(--ink)]/65 hover:border-black/20"
-                    >
-                      <RotateCcw size={13} />{" "}
-                      {b.payment_method === "stripe"
-                        ? "Återbetala via Stripe"
-                        : "Starta Swish-återbetalning"}
-                    </button>
-                  )}
+              {external && !editing ? (
+                <p className="mt-3 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900">
+                  Datum och tält styrs av bokningskanalen. Avboka eller flytta där, så uppdateras
+                  bokningen här vid nästa synkning.
+                </p>
+              ) : null}
 
-                {!sourceCalendar && b.payment_status === "paid" && refunding && (
-                  <RefundForm
-                    booking={b}
-                    method={refunding}
-                    busy={paymentBusy}
-                    onClose={() => setRefunding(null)}
-                    onSubmit={(amount) =>
-                      refunding === "stripe"
-                        ? refundStripe(amount)
-                        : runPaymentAction("request_swish_refund", amount)
-                    }
-                  />
-                )}
+              {!editing ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-black/[0.055] pt-4">
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-4 text-[13px] font-bold text-[#173c2b] hover:border-black/20"
+                  >
+                    <Pencil size={14} /> Ändra bokning
+                  </button>
+                  <button
+                    onClick={onCancel}
+                    disabled={b.status === "cancelled" || external}
+                    className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-35"
+                  >
+                    <Ban size={14} /> Avboka
+                  </button>
+                </div>
+              ) : null}
 
-                {!sourceCalendar &&
-                  b.payment_status === "refund_pending" &&
-                  b.payment_method === "stripe" && (
-                    <button
-                      onClick={() => refundStripe()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-red-800"
-                    >
-                      <RotateCcw size={13} /> Slutför Stripe-återbetalning
-                      {refundAmount ? ` · ${fmtKr(refundAmount)}` : ""}
-                    </button>
-                  )}
-
-                {!sourceCalendar &&
-                  b.payment_status === "refund_pending" &&
-                  b.payment_method === "swish" && (
-                    <button
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            `Bekräfta endast om du redan har swishat tillbaka ${refundAmount ? fmtKr(refundAmount) : "pengarna"} till ${b.guest_name ?? "gästen"}.`,
-                          )
-                        )
-                          return;
-                        await runPaymentAction("confirm_swish_refunded");
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-red-800"
-                    >
-                      <Check size={13} /> Jag har swishat tillbaka
-                      {refundAmount ? ` ${fmtKr(refundAmount)}` : ""}
-                    </button>
-                  )}
-
-                <button
-                  onClick={onCopy}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2 text-[11px] font-bold text-[color:var(--ink)]/65 hover:border-black/20"
-                >
-                  {copied ? <Check size={13} /> : <Copy size={13} />} Gästlänk
-                </button>
-                <a
-                  href={guestPageUrl(b.guest_token)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3.5 py-2 text-[11px] font-bold text-[color:var(--ink)]/65 hover:border-black/20"
-                >
-                  <ExternalLink size={13} /> Öppna gästsidan
-                </a>
-                <button
-                  onClick={onCancel}
-                  disabled={b.status === "cancelled" || external}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-bold text-red-600 hover:bg-red-50"
-                >
-                  <Ban size={13} /> Avboka
-                </button>
-              </fieldset>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[color:var(--ink)]/40">
+                <span>Bokning {b.payment_ref ?? b.id.slice(0, 8).toUpperCase()}</span>
+                <span>{SOURCE_LABELS[b.source]}</span>
+                <span>
+                  Skapad{" "}
+                  {new Date(b.created_at).toLocaleString("sv-SE", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: PROPERTY_TIME_ZONE,
+                  })}
+                </span>
+              </div>
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[12px] font-semibold text-[color:var(--ink)]/55">
+                  Ändringshistorik
+                </summary>
+                <AdminHistory propertyId={b.property_id} bookingId={b.id} />
+              </details>
             </div>
           </motion.div>
         )}
@@ -1054,6 +1292,39 @@ function Badge({ children, tone }: { children: string; tone: "amber" | "green" |
         ? "bg-red-100 text-red-800"
         : "bg-amber-100 text-amber-800";
   return <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${cls}`}>{children}</span>;
+}
+
+const SOURCE_LABELS: Record<Booking["source"], string> = {
+  direct: "Direktbokning",
+  manual: "Manuell bokning",
+  ical: "Bokningskanal (iCal)",
+  channex: "Bokningskanal",
+  sirvoy: "Sirvoy",
+};
+
+const longDate = (iso: string) => {
+  const text = propertyDateLabel(iso, { weekday: "short", day: "numeric", month: "long" });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-black/[0.06] bg-white p-4">
+      <h3 className="mb-2.5 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[color:var(--ink)]/40">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] font-semibold text-[color:var(--ink)]/45">{label}</dt>
+      <dd className="mt-0.5 font-semibold text-[color:var(--ink)]/85">{value}</dd>
+    </div>
+  );
 }
 
 function SourceBadge({ source }: { source: Booking["source"] }) {
@@ -1081,11 +1352,14 @@ function ManualBookingModal({
   initialUnitId,
   initialCheckin,
   initialCheckout,
+  bookings,
   onClose,
   onCreated,
 }: {
   propertyId: string;
   units: Unit[];
+  /** Every booking already loaded, to show which tents are free for the dates. */
+  bookings: Booking[];
   maxStay: number;
   initialUnitId?: string;
   initialCheckin?: string;
@@ -1093,24 +1367,44 @@ function ManualBookingModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [unitId, setUnitId] = useState(
-    units.find((unit) => unit.id === initialUnitId)?.id ?? units[0]?.id ?? "",
-  );
-  const selectedUnit = units.find((unit) => unit.id === unitId);
+  const [chosenUnitId, setUnitId] = useState(initialUnitId ?? "");
+  // The tents can arrive after the modal opened (a ?create=true link), so the
+  // choice falls back to the requested or the first tent until one is picked.
+  const selectedUnit =
+    units.find((unit) => unit.id === chosenUnitId) ??
+    units.find((unit) => unit.id === initialUnitId) ??
+    units[0];
+  const unitId = selectedUnit?.id ?? "";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
-  const [guests, setGuests] = useState(1);
+  const [guests, setGuests] = useState(Math.min(2, selectedUnit?.max_guests ?? 2));
   const [checkin, setCheckin] = useState(initialCheckin ?? "");
   const [checkout, setCheckout] = useState(initialCheckout ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
 
+  const datesChosen = isCalendarDate(checkin) && isCalendarDate(checkout) && checkout > checkin;
+  const taken = (id: string) =>
+    datesChosen &&
+    bookings.some(
+      (booking) =>
+        booking.status === "confirmed" &&
+        booking.unit_id === id &&
+        booking.checkin_date < checkout &&
+        checkin < booking.checkout_date,
+    );
+  const freeUnits = units.filter((unit) => !taken(unit.id));
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!supabase || lock.current) return;
+    if (taken(unitId)) {
+      setError("Tältet är redan bokat de datumen. Välj ett ledigt tält eller andra datum.");
+      return;
+    }
     const issue = validateBookingDraft(
       {
         unit_id: unitId,
@@ -1201,10 +1495,32 @@ function ManualBookingModal({
                 {units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.name} · max {unit.max_guests}
+                    {taken(unit.id) ? " · bokat de datumen" : datesChosen ? " · ledigt" : ""}
                   </option>
                 ))}
               </select>
             </label>
+            {taken(unitId) ? (
+              <div className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
+                <p className="font-semibold">{selectedUnit?.name} är bokat de datumen.</p>
+                {freeUnits.length ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {freeUnits.map((unit) => (
+                      <button
+                        key={unit.id}
+                        type="button"
+                        onClick={() => setUnitId(unit.id)}
+                        className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 text-[12px] font-bold"
+                      >
+                        Välj {unit.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1">Inget tält är ledigt de datumen.</p>
+                )}
+              </div>
+            ) : null}
             <label className="block text-sm">
               Gästens namn
               <input

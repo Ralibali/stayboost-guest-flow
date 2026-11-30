@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "../routes/app";
+import { Route as LoginRoute } from "../routes/app/login";
 import { Route as OnboardingRoute } from "../routes/app/onboarding";
 import { useProperty, useSession, type Property, type Unit } from "./supabase";
 
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   units: vi.fn(),
   navigate: vi.fn(),
   pathname: "/app",
+  searchStr: "",
+  loginSearch: {} as Record<string, unknown>,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -50,7 +53,8 @@ vi.mock("./supabase-config", () => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
   useNavigate: () => mocks.navigate,
-  useLocation: () => ({ pathname: mocks.pathname }),
+  useLocation: () => ({ pathname: mocks.pathname, searchStr: mocks.searchStr }),
+  useSearch: () => mocks.loginSearch,
   Outlet: () => (mocks.showOnboarding ? <Onboarding /> : <div>Current page</div>),
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
@@ -66,6 +70,12 @@ vi.mock("@/components/OpsAlertPanel", () => ({ OpsAlertPanel: () => null }));
 
 const AppLayout = Route.options.component as ComponentType;
 const Onboarding = OnboardingRoute.options.component as ComponentType;
+const Login = LoginRoute.options.component as ComponentType;
+const validateLoginSearch = (
+  LoginRoute.options as unknown as {
+    validateSearch: (search: Record<string, unknown>) => Record<string, unknown>;
+  }
+).validateSearch;
 const owner = { user: { id: "owner-a" } } as Session;
 const otherOwner = { user: { id: "owner-b" } } as Session;
 const property = { id: "property-a", owner_id: "owner-a", name: "Existing property" } as Property;
@@ -92,6 +102,8 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   mocks.showOnboarding = false;
   mocks.pathname = "/app";
+  mocks.searchStr = "";
+  mocks.loginSearch = {};
   mocks.authCallback = null;
   mocks.getSession.mockResolvedValue({ data: { session: null } });
   propertyQuery = deferred<QueryResult<Property>>();
@@ -168,6 +180,40 @@ describe("owner routing while authentication and property reads settle", () => {
     await act(async () => container.querySelector("button")!.click());
     expect(container.textContent).toContain("Existing property");
     expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("links into the app survive the login step", () => {
+  it("sends a logged-out owner to login with the booking link as the way back", async () => {
+    mocks.pathname = "/app/bokningar";
+    mocks.searchStr = "?booking=booking-1";
+    await act(async () => root.render(<AppLayout />));
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/app/login",
+      search: { next: "/app/bokningar?booking=booking-1" },
+    });
+  });
+
+  it("continues to the link after logging in, and only to paths inside the app", async () => {
+    expect(validateLoginSearch({ next: "/app/bokningar?create=true" }).next).toBe(
+      "/app/bokningar?create=true",
+    );
+    expect(validateLoginSearch({ next: "https://evil.example" }).next).toBeUndefined();
+    expect(validateLoginSearch({ next: "//evil.example" }).next).toBeUndefined();
+
+    mocks.loginSearch = { next: "/app/bokningar?booking=booking-1" };
+    mocks.getSession.mockResolvedValue({ data: { session: owner } });
+    await act(async () => root.render(<Login />));
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      href: "/app/bokningar?booking=booking-1",
+      replace: true,
+    });
+  });
+
+  it("goes to the dashboard after logging in when there is no link", async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: owner } });
+    await act(async () => root.render(<Login />));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/app" });
   });
 });
 

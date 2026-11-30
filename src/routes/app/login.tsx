@@ -1,10 +1,13 @@
 import { Link, createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { safeReturnPath } from "@/lib/return-path";
 import { supabase, useSession } from "@/lib/supabase";
 
 type LoginSearch = {
   mode?: "up";
   email?: string;
+  /** Where to continue after logging in, e.g. a booking opened from a link. */
+  next?: string;
 };
 
 export const Route = createFileRoute("/app/login")({
@@ -12,6 +15,7 @@ export const Route = createFileRoute("/app/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     mode: search.mode === "up" ? "up" : undefined,
     email: typeof search.email === "string" ? search.email.slice(0, 255) : undefined,
+    next: safeReturnPath(search.next),
   }),
 });
 
@@ -26,9 +30,12 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const next = safeReturnPath(search.next);
   useEffect(() => {
-    if (session) navigate({ to: "/app" });
-  }, [session, navigate]);
+    if (!session) return;
+    if (next) navigate({ href: next, replace: true });
+    else navigate({ to: "/app" });
+  }, [session, navigate, next]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
