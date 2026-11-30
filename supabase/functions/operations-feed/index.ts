@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { collectPages } from "../_shared/pagination.ts";
 import { stockholmDay } from "../_shared/guest-stay.ts";
 import {
-  feedTokenMatches,
+  authorizeOperations,
   feedWindow,
   projectOperationsFeed,
   type FeedAddonRow,
@@ -28,11 +28,22 @@ const BOOKING_COLUMNS =
 Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
-  const token = Deno.env.get("OPERATIONS_FEED_TOKEN");
-  const slug = Deno.env.get("OPERATIONS_FEED_PROPERTY_SLUG")?.trim();
-  if (!token || !slug) return json({ error: "feed_not_configured" }, 503);
-  if (!(await feedTokenMatches(req.headers.get("authorization"), token)))
-    return json({ error: "unauthorized" }, 401);
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const auth = await authorizeOperations(
+    req.headers.get("authorization"),
+    Deno.env.get("OPERATIONS_FEED_TOKEN"),
+    Deno.env.get("OPERATIONS_FEED_PROPERTY_SLUG"),
+    () => admin.rpc("operations_feed_vault_config"),
+  );
+  if ("error" in auth) {
+    if (auth.error === "unauthorized") return json({ error: auth.error }, 401);
+    return json({ error: "feed_not_configured" }, 503);
+  }
+  const { slug } = auth;
 
   const url = new URL(req.url);
   const window = feedWindow(
@@ -41,12 +52,6 @@ Deno.serve(async (req) => {
     url.searchParams.get("to"),
   );
   if (!window) return json({ error: "invalid_window" }, 400);
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
 
   const { data: property, error: propertyError } = await admin
     .from("properties")

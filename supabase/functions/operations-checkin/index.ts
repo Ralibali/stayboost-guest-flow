@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { stockholmDay } from "../_shared/guest-stay.ts";
-import { feedTokenMatches } from "../_shared/operations-feed.ts";
+import { authorizeOperations } from "../_shared/operations-feed.ts";
 import { checkInRequestIds, type CheckInResult } from "../_shared/operations-checkin.ts";
 
 // The property website reports a guest's own check-in, and StayBoost marks the
@@ -18,11 +18,22 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-  const token = Deno.env.get("OPERATIONS_FEED_TOKEN");
-  const slug = Deno.env.get("OPERATIONS_FEED_PROPERTY_SLUG")?.trim();
-  if (!token || !slug) return json({ error: "not_configured" }, 503);
-  if (!(await feedTokenMatches(req.headers.get("authorization"), token)))
-    return json({ error: "unauthorized" }, 401);
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const auth = await authorizeOperations(
+    req.headers.get("authorization"),
+    Deno.env.get("OPERATIONS_FEED_TOKEN"),
+    Deno.env.get("OPERATIONS_FEED_PROPERTY_SLUG"),
+    () => admin.rpc("operations_feed_vault_config"),
+  );
+  if ("error" in auth) {
+    if (auth.error === "unauthorized") return json({ error: auth.error }, 401);
+    return json({ error: "not_configured" }, 503);
+  }
+  const { slug } = auth;
 
   let body: unknown = null;
   try {
@@ -32,12 +43,6 @@ Deno.serve(async (req) => {
   }
   const ids = checkInRequestIds(body);
   if (!ids) return json({ error: "invalid_request" }, 400);
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
 
   const { data: property, error: propertyError } = await admin
     .from("properties")

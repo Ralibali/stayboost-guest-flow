@@ -332,9 +332,46 @@ export async function feedTokenMatches(
   if (secret.length < FEED_TOKEN_MIN_LENGTH) return false;
   const presented = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1] ?? "";
   if (!presented) return false;
-  const [a, b] = await Promise.all([sha256Hex(presented), sha256Hex(secret)]);
+  return matchesFeedDigest(presented, await sha256Hex(secret));
+}
+
+async function matchesFeedDigest(presented: string, b: string) {
+  const a = await sha256Hex(presented);
   let difference = 0;
   for (let index = 0; index < a.length; index++)
     difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
   return difference === 0;
+}
+
+export async function authorizeOperations(
+  authorization: string | null,
+  token: string | undefined,
+  envSlug: string | undefined,
+  readVault: () => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<{ slug: string } | { error: "unauthorized" | "not_configured" }> {
+  if (token !== undefined || envSlug !== undefined) {
+    if (!token || !envSlug?.trim()) return { error: "not_configured" };
+    return (await feedTokenMatches(authorization, token))
+      ? { slug: envSlug.trim() }
+      : { error: "unauthorized" };
+  }
+  const presented = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+  if (!presented || presented.length < FEED_TOKEN_MIN_LENGTH) return { error: "unauthorized" };
+  const { data, error } = await readVault();
+  if (
+    error ||
+    !data ||
+    typeof data !== "object" ||
+    !("slug" in data) ||
+    typeof data.slug !== "string" ||
+    !data.slug ||
+    !("digest" in data) ||
+    typeof data.digest !== "string" ||
+    !/^[0-9a-f]{64}$/.test(data.digest)
+  ) {
+    return { error: "not_configured" };
+  }
+  return (await matchesFeedDigest(presented, data.digest))
+    ? { slug: data.slug }
+    : { error: "unauthorized" };
 }

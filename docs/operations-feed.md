@@ -17,6 +17,14 @@ stängs flödet i stället för att visa en annan anläggning. Deploya funktione
 `supabase functions deploy operations-feed`; `verify_jwt=false` följer med från
 `supabase/config.toml` eftersom token kontrolleras i funktionen.
 
+### Alternativ med Supabase Vault
+
+När båda Edge-hemligheterna saknas använder funktionerna Vault-posten
+`operations_feed_config`. Dess JSON innehåller `property_id` och `token`.
+Båda funktionerna hämtar enbart tokenens SHA-256-kontrollsumma och den bundna
+anläggningens slug via en RPC reserverad för service_role. Vid nyckelbyte
+behöver mottagarens `STAYBOOST_FEED_TOKEN` uppdateras samtidigt.
+
 ## Anrop
 
 ```
