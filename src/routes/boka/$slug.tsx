@@ -46,7 +46,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { LOCALES, LANGS, detectLang, getStrings, persistLang, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings, type ExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings } from "@/lib/booking-flow-i18n";
@@ -69,11 +69,13 @@ import {
 } from "../../../supabase/functions/_shared/pricing";
 import {
   bookingLanguage,
+  extraAddedEvent,
   GLAMPING_ORIGIN,
   GOGLAMPING_PROPERTY_SLUG,
   glampingEmbedTarget,
   isGlampingProperty,
   isHostedStripeCheckout,
+  type EmbedEvent,
 } from "@/lib/glamping-embed";
 import { useEmbedBar, useEmbedViewport, useGlampingEmbedFrame } from "@/lib/use-glamping-embed";
 import { useStepHistory } from "@/lib/use-step-history";
@@ -206,6 +208,16 @@ function PublicBookingPage() {
     setDone(null);
     openedMonth.current = false;
   }, [slug]);
+
+  // Steps the goglampingsweden.se page counts; nothing is sent outside that frame.
+  const report = useCallback(
+    (event: EmbedEvent) => {
+      if (embedTarget && window.parent !== window) {
+        window.parent.postMessage({ type: "stayboost:event", ...event }, embedTarget);
+      }
+    },
+    [embedTarget],
+  );
 
   useEffect(() => {
     if (!embedTarget || window.parent === window) return;
@@ -525,6 +537,28 @@ function PublicBookingPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [activeStep, scrollParent]);
 
+  // Counts each search once when its tents show, also if the guest comes back to it.
+  const shownSearch = useRef<string | null>(null);
+  useEffect(() => {
+    if (activeStep !== "stay" || offers.length === 0) return;
+    const search = [checkin, checkout, party.adults, ...party.childrenAges].join("|");
+    if (shownSearch.current === search) return;
+    shownSearch.current = search;
+    report({ name: "tents_shown", available: offers.filter((offer) => offer.available).length });
+  }, [activeStep, offers, checkin, checkout, party, report]);
+
+  // Counts each extra once per visit, even if the guest removes it and adds it again.
+  const reportedExtras = useRef(new Set<string>());
+  const changeExtra = (id: string, quantity: number) => {
+    const addon = data?.addons.find((candidate) => candidate.id === id);
+    const added = addon ? extraAddedEvent(addon.name, addonQty[id] ?? 0, quantity) : null;
+    setAddonQty((current) => ({ ...current, [id]: quantity }));
+    if (added && !reportedExtras.current.has(id)) {
+      reportedExtras.current.add(id);
+      report(added);
+    }
+  };
+
   const pickDate = (iso: string) => {
     setFormError(null);
     setFlowNotice(null);
@@ -749,6 +783,7 @@ function PublicBookingPage() {
           return;
         }
         if (embedTarget && window.parent !== window) {
+          report({ name: "checkout_started", extras: chosenAddons.length });
           window.parent.postMessage(
             { type: "stayboost:checkout", url: payload.checkoutUrl },
             embedTarget,
@@ -1295,9 +1330,7 @@ function PublicBookingPage() {
                   nights={nights}
                   lang={lang}
                   locale={locale}
-                  onChange={(id, quantity) =>
-                    setAddonQty((current) => ({ ...current, [id]: quantity }))
-                  }
+                  onChange={changeExtra}
                 />
                 <div
                   ref={ctaRef("extras")}
@@ -1368,9 +1401,7 @@ function PublicBookingPage() {
                           nights={nights}
                           lang={lang}
                           locale={locale}
-                          onChange={(id, quantity) =>
-                            setAddonQty((current) => ({ ...current, [id]: quantity }))
-                          }
+                          onChange={changeExtra}
                         />
                       </section>
                     )

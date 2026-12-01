@@ -44,6 +44,21 @@ export function bookingLanguage(search: string): Lang | null {
   return isLang(lang) ? lang : null;
 }
 
+/**
+ * Booking steps the goglampingsweden.se page counts in its own analytics, which
+ * asks the visitor for consent. Posted as `{ type: "stayboost:event", ...event }`.
+ * They carry no guest data: counts, and the operator's own name for an extra.
+ */
+export type EmbedEvent =
+  | { name: "tents_shown"; available: number }
+  | { name: "extra_added"; extra: string }
+  | { name: "checkout_started"; extras: number };
+
+/** An extra counts as added when its quantity goes from none to some. */
+export function extraAddedEvent(name: string, before: number, after: number): EmbedEvent | null {
+  return before <= 0 && after > 0 ? { name: "extra_added", extra: name.trim().slice(0, 40) } : null;
+}
+
 export function isHostedStripeCheckout(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {

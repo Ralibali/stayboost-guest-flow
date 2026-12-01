@@ -4,6 +4,7 @@ import {
   EMBED_MAX_HEIGHT,
   EMBED_MIN_HEIGHT,
   embedFrameHeight,
+  extraAddedEvent,
   GLAMPING_ORIGINS,
   GOGLAMPING_PROPERTY_SLUG,
   glampingEmbedTarget,
@@ -122,5 +123,17 @@ describe("Glamping embed contract", () => {
     expect(isHostedStripeCheckout("https://checkout.stripe.com.evil.example/pay")).toBe(false);
     expect(isHostedStripeCheckout("javascript:alert(1)")).toBe(false);
     expect(isHostedStripeCheckout("https://user@checkout.stripe.com/pay")).toBe(false);
+  });
+  it("reports an extra once, when it goes from none to some", () => {
+    expect(extraAddedEvent("Sen utcheckning", 0, 1)).toEqual({
+      name: "extra_added",
+      extra: "Sen utcheckning",
+    });
+    expect(extraAddedEvent("Sen utcheckning", 1, 2)).toBeNull();
+    expect(extraAddedEvent("Sen utcheckning", 1, 0)).toBeNull();
+    expect(extraAddedEvent(`  ${"x".repeat(60)}  `, 0, 1)).toEqual({
+      name: "extra_added",
+      extra: "x".repeat(40),
+    });
   });
 });
