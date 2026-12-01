@@ -231,7 +231,6 @@ export function AppShell({
                 })}
               </nav>
               <div className="border-t border-line p-3">
-                {pathname.startsWith("/app/installningar") ? <BillingPanel mobile /> : null}
                 <Button
                   type="button"
                   variant="ghost"

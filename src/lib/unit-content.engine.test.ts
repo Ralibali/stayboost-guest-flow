@@ -9,6 +9,10 @@ import { projectAddonContent } from "../../supabase/functions/_shared/addon-cont
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
+import {
+  bookingPausedByBilling,
+  trialEnded,
+} from "../../supabase/functions/_shared/billing-access";
 import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
 import { rulesForUnit } from "../../supabase/functions/_shared/rate-rules";
 
@@ -108,6 +112,8 @@ it("the actual booking GET publishes complete content only through its explicit 
     stockholmDay,
     ...discount,
     sanitizedHttpsUrl,
+    trialEnded,
+    bookingPausedByBilling,
     channelInventoryFresh,
     icalUnitFresh,
     rulesForUnit,

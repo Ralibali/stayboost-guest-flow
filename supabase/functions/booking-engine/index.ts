@@ -1,4 +1,5 @@
 import { stripeConfigForProperty } from "../_shared/stripe-config.ts";
+import { bookingPausedByBilling, trialEnded } from "../_shared/billing-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   nightsBetween,
@@ -85,6 +86,31 @@ Deno.serve(async (req) => {
       return false;
     }
   };
+  // A place whose free trial has ended without a paying plan takes no new
+  // bookings. A failed read never closes the booking page, and neither does
+  // a setup without Stripe, where the owner would have no way to pay. The
+  // trial is read on its own, so a database without the trial column yet
+  // still takes bookings.
+  const billingPaused = async (propertyId: string) => {
+    if (!Deno.env.get("STRIPE_SECRET_KEY")) return false;
+    try {
+      const { data: place, error: placeError } = await admin
+        .from("properties")
+        .select("owner_id, trial_ends_at")
+        .eq("id", propertyId)
+        .maybeSingle();
+      if (placeError || !place?.owner_id || !trialEnded(place.trial_ends_at)) return false;
+      const { data, error } = await admin
+        .from("account_subscriptions")
+        .select("status")
+        .eq("owner_id", place.owner_id)
+        .maybeSingle();
+      if (error) return false;
+      return bookingPausedByBilling(place.trial_ends_at, data?.status ?? null);
+    } catch {
+      return false;
+    }
+  };
   const loadIcalSources = (propertyId: string) =>
     collectPages<IcalFreshnessSource>((from, to) =>
       admin
@@ -148,6 +174,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
     if (!property) return json({ error: "not_found" }, 404);
+    const bookingOpen = property.booking_enabled && !(await billingPaused(property.id));
     const contact = {
       name: property.name,
       contactEmail: property.contact_email ?? null,
@@ -156,19 +183,18 @@ Deno.serve(async (req) => {
     };
     const publicProperty = {
       ...contact,
-      bookingEnabled: property.booking_enabled,
+      bookingEnabled: bookingOpen,
       maxStay: property.max_stay,
       bookingTermsUrl: sanitizedHttpsUrl(property.booking_terms_url),
       slug: property.slug,
       checkinTime: property.checkin_time,
       checkoutTime: property.checkout_time,
-      swishNumber: property.booking_enabled ? property.swish_number : null,
+      swishNumber: bookingOpen ? property.swish_number : null,
       swishHoldMinutes: property.swish_hold_minutes,
       stripeAvailable:
-        property.booking_enabled &&
-        Boolean(stripeConfigForProperty(property.id, (name) => Deno.env.get(name))),
+        bookingOpen && Boolean(stripeConfigForProperty(property.id, (name) => Deno.env.get(name))),
     };
-    if (!property.booking_enabled) {
+    if (!bookingOpen) {
       return json({ property: publicProperty, units: [], addons: [] });
     }
     const { data: unmapped, error: channelError } = await admin
@@ -438,7 +464,8 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
     if (!property) return json({ error: "not_found" }, 404);
-    if (!property.booking_enabled) return json({ error: "booking_paused" }, 409);
+    if (!property.booking_enabled || (await billingPaused(property.id)))
+      return json({ error: "booking_paused" }, 409);
     const { data: unmapped, error: channelError } = await admin
       .from("channel_booking_revisions")
       .select("revision_id")

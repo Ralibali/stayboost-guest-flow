@@ -12,6 +12,10 @@ import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-cont
 import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
+import {
+  bookingPausedByBilling,
+  trialEnded,
+} from "../../supabase/functions/_shared/billing-access";
 import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
 import { projectUnitContent } from "../../supabase/functions/_shared/unit-content";
 import {
@@ -50,7 +54,7 @@ function code(patch: Row = {}): Row {
 
 function fixture(
   codes: Row[] = [code()],
-  options: { refuseClaim?: boolean; cancellationPolicy?: unknown } = {},
+  options: { refuseClaim?: boolean; cancellationPolicy?: unknown; withoutStripe?: boolean } = {},
 ) {
   const tables: Record<string, Row[]> = {
     properties: [
@@ -166,6 +170,8 @@ function fixture(
     stockholmDay,
     collectPages,
     sanitizedHttpsUrl,
+    trialEnded,
+    bookingPausedByBilling,
     channelInventoryFresh,
     icalUnitFresh,
     projectUnitContent,
@@ -180,11 +186,13 @@ function fixture(
       },
       env: {
         get: (key: string) =>
-          ({
-            STRIPE_SECRET_KEY: "sk_test_mock",
-            STRIPE_WEBHOOK_SECRET: "whsec_test",
-            STRIPE_PROPERTY_ID: PROPERTY,
-          })[key],
+          (options.withoutStripe
+            ? ({} as Record<string, string>)
+            : ({
+                STRIPE_SECRET_KEY: "sk_test_mock",
+                STRIPE_WEBHOOK_SECRET: "whsec_test",
+                STRIPE_PROPERTY_ID: PROPERTY,
+              } as Record<string, string>))[key],
       },
     },
     ...Object.values(bindings),
@@ -374,5 +382,40 @@ describe("discount codes in the booking engine", () => {
     const f = fixture([code({ kind: "amount", value: 5000 })]);
     const response = await f.book({ discountCode: "SOMMAR10", expectedTotal: 499 });
     expect(await response.json()).toMatchObject({ grandTotal: 499, discount: { amount: 1000 } });
+  });
+});
+
+describe("free trial in the booking engine", () => {
+  const OWNER = "owner-1";
+  const trialPlace = (trialEndsAt: string, status?: string, withoutStripe = false) => {
+    const f = fixture(undefined, { withoutStripe });
+    Object.assign(f.tables.properties[0], { owner_id: OWNER, trial_ends_at: trialEndsAt });
+    f.tables.account_subscriptions = status ? [{ owner_id: OWNER, status }] : [];
+    return f;
+  };
+
+  it("pauses new bookings when the trial has ended without a paying plan", async () => {
+    const ended = trialPlace("2026-10-05T12:00:00Z");
+    const offer = await (await ended.get()).json();
+    expect(offer.property.bookingEnabled).toBe(false);
+    expect(offer.units).toEqual([]);
+    const response = await ended.book();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "booking_paused" });
+    expect(ended.tables.bookings ?? []).toHaveLength(0);
+  });
+
+  it("keeps bookings open during the trial and for paying places", async () => {
+    for (const f of [
+      trialPlace("2026-10-20T12:00:00Z"),
+      trialPlace("2026-10-05T12:00:00Z", "active"),
+      trialPlace("2026-10-05T12:00:00Z", "past_due"),
+      // Without Stripe the owner has no way to pay, so nothing pauses.
+      trialPlace("2026-10-05T12:00:00Z", undefined, true),
+    ]) {
+      const offer = await (await f.get()).json();
+      expect(offer.property.bookingEnabled).toBe(true);
+      expect(offer.units.length).toBeGreaterThan(0);
+    }
   });
 });

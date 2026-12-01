@@ -1,7 +1,13 @@
 export type BillingInterval = "month" | "year";
 
+export type BillingPlan = "booking" | "all";
+
+// Bokningssystem
 export const STAYBOOST_MONTHLY_ORE = 44_900;
 export const STAYBOOST_ANNUAL_ORE = 449_000;
+// Allt i ett: bokning och merförsäljning utan avgift per köp
+export const STAYBOOST_ALL_MONTHLY_ORE = 49_900;
+export const STAYBOOST_ALL_ANNUAL_ORE = 499_000;
 export const STAYBOOST_CURRENCY = "sek";
 
 export type SaasStripeSubscription = {
@@ -82,8 +88,25 @@ async function stripeRequest<T>(params: {
   return data as T;
 }
 
-export function amountForInterval(interval: BillingInterval) {
+export function amountForPlan(plan: BillingPlan, interval: BillingInterval) {
+  if (plan === "all")
+    return interval === "year" ? STAYBOOST_ALL_ANNUAL_ORE : STAYBOOST_ALL_MONTHLY_ORE;
   return interval === "year" ? STAYBOOST_ANNUAL_ORE : STAYBOOST_MONTHLY_ORE;
+}
+
+export function amountForInterval(interval: BillingInterval) {
+  return amountForPlan("booking", interval);
+}
+
+/** The plan a Stripe price belongs to, from its amount and interval. */
+export function planForPrice(
+  interval: BillingInterval | null,
+  unitAmount: number | null,
+): BillingPlan | null {
+  if (!interval || unitAmount == null) return null;
+  if (unitAmount === amountForPlan("all", interval)) return "all";
+  if (unitAmount === amountForPlan("booking", interval)) return "booking";
+  return null;
 }
 
 export function subscriptionStripeDetails(subscription: SaasStripeSubscription) {
@@ -102,13 +125,15 @@ export function subscriptionStripeDetails(subscription: SaasStripeSubscription) 
   };
 }
 
+export function subscriptionPlan(subscription: SaasStripeSubscription): BillingPlan | null {
+  const details = subscriptionStripeDetails(subscription);
+  return planForPrice(details.planInterval, details.unitAmount);
+}
+
 export function isAllowedSaasSubscriptionPrice(subscription: SaasStripeSubscription) {
   const details = subscriptionStripeDetails(subscription);
   if (details.currency !== STAYBOOST_CURRENCY) return false;
-  return (
-    (details.planInterval === "month" && details.unitAmount === STAYBOOST_MONTHLY_ORE) ||
-    (details.planInterval === "year" && details.unitAmount === STAYBOOST_ANNUAL_ORE)
-  );
+  return planForPrice(details.planInterval, details.unitAmount) !== null;
 }
 
 export async function createSaasCustomer(params: {
@@ -169,6 +194,7 @@ export async function findOpenSaasCheckout(params: {
   customerId: string;
   ownerId: string;
   interval: BillingInterval;
+  plan: BillingPlan;
 }): Promise<StripeCheckoutSession | null> {
   const query = new URLSearchParams({
     customer: params.customerId,
@@ -188,6 +214,7 @@ export async function findOpenSaasCheckout(params: {
         session.metadata?.product === "stayboost" &&
         session.metadata?.owner_id === params.ownerId &&
         session.metadata?.plan_interval === params.interval &&
+        (session.metadata?.plan ?? "booking") === params.plan &&
         Boolean(session.url),
     ) ?? null
   );
@@ -198,11 +225,14 @@ export async function createSaasCheckout(params: {
   customerId: string;
   ownerId: string;
   interval: BillingInterval;
+  plan: BillingPlan;
+  /** Unix time when our free trial ends; the card is charged then. */
+  trialEndUnix?: number | null;
   taxRateId: string;
   successUrl: string;
   cancelUrl: string;
 }): Promise<{ id: string; url: string }> {
-  const amount = amountForInterval(params.interval);
+  const amount = amountForPlan(params.plan, params.interval);
   const body = new URLSearchParams();
   body.set("mode", "subscription");
   body.set("customer", params.customerId);
@@ -219,7 +249,10 @@ export async function createSaasCheckout(params: {
   body.set("line_items[0][price_data][unit_amount]", String(amount));
   body.set("line_items[0][price_data][tax_behavior]", "exclusive");
   body.set("line_items[0][price_data][recurring][interval]", params.interval);
-  body.set("line_items[0][price_data][product_data][name]", "StayBoost");
+  body.set(
+    "line_items[0][price_data][product_data][name]",
+    params.plan === "all" ? "StayBoost Allt i ett" : "StayBoost Bokningssystem",
+  );
   body.set(
     "line_items[0][price_data][product_data][description]",
     "StayBoost-abonnemang inklusive SMS utan separat SMS-kostnad",
@@ -230,6 +263,9 @@ export async function createSaasCheckout(params: {
   body.set("metadata[owner_id]", params.ownerId);
   body.set("metadata[product]", "stayboost");
   body.set("metadata[plan_interval]", params.interval);
+  body.set("metadata[plan]", params.plan);
+  body.set("subscription_data[metadata][plan]", params.plan);
+  if (params.trialEndUnix) body.set("subscription_data[trial_end]", String(params.trialEndUnix));
   body.set("subscription_data[metadata][owner_id]", params.ownerId);
   body.set("subscription_data[metadata][product]", "stayboost");
   body.set("subscription_data[metadata][plan_interval]", params.interval);
@@ -303,14 +339,8 @@ export async function ensureSaasPortalConfiguration(params: {
   body.set("features[subscription_cancel][mode]", "at_period_end");
   body.set("features[subscription_cancel][proration_behavior]", "none");
   body.set("features[subscription_cancel][cancellation_reason][enabled]", "true");
-  body.set(
-    "features[subscription_cancel][cancellation_reason][options][0]",
-    "too_expensive",
-  );
-  body.set(
-    "features[subscription_cancel][cancellation_reason][options][1]",
-    "missing_features",
-  );
+  body.set("features[subscription_cancel][cancellation_reason][options][0]", "too_expensive");
+  body.set("features[subscription_cancel][cancellation_reason][options][1]", "missing_features");
   body.set("features[subscription_cancel][cancellation_reason][options][2]", "unused");
   body.set("features[subscription_cancel][cancellation_reason][options][3]", "other");
   body.set("metadata[product]", "stayboost");

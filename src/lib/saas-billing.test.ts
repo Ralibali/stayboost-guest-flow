@@ -8,7 +8,7 @@ const endpoint = read("supabase/functions/saas-billing/index.ts");
 const webhook = read("supabase/functions/saas-stripe-webhook/index.ts");
 const stripe = read("supabase/functions/_shared/saas-stripe.ts");
 const config = read("supabase/config.toml");
-const panel = read("src/components/app/BillingPanel.tsx");
+const card = read("src/components/app/SubscriptionCard.tsx");
 const env = read(".env.example");
 
 describe("StayBoost SaaS billing activation", () => {
@@ -74,9 +74,8 @@ describe("StayBoost SaaS billing activation", () => {
   });
 
   it("keeps SMS included and never models it as a metered billing item", () => {
-    expect(panel).toContain("449 kr/mån");
-    expect(panel).toContain("4 490 kr/år");
-    expect(panel).toContain("SMS ingår utan separat kostnad");
+    // The prices themselves are checked in billing-status.test.ts.
+    expect(card).toContain("Sms ingår.");
     expect(stripe).toContain("inklusive SMS utan separat SMS-kostnad");
     expect(stripe).not.toContain("usage_type");
     expect(stripe).not.toContain("metered");

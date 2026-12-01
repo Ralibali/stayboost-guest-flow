@@ -25,6 +25,7 @@ beforeAll(async () => {
     await db.query<{ id: string }>("select id from properties order by id limit 1")
   ).rows[0]?.id;
   await db.exec(migration("20261201190000_property_trial.sql"));
+  await db.exec(migration("20261201220000_trial_guard_and_reminders.sql"));
   await db.exec(`insert into auth.users values ('${NEW_OWNER}'),('${RETRY_OWNER}')`);
 }, 60000);
 afterAll(async () => {
@@ -102,4 +103,27 @@ it("gives a new place 30 free days and leaves places that already existed alone"
     )
   ).rows[0];
   expect(created.days).toBe(30);
+});
+
+it("lets only StayBoost move the end of a trial", async () => {
+  await signInAs(NEW_OWNER);
+  await expect(
+    db.query("update properties set trial_ends_at = now() + interval '1 year' where owner_id=$1", [
+      NEW_OWNER,
+    ]),
+  ).rejects.toThrow("trial_end_read_only");
+  // Other edits by the owner still work.
+  await db.query("update properties set name = 'Nytt namn' where owner_id=$1", [NEW_OWNER]);
+  await db.exec("reset role");
+  await db.query(
+    "update properties set trial_ends_at = now() + interval '60 days' where owner_id=$1",
+    [NEW_OWNER],
+  );
+  const days = (
+    await db.query<{ days: number }>(
+      "select round(extract(epoch from trial_ends_at - now()) / 86400)::int as days from properties where owner_id=$1",
+      [NEW_OWNER],
+    )
+  ).rows[0].days;
+  expect(days).toBe(60);
 });

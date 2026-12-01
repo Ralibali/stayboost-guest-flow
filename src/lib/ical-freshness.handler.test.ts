@@ -11,6 +11,10 @@ import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-cont
 import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
+import {
+  bookingPausedByBilling,
+  trialEnded,
+} from "../../supabase/functions/_shared/billing-access";
 import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
 import { projectUnitContent } from "../../supabase/functions/_shared/unit-content";
 import {
@@ -141,6 +145,8 @@ function fixture(feeds: Row[] = []) {
     ...discount,
     collectPages,
     sanitizedHttpsUrl,
+    trialEnded,
+    bookingPausedByBilling,
     channelInventoryFresh,
     projectUnitContent,
     localizedAddonText,

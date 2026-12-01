@@ -16,6 +16,10 @@ import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-cont
 import { nightsBetween } from "../../supabase/functions/_shared/pricing";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
+import {
+  bookingPausedByBilling,
+  trialEnded,
+} from "../../supabase/functions/_shared/billing-access";
 
 const NOW = Date.parse("2026-09-29T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -152,6 +156,8 @@ function engine(connections: ChannelFreshness[] | null, channelError: unknown = 
     nightsBetween,
     collectPages,
     sanitizedHttpsUrl,
+    trialEnded,
+    bookingPausedByBilling,
   };
   new Function("Deno", ...Object.keys(bindings), code)(
     {
