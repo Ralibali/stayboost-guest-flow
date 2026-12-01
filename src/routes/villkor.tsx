@@ -52,13 +52,15 @@ function Terms() {
         bokningar kommer in. Dina uppgifter och befintliga bokningar finns kvar.
       </p>
       <p>
-        Tjänsten abonneras månadsvis till aktuellt listpris (f.n. 449 kr/mån exkl. moms).
-        Abonnemanget löper utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
+        Tjänsten abonneras till aktuellt listpris, f.n. Bokningssystem 449 kr/mån och Allt i ett 499
+        kr/mån exkl. moms, eller årsvis med två månader gratis. Väljer du ett abonnemang under
+        provperioden drar vi den första betalningen när provperioden är slut. Abonnemanget löper
+        utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
       </p>
 
       <h2>4. Pris och betalning</h2>
       <ul>
-        <li>Priser anges exklusive moms i SEK och löper månadsvis om inget annat avtalats.</li>
+        <li>Priser anges exklusive moms i SEK och löper per månad eller år, efter ditt val.</li>
         <li>Betalning sker i förskott via kort eller faktura (14 dagars netto).</li>
         <li>Sms ingår i abonnemangsavgiften och debiteras inte separat.</li>
         <li>
