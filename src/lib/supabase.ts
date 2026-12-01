@@ -134,6 +134,7 @@ export type Booking = {
   communications_enabled?: boolean;
   guest_name: string | null;
   guest_email: string | null;
+  guest_address?: string | null;
   guest_phone: string | null;
   checkin_date: string;
   checkout_date: string;

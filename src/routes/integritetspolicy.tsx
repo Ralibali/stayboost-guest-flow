@@ -54,7 +54,8 @@ function PrivacyPolicy() {
       <ul>
         <li>
           <strong>Kontaktuppgifter</strong> (namn, e-post, telefon, företag) — när du fyller i
-          formulär eller skapar konto.
+          formulär eller skapar konto. Vid bokning kan du även lämna din postadress till
+          boendeanläggningen.
         </li>
         <li>
           <strong>Kunduppgifter</strong> (fakturaadress, betalinformation via vår betalpartner) —

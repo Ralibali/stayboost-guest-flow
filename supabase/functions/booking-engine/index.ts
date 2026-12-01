@@ -405,6 +405,12 @@ Deno.serve(async (req) => {
     const guestEmail = String(body?.guest_email ?? "")
       .trim()
       .toLowerCase();
+    if (
+      body?.guest_address != null &&
+      (typeof body.guest_address !== "string" || body.guest_address.length > 500)
+    )
+      return json({ error: "invalid_address" }, 400);
+    const guestAddress = body?.guest_address?.trim();
     const guestPhoneRaw = String(body?.guest_phone ?? "").trim();
     const normalizedPhone = guestPhoneRaw ? normalizeGuestPhone(guestPhoneRaw) : null;
     const language = ["sv", "en", "de", "da", "no"].includes(body?.language) ? body.language : "sv";
@@ -635,6 +641,7 @@ Deno.serve(async (req) => {
         guest_name: guestName,
         guest_email: guestEmail,
         guest_phone: normalizedPhone,
+        ...(guestAddress && { guest_address: guestAddress }),
         checkin_date: checkin,
         checkout_date: checkout,
         guests,

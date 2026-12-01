@@ -170,6 +170,7 @@ function PublicBookingPage() {
   const [addonQty, setAddonQty] = useState<Record<string, number>>({});
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [address, setAddress] = useState({ street: "", postal: "", city: "", country: "" });
   const [phone, setPhone] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [website, setWebsite] = useState("");
@@ -193,6 +194,7 @@ function PublicBookingPage() {
   const openedMonth = useRef(false);
 
   useEffect(() => {
+    setAddress({ street: "", postal: "", city: "", country: "" });
     setStep("dates");
     setUnitId(null);
     setCheckin(null);
@@ -325,6 +327,9 @@ function PublicBookingPage() {
           bookingAddonAvailable(addon, checkin, checkout, unit.id, unit.partyPricingEnabled),
         )
       : [];
+  const checkoutExtra =
+    availableAddons.find((a) => a.fulfillmentType === "each_morning" && a.price > 0) ??
+    availableAddons.find((a) => a.fulfillmentType === "departure" && a.price > 0);
   const hasExtras = unit ? availableAddons.length > 0 : (data?.addons.length ?? 0) > 0;
   const steps: Step[] = ["dates", "stay", ...(hasExtras ? (["extras"] as const) : []), "details"];
   const activeStep: Step = !datesReady
@@ -611,6 +616,15 @@ function PublicBookingPage() {
           guest_name: name.trim(),
           guest_email: email.trim(),
           guest_phone: phone.trim(),
+          ...(glampingProperty && {
+            guest_address: [
+              address.street.trim(),
+              [address.postal.trim(), address.city.trim()].filter(Boolean).join(" "),
+              address.country.trim(),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          }),
           guests: partySize(party),
           ...(unit.partyPricingEnabled
             ? { adults: party.adults, childrenAges: party.childrenAges }
@@ -1301,6 +1315,47 @@ function PublicBookingPage() {
                   quote={quote}
                   grandTotal={grandTotal}
                   discount={discountLine}
+                  guestFields={
+                    glampingProperty && (
+                      <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <legend className="mb-2 text-sm font-bold">
+                          {guestLabels[lang].address} ({f.optional})
+                        </legend>
+                        {addressFields.map(([autocomplete, key]) => (
+                          <Input
+                            key={key}
+                            value={address[key]}
+                            label={guestLabels[lang][key]}
+                            autoComplete={autocomplete}
+                            onChange={(v) =>
+                              setAddress((previous) => ({ ...previous, [key]: v.slice(0, 120) }))
+                            }
+                          />
+                        ))}
+                      </fieldset>
+                    )
+                  }
+                  extraOffer={
+                    glampingProperty &&
+                    checkoutExtra && (
+                      <section
+                        className="mt-5 rounded-2xl border p-4"
+                        style={{ borderColor: C.line }}
+                      >
+                        <h3 className="text-sm font-bold">{guestLabels[lang].extra}</h3>
+                        <ExtrasList
+                          addons={[checkoutExtra]}
+                          quantities={addonQty}
+                          nights={nights}
+                          lang={lang}
+                          locale={locale}
+                          onChange={(id, quantity) =>
+                            setAddonQty((current) => ({ ...current, [id]: quantity }))
+                          }
+                        />
+                      </section>
+                    )
+                  }
                   discountField={discountField}
                   addons={chosenAddons}
                   name={name}
@@ -1401,12 +1456,63 @@ function DateField({ label, value }: { label: string; value: string }) {
   );
 }
 
+const addressFields = [
+  ["address-line1", "street"],
+  ["postal-code", "postal"],
+  ["address-level2", "city"],
+  ["country-name", "country"],
+] as const;
+const guestLabels = {
+  sv: {
+    street: "Gatuadress",
+    postal: "Postnummer",
+    city: "Ort",
+    country: "Land",
+    address: "Postadress",
+    extra: "Lägg till för din vistelse",
+  },
+  en: {
+    street: "Street address",
+    postal: "Postal code",
+    city: "City or town",
+    country: "Country",
+    address: "Postal address",
+    extra: "Add to your stay",
+  },
+  de: {
+    street: "Straße und Hausnummer",
+    postal: "Postleitzahl",
+    city: "Ort",
+    country: "Land",
+    address: "Postanschrift",
+    extra: "Für Ihren Aufenthalt hinzubuchen",
+  },
+  da: {
+    street: "Vej og husnummer",
+    postal: "Postnummer",
+    city: "By",
+    country: "Land",
+    address: "Postadresse",
+    extra: "Tilføj til dit ophold",
+  },
+  no: {
+    street: "Gateadresse",
+    postal: "Postnummer",
+    city: "Poststed",
+    country: "Land",
+    address: "Postadresse",
+    extra: "Legg til for oppholdet ditt",
+  },
+};
+
 export function CheckoutForm({
   unit,
   quote,
   grandTotal,
   discount = null,
   discountField = null,
+  guestFields,
+  extraOffer,
   addons,
   name,
   email,
@@ -1438,6 +1544,8 @@ export function CheckoutForm({
   /** A discount code in use and the whole SEK it takes off. */
   discount?: { code: string; amount: number } | null;
   discountField?: React.ReactNode;
+  guestFields?: React.ReactNode;
+  extraOffer?: React.ReactNode;
   addons: ChosenAddon[];
   name: string;
   email: string;
@@ -1524,6 +1632,8 @@ export function CheckoutForm({
           autoComplete="tel"
         />
       </div>
+      {guestFields}
+      {extraOffer}
       {discountField}
 
       {cancellationTerms.length > 0 ? (
