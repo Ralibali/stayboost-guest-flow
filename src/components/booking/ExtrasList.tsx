@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Minus, Plus, Sparkles } from "lucide-react";
 import { getStrings, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
@@ -23,6 +24,26 @@ export function ExtrasList({
 }) {
   const t = getStrings(lang);
   const x = bookingExtraStrings(lang);
+  // "Lägg till" and the stepper replace each other. The control that takes the
+  // place of the one just pressed gets focus, so keyboard and screen reader
+  // users stay on the extra they changed.
+  const addButtons = useRef(new Map<string, HTMLButtonElement>());
+  const decreaseButtons = useRef(new Map<string, HTMLButtonElement>());
+  const focusNext = useRef<{ id: string; control: "add" | "decrease" } | null>(null);
+  useEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    const buttons = next.control === "add" ? addButtons : decreaseButtons;
+    const button = buttons.current.get(next.id);
+    if (!button) return;
+    focusNext.current = null;
+    button.focus();
+  });
+  const keep =
+    (map: Map<string, HTMLButtonElement>, id: string) => (button: HTMLButtonElement | null) => {
+      if (button) map.set(id, button);
+      else map.delete(id);
+    };
   return (
     <div className="divide-y" style={{ borderColor: C.line }}>
       {addons.map((addon) => {
@@ -86,7 +107,11 @@ export function ExtrasList({
                 {quantity === 0 ? (
                   <button
                     type="button"
-                    onClick={() => onChange(addon.id, 1)}
+                    ref={keep(addButtons.current, addon.id)}
+                    onClick={() => {
+                      focusNext.current = { id: addon.id, control: "decrease" };
+                      onChange(addon.id, 1);
+                    }}
                     className="min-h-11 rounded-full border px-5 text-[13px] font-bold transition hover:bg-[#E9F0EC]"
                     style={{ borderColor: C.forest, color: C.forest }}
                     aria-label={`${t.add}: ${addon.name}`}
@@ -100,7 +125,11 @@ export function ExtrasList({
                   >
                     <button
                       type="button"
-                      onClick={() => onChange(addon.id, Math.max(0, quantity - 1))}
+                      ref={keep(decreaseButtons.current, addon.id)}
+                      onClick={() => {
+                        if (quantity === 1) focusNext.current = { id: addon.id, control: "add" };
+                        onChange(addon.id, Math.max(0, quantity - 1));
+                      }}
                       className="grid h-11 w-11 place-items-center rounded-full"
                       aria-label={`${t.decrease}: ${addon.name}`}
                     >
