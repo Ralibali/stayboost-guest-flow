@@ -18,6 +18,8 @@ export interface CheckoutParams {
   bookingId: string;
   successUrl: string;
   cancelUrl: string;
+  locale?: string;
+  displayName?: string;
   customerEmail?: string | null;
   expiresAtUnix?: number | null;
   idempotencyKey?: string | null;
@@ -30,6 +32,8 @@ export function checkoutBody(p: CheckoutParams): string {
   params.set("mode", "payment");
   params.set("success_url", p.successUrl);
   params.set("cancel_url", p.cancelUrl);
+  if (p.locale) params.set("locale", p.locale);
+  if (p.displayName) params.set("branding_settings[display_name]", p.displayName);
   params.set("client_reference_id", p.bookingId);
   // Payment methods are selected in the merchant Dashboard. Webhooks also handle
   // delayed success/failure without reopening expired inventory.

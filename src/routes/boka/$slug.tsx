@@ -1022,9 +1022,10 @@ function PublicBookingPage() {
     );
   }
 
-  const termsUrl =
-    sanitizedHttpsUrl(data.property.bookingTermsUrl) ??
-    (glampingProperty ? `${GLAMPING_ORIGIN}/bokningsvillkor` : undefined);
+  const propertySite = GLAMPING_ORIGIN + (lang === "en" || lang === "de" ? "/" + lang : "");
+  const termsUrl = glampingProperty
+    ? propertySite + "/bokningsvillkor"
+    : (sanitizedHttpsUrl(data.property.bookingTermsUrl) ?? undefined);
   const stepNumber = (id: Step) => steps.indexOf(id) + 1;
   const stepState = (id: Step): "active" | "done" | "upcoming" => {
     const order = steps.indexOf(id);
@@ -1133,7 +1134,6 @@ function PublicBookingPage() {
           <h1 className="sr-only">{data.property.name}</h1>
           {/* Phones show the same assurances by the payment button instead. */}
           <div className="hidden sm:block">{trust}</div>
-          {languageSwitch}
         </div>
       ) : (
         <header className="border-b bg-white/85 backdrop-blur-xl" style={{ borderColor: C.line }}>
@@ -1379,6 +1379,7 @@ function PublicBookingPage() {
                   party={withChildren ? party : undefined}
                   payMethod={payMethod}
                   termsAccepted={termsAccepted}
+                  privacyUrl={glampingProperty ? propertySite + "/integritet" : undefined}
                   termsUrl={termsUrl}
                   cancellationTerms={cancellationTerms}
                   formError={formError}
@@ -1389,10 +1390,27 @@ function PublicBookingPage() {
                   t={t}
                   locale={locale}
                   lang={lang}
-                  onName={setName}
-                  onEmail={setEmail}
-                  onPhone={setPhone}
-                  onTerms={setTermsAccepted}
+                  onName={(value) => {
+                    setName(value);
+                    if (formError === x.errName && value.trim().length >= 2) setFormError(null);
+                  }}
+                  onEmail={(value) => {
+                    setEmail(value);
+                    if (formError === x.errEmail && EMAIL.test(value.trim())) setFormError(null);
+                  }}
+                  onPhone={(value) => {
+                    setPhone(value);
+                    if (
+                      (formError === x.errPhone || formError === x.errSwishPhone) &&
+                      (normalizeGuestPhone(value.trim()) ||
+                        (!value.trim() && payMethod !== "swish"))
+                    )
+                      setFormError(null);
+                  }}
+                  onTerms={(value) => {
+                    setTermsAccepted(value);
+                    if (formError === x.errTerms && value) setFormError(null);
+                  }}
                   onSubmit={submit}
                   submitRef={ctaRef("details")}
                 />
@@ -1483,7 +1501,7 @@ const guestLabels = {
     city: "Ort",
     country: "Land",
     address: "Postadress",
-    extra: "Lägg till för din vistelse",
+    extra: "Valfritt tillval",
   },
   en: {
     street: "Street address",
@@ -1491,7 +1509,7 @@ const guestLabels = {
     city: "City or town",
     country: "Country",
     address: "Postal address",
-    extra: "Add to your stay",
+    extra: "Optional extra",
   },
   de: {
     street: "Straße und Hausnummer",
@@ -1499,7 +1517,7 @@ const guestLabels = {
     city: "Ort",
     country: "Land",
     address: "Postanschrift",
-    extra: "Für Ihren Aufenthalt hinzubuchen",
+    extra: "Optionales Extra",
   },
   da: {
     street: "Vej og husnummer",
@@ -1507,7 +1525,7 @@ const guestLabels = {
     city: "By",
     country: "Land",
     address: "Postadresse",
-    extra: "Tilføj til dit ophold",
+    extra: "Valgfrit tilvalg",
   },
   no: {
     street: "Gateadresse",
@@ -1515,7 +1533,7 @@ const guestLabels = {
     city: "Poststed",
     country: "Land",
     address: "Postadresse",
-    extra: "Legg til for oppholdet ditt",
+    extra: "Valgfritt tillegg",
   },
 };
 
@@ -1537,6 +1555,7 @@ export function CheckoutForm({
   payMethod,
   termsAccepted,
   termsUrl,
+  privacyUrl,
   cancellationTerms = [],
   formError,
   sending,
@@ -1572,6 +1591,7 @@ export function CheckoutForm({
   payMethod: "stripe" | "swish" | null;
   termsAccepted: boolean;
   termsUrl?: string;
+  privacyUrl?: string;
   /** The property's cancellation terms as short lines, shown before the guest agrees. */
   cancellationTerms?: string[];
   formError: string | null;
@@ -1701,14 +1721,15 @@ export function CheckoutForm({
             {x.terms}
           </a>{" "}
           {x.and}{" "}
-          <Link
-            to="/integritetspolicy"
+          <a
+            href={privacyUrl ?? "/integritetspolicy"}
+            rel="noopener noreferrer"
             target="_blank"
             className="font-bold underline underline-offset-2"
             style={{ color: C.ink }}
           >
             {x.privacy}
-          </Link>
+          </a>
           .
         </span>
       </label>

@@ -653,7 +653,10 @@ Deno.serve(async (req) => {
           language,
           terms: {
             accepted: true,
-            url: sanitizedHttpsUrl(property.booking_terms_url),
+            url:
+              slug === "anlaggning-c96440" && (language === "en" || language === "de")
+                ? `https://goglampingsweden.se/${language}/bokningsvillkor`
+                : sanitizedHttpsUrl(property.booking_terms_url),
             acceptedAt: new Date().toISOString(),
           },
           cancellationPolicy,
@@ -738,15 +741,28 @@ Deno.serve(async (req) => {
       let createdSessionId: string | null = null;
       try {
         const appBase = appBaseUrl(Deno.env.get("PUBLIC_APP_URL"));
+        const glamping = slug === "anlaggning-c96440";
+        const sitePrefix = language === "en" || language === "de" ? "/" + language : "";
+        const formatDate = (date: string) =>
+          new Intl.DateTimeFormat(language, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          }).format(new Date(date + "T12:00:00Z"));
         const session = await createCheckoutSession({
+          locale: language === "no" ? "nb" : language,
+          ...(glamping && { displayName: "Bergs Slussar Glamping" }),
           secretKey: stripeKey,
           paymentMethodConfiguration: stripeConfig?.paymentMethodConfiguration,
           amountSek: grandTotal,
-          description: `${unit.name} · ${checkin}–${checkout}`,
+          description: `${unit.name} · ${formatDate(checkin)} – ${formatDate(checkout)}`,
           paymentRef,
           bookingId: booking.id,
           successUrl: `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
-          cancelUrl: `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,
+          cancelUrl: glamping
+            ? `https://goglampingsweden.se${sitePrefix}/boka?payment=cancelled#boka`
+            : `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,
           customerEmail: guestEmail,
           expiresAtUnix: stripeExpiresAtUnix,
           idempotencyKey: `stayboost-checkout-${booking.id}`,
