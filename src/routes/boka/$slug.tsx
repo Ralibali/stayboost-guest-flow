@@ -1333,14 +1333,12 @@ function PublicBookingPage() {
                   discount={discountLine}
                   guestFields={
                     glampingProperty && (
-                      <details
-                        className="mt-3 rounded-xl border px-3"
-                        style={{ borderColor: C.line }}
-                      >
-                        <summary className="cursor-pointer py-3 text-sm font-bold">
+                      // Shown open beside e-mail, so the guest sees where the address goes.
+                      <fieldset className="mt-5">
+                        <legend className="mb-2 text-sm font-bold">
                           {guestLabels[lang].address} ({f.optional})
-                        </summary>
-                        <div className="grid gap-3 pb-3 sm:grid-cols-2">
+                        </legend>
+                        <div className="grid gap-3 sm:grid-cols-2">
                           {addressFields.map(([autocomplete, key]) => (
                             <Input
                               key={key}
@@ -1353,7 +1351,7 @@ function PublicBookingPage() {
                             />
                           ))}
                         </div>
-                      </details>
+                      </fieldset>
                     )
                   }
                   extraOffer={
