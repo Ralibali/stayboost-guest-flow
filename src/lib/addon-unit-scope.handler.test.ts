@@ -489,8 +489,11 @@ it("brands glamping checkout and returns to the matching booking page", async ()
   f.tables.properties[0].slug = "anlaggning-c96440";
   const response = await f.post("tent1", { slug: "anlaggning-c96440", language: "en" });
   expect(response.status).toBe(200);
-  expect(f.createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
-    locale: "en", displayName: "Bergs Slussar Glamping",
-    cancelUrl: "https://goglampingsweden.se/en/boka?payment=cancelled#boka",
-  }));
+  expect(f.createCheckoutSession).toHaveBeenCalledWith(
+    expect.objectContaining({
+      locale: "en",
+      displayName: "Bergs Slussar Glamping",
+      cancelUrl: "https://goglampingsweden.se/en/boka?payment=cancelled#boka",
+    }),
+  );
 });

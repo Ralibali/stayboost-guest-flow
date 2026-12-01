@@ -130,6 +130,10 @@ function fixture(
         update: (value: Row) => ((operation = "update"), (patch = value), query),
         delete: () => ((operation = "delete"), query),
         eq: (key: string, value: unknown) => (filters.push((row) => row[key] === value), query),
+        is: (key: string, value: unknown) => (
+          filters.push((row) => (row[key] ?? null) === value),
+          query
+        ),
         gte: () => query,
         lte: () => query,
         lt: () => query,

@@ -69,6 +69,10 @@ it("the actual booking GET publishes complete content only through its explicit 
           (filters[table] ??= []).push([field, value]);
           return this;
         },
+        is(field: string, value: unknown) {
+          (filters[table] ??= []).push([field, value]);
+          return this;
+        },
         gte() {
           return this;
         },

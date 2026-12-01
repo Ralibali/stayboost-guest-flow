@@ -93,6 +93,11 @@ function engine(connections: ChannelFreshness[] | null, channelError: unknown = 
           read.filters.push([column, value]);
           return this;
         },
+        // Only active calendar sources count: .is("retired_at", null).
+        is(column: string, value: unknown) {
+          read.filters.push([column, value]);
+          return this;
+        },
         gte() {
           return this;
         },

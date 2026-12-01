@@ -73,7 +73,7 @@ function fixture(feeds: Row[] = []) {
           return { data: booking, error: null };
         }
         const found = (tables[table] ?? [])
-          .filter((r) => Object.entries(read.filters).every(([k, v]) => r[k] === v))
+          .filter((r) => Object.entries(read.filters).every(([k, v]) => (r[k] ?? null) === v))
           .slice(read.range[0], read.range[1] + 1);
         return { data: single ? (found[0] ?? null) : found, error: null, count: 0 };
       };
@@ -83,6 +83,10 @@ function fixture(feeds: Row[] = []) {
           return this;
         },
         eq(k: string, v: unknown) {
+          read.filters[k] = v;
+          return this;
+        },
+        is(k: string, v: unknown) {
           read.filters[k] = v;
           return this;
         },
@@ -233,7 +237,7 @@ it("keeps unrelated property feeds out and never selects calendar secrets for pu
   const f = fixture([fresh({ property_id: "foreign", paused: true, url: "PRIVATE" })]);
   expect((await f.post()).status).toBe(200);
   for (const read of f.reads.filter((r) => r.table === "ical_sources")) {
-    expect(read.filters).toEqual({ property_id: "property" });
+    expect(read.filters).toEqual({ property_id: "property", retired_at: null });
     expect(read.fields).not.toMatch(/url|name|http_|last_status/);
   }
 });
