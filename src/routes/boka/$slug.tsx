@@ -76,6 +76,7 @@ import {
   isHostedStripeCheckout,
 } from "@/lib/glamping-embed";
 import { useEmbedBar, useEmbedViewport, useGlampingEmbedFrame } from "@/lib/use-glamping-embed";
+import { useStepHistory } from "@/lib/use-step-history";
 import { openConsentSettings } from "@/lib/statisticsConsent";
 import { copyToClipboard } from "@/lib/clipboard";
 
@@ -87,7 +88,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FUNCTIONS_BASE = SUPABASE_URL.replace(/\/$/, "");
 const isoToday = () => stockholmDay();
 
-type Step = "dates" | "stay" | "extras" | "details";
+const STEPS = ["dates", "stay", "extras", "details"] as const;
+type Step = (typeof STEPS)[number];
 
 /** Keeps a party within what the largest accommodation sleeps. */
 function fitParty(party: BookingParty, maxGuests: number, withChildren: boolean): BookingParty {
@@ -487,10 +489,16 @@ function PublicBookingPage() {
     viewportRef.current = viewport;
   }, [viewport]);
 
-  const goTo = (target: Step) => {
+  const openStep = (target: Step) => {
     setFormError(null);
     setStep(target);
     pendingFocus.current = target;
+  };
+  // The back button and the phone's back gesture return to the step before.
+  const recordStep = useStepHistory(STEPS, openStep);
+  const goTo = (target: Step) => {
+    openStep(target);
+    recordStep(target);
   };
 
   // Brings the step that just opened into view and moves focus to its heading.
