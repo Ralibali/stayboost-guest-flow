@@ -76,7 +76,22 @@ Deno.serve(async (req) => {
     return json({ error: "not_found" }, 404);
   }
 
-  const stripeConfig = stripeConfigForProperty(booking.property_id, (name) => Deno.env.get(name));
+  // The place's own Stripe account the checkout was made on, if any. Read on
+  // its own, so a database without Stripe Connect works as before.
+  let stripeAccount: string | null = null;
+  if (booking.payment_method === "stripe") {
+    const { data: paidOn } = await admin
+      .from("bookings")
+      .select("stripe_account_id")
+      .eq("id", booking.id)
+      .maybeSingle();
+    stripeAccount = (paidOn?.stripe_account_id as string | null | undefined) ?? null;
+  }
+  const stripeConfig = stripeConfigForProperty(
+    booking.property_id,
+    (name) => Deno.env.get(name),
+    stripeAccount,
+  );
   if (booking.payment_method === "stripe" && !stripeConfig)
     return json({ error: "stripe_not_configured" }, 503);
 
@@ -94,7 +109,7 @@ Deno.serve(async (req) => {
       const stripeKey = stripeConfig?.secretKey ?? "";
       if (stripeKey) {
         try {
-          await expireCheckoutSession(stripeKey, booking.stripe_session_id);
+          await expireCheckoutSession(stripeKey, booking.stripe_session_id, stripeAccount);
           expiredSessionId = booking.stripe_session_id;
         } catch {
           /* A verified late payment is retained as refund_pending. */
@@ -122,7 +137,7 @@ Deno.serve(async (req) => {
       const stripeKey = stripeConfig?.secretKey ?? "";
       if (stripeKey) {
         try {
-          await expireCheckoutSession(stripeKey, result.booking.stripe_session_id);
+          await expireCheckoutSession(stripeKey, result.booking.stripe_session_id, stripeAccount);
         } catch {
           /* A verified late payment is retained as refund_pending. */
         }

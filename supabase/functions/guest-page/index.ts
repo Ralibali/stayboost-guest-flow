@@ -97,6 +97,16 @@ Deno.serve(async (req) => {
 
   if (error) return json({ error: "server_error" }, 500);
   if (!data) return json({ error: "not_found" }, 404);
+  // The place's own Stripe account the checkout was made on, if any. Read on
+  // its own, so a database without Stripe Connect works as before.
+  if (action !== "view" && data.payment_method === "stripe") {
+    const { data: paidOn } = await admin
+      .from("bookings")
+      .select("stripe_account_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    data.stripe_account_id = paidOn?.stripe_account_id ?? null;
+  }
   if (action === "resume_payment") {
     try {
       const checkoutUrl = await resumeCheckout(
@@ -125,13 +135,19 @@ Deno.serve(async (req) => {
     if (expectedRefund !== quote.refundAmount)
       return json({ error: "cancellation_changed", cancellation: quote }, 409);
     const stripeConfig =
-      data.payment_method === "stripe" ? stripeConfigForProperty(data.property_id, env) : null;
+      data.payment_method === "stripe"
+        ? stripeConfigForProperty(data.property_id, env, data.stripe_account_id)
+        : null;
     const store = supabasePaymentStore(admin, data.property_id);
     let expiredSessionId: string | null = null;
     try {
       if (data.payment_status === "pending" && data.stripe_session_id && stripeConfig) {
         try {
-          await expireCheckoutSession(stripeConfig.secretKey, data.stripe_session_id);
+          await expireCheckoutSession(
+            stripeConfig.secretKey,
+            data.stripe_session_id,
+            stripeConfig.stripeAccount,
+          );
           expiredSessionId = data.stripe_session_id;
         } catch {
           /* A verified late payment is retained as refund_pending. */
@@ -153,7 +169,11 @@ Deno.serve(async (req) => {
         stripeConfig
       ) {
         try {
-          await expireCheckoutSession(stripeConfig.secretKey, cancelled.stripe_session_id);
+          await expireCheckoutSession(
+            stripeConfig.secretKey,
+            cancelled.stripe_session_id,
+            stripeConfig.stripeAccount,
+          );
         } catch {
           /* As above. */
         }

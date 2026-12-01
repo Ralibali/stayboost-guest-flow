@@ -54,7 +54,12 @@ function code(patch: Row = {}): Row {
 
 function fixture(
   codes: Row[] = [code()],
-  options: { refuseClaim?: boolean; cancellationPolicy?: unknown; withoutStripe?: boolean } = {},
+  options: {
+    refuseClaim?: boolean;
+    cancellationPolicy?: unknown;
+    withoutStripe?: boolean;
+    connect?: boolean;
+  } = {},
 ) {
   const tables: Record<string, Row[]> = {
     properties: [
@@ -192,6 +197,7 @@ function fixture(
                 STRIPE_SECRET_KEY: "sk_test_mock",
                 STRIPE_WEBHOOK_SECRET: "whsec_test",
                 STRIPE_PROPERTY_ID: PROPERTY,
+                ...(options.connect ? { STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" } : {}),
               } as Record<string, string>))[key],
       },
     },
@@ -416,6 +422,53 @@ describe("free trial in the booking engine", () => {
       const offer = await (await f.get()).json();
       expect(offer.property.bookingEnabled).toBe(true);
       expect(offer.units.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("a place's own Stripe account (Stripe Connect)", () => {
+  const account = (patch: Row = {}) => ({
+    property_id: PROPERTY,
+    stripe_account_id: "acct_Place123",
+    livemode: false,
+    charges_enabled: true,
+    ...patch,
+  });
+
+  it("charges the place's own account and remembers it on the booking", async () => {
+    const f = fixture(undefined, { connect: true });
+    f.tables.stripe_accounts = [account()];
+    const offer = await (await f.get()).json();
+    expect(offer.property.stripeAvailable).toBe(true);
+    const response = await f.book();
+    expect(response.status).toBe(200);
+    expect(f.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        secretKey: "sk_test_mock",
+        stripeAccount: "acct_Place123",
+        paymentMethodConfiguration: undefined,
+      }),
+    );
+    expect(f.tables.bookings[0]).toMatchObject({
+      payment_method: "stripe",
+      stripe_account_id: "acct_Place123",
+      stripe_session_id: "cs_mock",
+    });
+  });
+
+  it("uses StayBoost's own account until the place can take payments and Connect is set up", async () => {
+    const notReady = fixture(undefined, { connect: true });
+    notReady.tables.stripe_accounts = [account({ charges_enabled: false })];
+    const noConnectWebhook = fixture();
+    noConnectWebhook.tables.stripe_accounts = [account()];
+    const otherMode = fixture(undefined, { connect: true });
+    otherMode.tables.stripe_accounts = [account({ livemode: true })];
+    for (const f of [notReady, noConnectWebhook, otherMode]) {
+      expect((await f.book()).status).toBe(200);
+      expect(f.createCheckoutSession).toHaveBeenCalledWith(
+        expect.objectContaining({ stripeAccount: null }),
+      );
+      expect(f.tables.bookings[0]).not.toHaveProperty("stripe_account_id");
     }
   });
 });

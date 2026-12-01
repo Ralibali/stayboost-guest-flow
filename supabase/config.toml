@@ -28,6 +28,15 @@ verify_jwt = false
 [functions.chat-message]
 verify_jwt = false
 
+# Stripe Connect: anläggningens eget Stripe-konto. Ägaren kopplar kontot
+# inloggad; Stripe postar händelser från kopplade konton utan JWT, och
+# signaturen verifieras mot STRIPE_CONNECT_WEBHOOK_SECRET i funktionen.
+[functions.stripe-connect]
+verify_jwt = true
+
+[functions.stripe-connect-webhook]
+verify_jwt = false
+
 # Återbetalning och manuella Swish-övergångar kräver inloggad ägare.
 [functions.stripe-refund]
 verify_jwt = true

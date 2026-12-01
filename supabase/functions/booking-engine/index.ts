@@ -111,6 +111,26 @@ Deno.serve(async (req) => {
       return false;
     }
   };
+  // A place that has connected its own Stripe account (Stripe Connect) is paid
+  // straight into it. Otherwise only the one place set up with StayBoost's own
+  // account takes cards. Read on its own, so a database without Connect works.
+  const guestStripe = async (propertyId: string) => {
+    const env = (name: string) => Deno.env.get(name);
+    try {
+      const { data, error } = await admin
+        .from("stripe_accounts")
+        .select("stripe_account_id, livemode, charges_enabled")
+        .eq("property_id", propertyId)
+        .maybeSingle();
+      if (!error && data?.charges_enabled) {
+        const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
+        if (connected && connected.livemode === data.livemode) return connected;
+      }
+    } catch {
+      /* StayBoost's own account below. */
+    }
+    return stripeConfigForProperty(propertyId, env);
+  };
   const loadIcalSources = (propertyId: string) =>
     collectPages<IcalFreshnessSource>((from, to) =>
       admin
@@ -191,8 +211,7 @@ Deno.serve(async (req) => {
       checkoutTime: property.checkout_time,
       swishNumber: bookingOpen ? property.swish_number : null,
       swishHoldMinutes: property.swish_hold_minutes,
-      stripeAvailable:
-        bookingOpen && Boolean(stripeConfigForProperty(property.id, (name) => Deno.env.get(name))),
+      stripeAvailable: bookingOpen && Boolean(await guestStripe(property.id)),
     };
     if (!bookingOpen) {
       return json({ property: publicProperty, units: [], addons: [] });
@@ -615,8 +634,9 @@ Deno.serve(async (req) => {
     }
 
     const requested = String(body?.paymentMethod ?? "");
-    const stripeConfig = stripeConfigForProperty(property.id, (name) => Deno.env.get(name));
+    const stripeConfig = await guestStripe(property.id);
     const stripeKey = stripeConfig?.secretKey ?? "";
+    const stripeAccount = stripeConfig?.stripeAccount ?? null;
     const stripeOk = stripeConfig !== null;
     const swishOk = Boolean(property.swish_number);
     let paymentMethod: "none" | "swish" | "stripe" = "none";
@@ -725,6 +745,11 @@ Deno.serve(async (req) => {
         payment_amount: grandTotal,
         payment_expires_at: paymentExpiresAt,
         ...(takesPayment ? { payment_status: "pending", payment_ref: paymentRef } : {}),
+        // Only set for a place's own Stripe account, so a database without
+        // the column still takes every other booking.
+        ...(paymentMethod === "stripe" && stripeAccount
+          ? { stripe_account_id: stripeAccount }
+          : {}),
       })
       .select("id, guest_token")
       .single();
@@ -781,6 +806,7 @@ Deno.serve(async (req) => {
           locale: language === "no" ? "nb" : language,
           ...(glamping && { displayName: "Bergs Slussar Glamping" }),
           secretKey: stripeKey,
+          stripeAccount,
           paymentMethodConfiguration: stripeConfig?.paymentMethodConfiguration,
           amountSek: grandTotal,
           description: `${unit.name} · ${formatDate(checkin)} – ${formatDate(checkout)}`,
@@ -831,7 +857,7 @@ Deno.serve(async (req) => {
         // så en orphaned Checkout URL aldrig kan sälja samma datum parallellt.
         if (createdSessionId) {
           try {
-            await expireCheckoutSession(stripeKey, createdSessionId);
+            await expireCheckoutSession(stripeKey, createdSessionId, stripeAccount);
             await admin
               .from("bookings")
               .delete()
