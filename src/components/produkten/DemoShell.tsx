@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { DEMO_TRUST_LINE, demoHasMobileDock } from "@/components/produkten/demo-copy";
+import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
 const DEMO_GROUPS = [
   {
@@ -71,14 +72,30 @@ export function DemoShell({ children }: { children: ReactNode }) {
               Produkten
             </span>
           </Link>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/25 px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/10 hover:text-white"
-          >
-            <ArrowLeft size={14} />
-            <span className="hidden sm:inline">Till sajten</span>
-            <span className="sr-only sm:hidden">Till sajten</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            {/* The demo's way forward: talk to us about your own place. */}
+            <a
+              href="/#boka-samtal"
+              onClick={() =>
+                trackCtaClicked({
+                  surface: ANALYTICS_SURFACES.PRODUKTEN,
+                  cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+                  location: "demo_header",
+                })
+              }
+              className="inline-flex min-h-11 items-center rounded-full bg-[color:var(--brass)] px-4 text-[13px] font-semibold text-white transition hover:brightness-110"
+            >
+              Boka genomgång
+            </a>
+            <Link
+              to="/"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-white/25 px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/10 hover:text-white"
+            >
+              <ArrowLeft size={14} />
+              <span className="hidden sm:inline">Till sajten</span>
+              <span className="sr-only sm:hidden">Till sajten</span>
+            </Link>
+          </div>
         </div>
 
         <nav className="border-t border-white/10" aria-label="Produktdemo">

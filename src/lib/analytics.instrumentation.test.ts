@@ -79,22 +79,30 @@ describe("canonical events only", () => {
 });
 
 describe("instrumented surfaces", () => {
-  it("tracks Öppna produktdemon as the primary landing CTA", () => {
+  it("tracks Boka genomgång as the primary landing CTA and the demo as the second choice", () => {
     const landing = read(LANDING);
     const signup = read(SIGNUP);
     const sticky = read(STICKY);
-    expect(landing).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
+    expect(landing).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
     expect(landing).toContain('location: "header"');
+    expect(landing).toContain('href="#boka-samtal"');
     expect(signup).toContain("trackCtaClicked");
-    expect(signup).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
+    const [primaryTrack, demoTrack] = signup.match(/trackCtaClicked\(\{[\s\S]*?\}\)/g) ?? [];
+    expect(primaryTrack).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
+    expect(demoTrack).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
+    expect(signup).toContain('href="/#boka-samtal"');
     expect(signup).toContain('to="/produkten"');
-    const signupTrack = signup.match(/trackCtaClicked\(\{[\s\S]*?\}\)/)?.[0] ?? "";
-    expect(signupTrack).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
-    expect(signupTrack).not.toMatch(/\bemail\b|\btrimmed\b/);
-    expect(signupTrack).not.toContain("KOM_IGANG");
+    for (const track of [primaryTrack, demoTrack]) {
+      expect(track).not.toMatch(/\bemail\b|\btrimmed\b/);
+      expect(track).not.toContain("KOM_IGANG");
+    }
     expect(sticky).toContain('location: "sticky_mobile"');
-    expect(sticky).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
-    expect(sticky).toContain('to="/produkten"');
+    expect(sticky).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
+    expect(sticky).toContain('href="/#boka-samtal"');
+    // The demo itself leads on to a walkthrough.
+    expect(read("src/components/produkten/DemoShell.tsx")).toContain(
+      "ANALYTICS_CTAS.BOKA_GENOMGANG",
+    );
     expect(landing).toContain('location: "footer"');
   });
 
@@ -103,9 +111,10 @@ describe("instrumented surfaces", () => {
     const signup = read(SIGNUP);
     const sticky = read(STICKY);
     const primary = [landing, signup, sticky].join("\n");
+    expect(signup).toContain("Boka 20 min genomgång");
     expect(signup).toContain("Öppna produktdemon");
-    expect(sticky).toContain("Öppna produktdemon");
-    expect(landing).toContain("Öppna produktdemon");
+    expect(sticky).toContain("Boka genomgång");
+    expect(landing).toContain("Boka genomgång");
     expect(primary).not.toMatch(/ANALYTICS_CTAS\.KOM_IGANG/);
     expect(signup).not.toContain("search:");
     expect(signup).not.toContain("useNavigate");
@@ -143,8 +152,8 @@ describe("instrumented surfaces", () => {
     const smsTrack = sms.match(/trackCtaClicked\(\{[\s\S]*?\}\)/)?.[0] ?? "";
     expect(smsTrack).toContain("SMS_TEST");
     expect(smsTrack).not.toMatch(/phone|email|message/i);
-    expect(landing).toContain("ANALYTICS_CTAS.SMS_TEST");
-    expect(landing).toContain('location: "hero"');
+    // The hero keeps one action; the SMS test is no longer linked from it.
+    expect(landing).not.toContain("ANALYTICS_CTAS.SMS_TEST");
   });
 
   it("starts the free-templates form once-helper and submits only after res.ok", () => {

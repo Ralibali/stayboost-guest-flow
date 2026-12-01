@@ -36,7 +36,7 @@ describe("StayBoost commercial policy", () => {
     for (const phrase of forbidden) expect(corpus).not.toContain(phrase);
   });
 
-  it("keeps live marketing honest: demo CTA, no cutover night, no StayBoost channel manager", () => {
+  it("keeps live marketing honest: walkthrough and demo CTAs, no open signup, no channel manager", () => {
     const faq = read("src/components/landing/FAQ.tsx");
     const root = read("src/routes/__root.tsx");
     const homepage = read("src/routes/index.tsx");
@@ -48,8 +48,12 @@ describe("StayBoost commercial policy", () => {
     expect(cta).toContain("Logga in");
     expect(cta).not.toContain('mode: "up"');
     expect(cta).not.toContain("Skapa konto");
-    expect(homepage).toContain("Öppna produktdemon");
+    expect(cta).toContain("Boka 20 min genomgång");
+    expect(homepage).toContain("Boka genomgång");
     expect(homepage).not.toContain("Kom igång");
+    // Bergs Slussar is our own place: never present it as one customer among many.
+    expect(homepage).not.toContain("kundexempel");
+    expect(homepage).not.toContain("Populärast");
     expect(homepage).not.toContain("Skapa konto");
     expect(homepage).not.toContain("Igång på en kväll");
     expect(root).not.toContain("igång på en kväll");

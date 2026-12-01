@@ -62,7 +62,7 @@ export function FAQ() {
         <div className="text-center">
           <p className="eyebrow">Vanliga frågor</p>
           <h2 className="mt-3" style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
-            Frågor vi får varje vecka.
+            Bra att veta innan du börjar.
           </h2>
         </div>
 

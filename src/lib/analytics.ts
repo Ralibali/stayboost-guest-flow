@@ -19,6 +19,9 @@ export const ANALYTICS_SURFACES = {
 } as const;
 
 export const ANALYTICS_CTAS = {
+  /** Primary sales CTA: book a 20-minute walkthrough with the founder. */
+  BOKA_GENOMGANG: "boka_genomgang",
+  /** Secondary CTA: the product demo with sample data. */
   OPPN_A_PRODUKTDEMON: "oppn_a_produktdemon",
   /** Secondary leftover — login / open-signup, not the primary homepage CTA. */
   KOM_IGANG: "kom_igang",

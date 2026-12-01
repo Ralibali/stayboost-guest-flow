@@ -17,47 +17,65 @@ interface Props {
 }
 
 /**
- * Primär sälj-CTA: produktdemon på /produkten (exempeldata).
- * Öppen signup är inte säljvägen. Lead Magnet får fortfarande fånga e-post
- * utan att skapa konto.
+ * Primär sälj-CTA: boka en 20 minuters genomgång med grundaren (#boka-samtal).
+ * Produktdemon på /produkten (exempeldata) är andrahandsvalet. Öppen signup är
+ * inte säljvägen; befintliga kunder loggar in.
  */
 export function SignupCta({
   location,
   variant = "light",
-  buttonLabel = "Öppna produktdemon",
+  buttonLabel = "Boka 20 min genomgång",
   className = "",
   plan,
 }: Props) {
   const dark = variant === "dark";
-
-  const track = () => {
-    trackCtaClicked({
-      surface: ANALYTICS_SURFACES.LANDING,
-      cta: ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON,
-      location,
-      ...(plan ? { plan } : {}),
-    });
-  };
+  const muted = dark ? "text-white/70" : "text-[color:var(--ink)]/60";
+  const link = dark
+    ? "underline decoration-white/40 underline-offset-2 hover:text-white"
+    : "underline decoration-[color:var(--ink)]/30 underline-offset-2 hover:text-[color:var(--ink)]";
 
   return (
     <div className={className}>
-      <Link
-        to="/produkten"
-        onClick={track}
-        className="btn-primary inline-flex w-full justify-center sm:w-auto"
-      >
-        {buttonLabel}
-      </Link>
-      <p className={`mt-2 text-xs ${dark ? "text-white/60" : "text-[color:var(--ink)]/55"}`}>
-        Välj merförsäljning, bokningssystem eller allt i ett. Produktdemon visar exempeldata.{" "}
-        <Link
-          to="/app/login"
-          className={
-            dark
-              ? "underline decoration-white/40 underline-offset-2 hover:text-white"
-              : "underline decoration-[color:var(--ink)]/30 underline-offset-2 hover:text-[color:var(--ink)]"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <a
+          href="/#boka-samtal"
+          onClick={() =>
+            trackCtaClicked({
+              surface: ANALYTICS_SURFACES.LANDING,
+              cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+              location,
+              ...(plan ? { plan } : {}),
+            })
           }
+          className={`inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-xl px-6 text-[0.95rem] font-semibold transition sm:w-auto ${
+            dark
+              ? "bg-[color:var(--brass)] text-white shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)] hover:brightness-110"
+              : "bg-[color:var(--forest)] text-white hover:brightness-110"
+          }`}
         >
+          {buttonLabel}
+        </a>
+        <Link
+          to="/produkten"
+          onClick={() =>
+            trackCtaClicked({
+              surface: ANALYTICS_SURFACES.LANDING,
+              cta: ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON,
+              location,
+            })
+          }
+          className={`inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-xl border px-6 text-[0.95rem] font-medium transition sm:w-auto ${
+            dark
+              ? "border-white/30 text-white hover:bg-white/10"
+              : "border-[color:var(--ink)]/20 text-[color:var(--ink)] hover:bg-[color:var(--ink)]/5"
+          }`}
+        >
+          Öppna produktdemon
+        </Link>
+      </div>
+      <p className={`mt-3 text-xs ${muted}`}>
+        Gratis och utan förpliktelser – du pratar direkt med grundaren. Har du redan konto?{" "}
+        <Link to="/app/login" className={link}>
           Logga in
         </Link>
       </p>
