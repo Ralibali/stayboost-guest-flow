@@ -101,7 +101,7 @@ export function ExtrasList({
                     <button
                       type="button"
                       onClick={() => onChange(addon.id, Math.max(0, quantity - 1))}
-                      className="grid h-10 w-10 place-items-center rounded-full"
+                      className="grid h-11 w-11 place-items-center rounded-full"
                       aria-label={`${t.decrease}: ${addon.name}`}
                     >
                       <Minus size={14} />
@@ -113,7 +113,7 @@ export function ExtrasList({
                       type="button"
                       disabled={quantity >= max}
                       onClick={() => onChange(addon.id, Math.min(max, quantity + 1))}
-                      className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-30"
+                      className="grid h-11 w-11 place-items-center rounded-full disabled:opacity-30"
                       aria-label={`${t.increase}: ${addon.name}`}
                     >
                       <Plus size={14} />

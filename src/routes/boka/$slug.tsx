@@ -175,6 +175,7 @@ function PublicBookingPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
+  const [editingContact, setEditingContact] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [flowNotice, setFlowNotice] = useState<string | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -575,26 +576,38 @@ function PublicBookingPage() {
     chooseUnit(stay.unitId, stay.checkin, stay.checkout);
   };
 
+  const focusBookingField = (field: string) => {
+    const input = document.querySelector<HTMLInputElement>(`form [data-booking-field="${field}"]`);
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const top = input.getBoundingClientRect().top + window.scrollY;
+    if (!scrollParent(Math.max(0, top - 90))) input.scrollIntoView({ block: "center" });
+  };
   const validateBeforeSubmit = () => {
     if (!unit || !quote || !canSubmit) return false;
     if (!nameValid) {
       setFormError(x.errName);
+      focusBookingField("name");
       return false;
     }
     if (!emailValid) {
       setFormError(x.errEmail);
+      focusBookingField("email");
       return false;
     }
     if (payMethod === "swish" && !phone.trim()) {
       setFormError(x.errSwishPhone);
+      focusBookingField("tel");
       return false;
     }
     if (phone.trim() && !normalizeGuestPhone(phone.trim())) {
       setFormError(x.errPhone);
+      focusBookingField("tel");
       return false;
     }
     if (!termsAccepted) {
       setFormError(x.errTerms);
+      focusBookingField("terms");
       return false;
     }
     return true;
@@ -808,18 +821,13 @@ function PublicBookingPage() {
               action: payMethod === "stripe" ? t.toPayment : t.bookFor(fmtKr(grandTotal)),
             }
           : null;
-  const barVisible = Boolean(bar) && !ctaInView && !wide && !done;
+  const barVisible =
+    Boolean(bar) && !(activeStep === "details" && editingContact) && !ctaInView && !wide && !done;
 
   const barAction = () => {
     if (activeStep === "dates") showStays();
     else if (activeStep === "extras") goTo("details");
     else if (activeStep === "details") {
-      // Show the form's own button, where any problem with the details appears.
-      if (cta) {
-        const top = cta.getBoundingClientRect().top + window.scrollY;
-        if (!scrollParent(Math.max(0, top - 240)))
-          cta.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
       void submit();
     }
   };
@@ -1317,22 +1325,27 @@ function PublicBookingPage() {
                   discount={discountLine}
                   guestFields={
                     glampingProperty && (
-                      <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
-                        <legend className="mb-2 text-sm font-bold">
+                      <details
+                        className="mt-3 rounded-xl border px-3"
+                        style={{ borderColor: C.line }}
+                      >
+                        <summary className="cursor-pointer py-3 text-sm font-bold">
                           {guestLabels[lang].address} ({f.optional})
-                        </legend>
-                        {addressFields.map(([autocomplete, key]) => (
-                          <Input
-                            key={key}
-                            value={address[key]}
-                            label={guestLabels[lang][key]}
-                            autoComplete={autocomplete}
-                            onChange={(v) =>
-                              setAddress((previous) => ({ ...previous, [key]: v.slice(0, 120) }))
-                            }
-                          />
-                        ))}
-                      </fieldset>
+                        </summary>
+                        <div className="grid gap-3 pb-3 sm:grid-cols-2">
+                          {addressFields.map(([autocomplete, key]) => (
+                            <Input
+                              key={key}
+                              value={address[key]}
+                              label={guestLabels[lang][key]}
+                              autoComplete={autocomplete}
+                              onChange={(v) =>
+                                setAddress((previous) => ({ ...previous, [key]: v.slice(0, 120) }))
+                              }
+                            />
+                          ))}
+                        </div>
+                      </details>
                     )
                   }
                   extraOffer={
@@ -1356,6 +1369,7 @@ function PublicBookingPage() {
                       </section>
                     )
                   }
+                  onEditingContact={setEditingContact}
                   discountField={discountField}
                   addons={chosenAddons}
                   name={name}
@@ -1512,6 +1526,7 @@ export function CheckoutForm({
   discount = null,
   discountField = null,
   guestFields,
+  onEditingContact,
   extraOffer,
   addons,
   name,
@@ -1545,6 +1560,7 @@ export function CheckoutForm({
   discount?: { code: string; amount: number } | null;
   discountField?: React.ReactNode;
   guestFields?: React.ReactNode;
+  onEditingContact?: (editing: boolean) => void;
   extraOffer?: React.ReactNode;
   addons: ChosenAddon[];
   name: string;
@@ -1581,6 +1597,10 @@ export function CheckoutForm({
   return (
     <form
       noValidate
+      onFocusCapture={(event) =>
+        onEditingContact?.(event.target.matches("input:not([type=checkbox])"))
+      }
+      onBlurCapture={() => onEditingContact?.(false)}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -1596,7 +1616,10 @@ export function CheckoutForm({
           {formatRange(checkin, checkout, locale)} · {x.nights(quote.nights)} ·{" "}
           {party ? f.party(party.adults, party.childrenAges.length) : t.guests(guests)}
         </p>
-        <div className="mt-3 border-t pt-3" style={{ borderColor: C.line }}>
+        <details className="mt-2 border-t" style={{ borderColor: C.line }}>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
+            {t.total} · {fmtKr(grandTotal)}
+          </summary>
           <PriceLines
             unitName={unit.name}
             quote={quote}
@@ -1607,18 +1630,25 @@ export function CheckoutForm({
             lang={lang}
             locale={locale}
           />
-        </div>
+        </details>
       </div>
 
       <p className="text-[13px] leading-relaxed" style={{ color: C.muted }}>
         {x.detailsBody}
       </p>
       <div className="mt-4 space-y-3">
-        <Input value={name} onChange={onName} label={x.fullName} autoComplete="name" />
+        <Input
+          value={name}
+          onChange={onName}
+          label={x.fullName}
+          error={formError === x.errName ? formError : null}
+          autoComplete="name"
+        />
         <Input
           value={email}
           onChange={onEmail}
           label={x.email}
+          error={formError === x.errEmail ? formError : null}
           type="email"
           inputMode="email"
           autoComplete="email"
@@ -1629,6 +1659,7 @@ export function CheckoutForm({
           label={payMethod === "swish" ? x.phone : `${x.phone} (${f.optional})`}
           type="tel"
           inputMode="tel"
+          error={formError === x.errPhone || formError === x.errSwishPhone ? formError : null}
           autoComplete="tel"
         />
       </div>
@@ -1653,6 +1684,7 @@ export function CheckoutForm({
       >
         <input
           type="checkbox"
+          data-booking-field="terms"
           checked={termsAccepted}
           onChange={(event) => onTerms(event.target.checked)}
           className="mt-0.5 h-5 w-5 shrink-0 accent-[#173D2E]"
@@ -1749,6 +1781,7 @@ function Input({
   type = "text",
   inputMode,
   autoComplete,
+  error,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -1756,6 +1789,7 @@ function Input({
   type?: string;
   inputMode?: "email" | "tel" | "text";
   autoComplete?: string;
+  error?: string | null;
 }) {
   return (
     <label className="block">
@@ -1767,10 +1801,22 @@ function Input({
         onChange={(event) => onChange(event.target.value)}
         type={type}
         inputMode={inputMode}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `booking-error-${autoComplete}` : undefined}
+        data-booking-field={autoComplete}
         autoComplete={autoComplete}
         className="min-h-12 w-full rounded-xl border bg-white px-3.5 text-[16px] outline-none transition focus:border-[#173D2E]"
-        style={{ borderColor: C.line }}
+        style={{ borderColor: error ? C.danger : C.line }}
       />
+      {error && (
+        <span
+          id={`booking-error-${autoComplete}`}
+          className="mt-1 block text-sm"
+          style={{ color: C.danger }}
+        >
+          {error}
+        </span>
+      )}
     </label>
   );
 }
