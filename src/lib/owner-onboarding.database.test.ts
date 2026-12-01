@@ -6,6 +6,7 @@ import { fixtureSql, migration, OWNER } from "./test-support/closed-rule-db";
 const NEW_OWNER = "20000000-0000-4000-8000-000000000001";
 const RETRY_OWNER = "20000000-0000-4000-8000-000000000002";
 let db: PGlite;
+let existingProperty: string | undefined;
 const submit = (units: unknown, property: Record<string, unknown> = {}) =>
   db.query<{ id: string }>("select complete_owner_onboarding($1,$2) as id", [
     JSON.stringify({ name: "Testboende", owner_id: OWNER, booking_enabled: true, ...property }),
@@ -18,6 +19,12 @@ beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(fixtureSql());
   await db.exec(migration("20261128235309_owner_onboarding.sql"));
+  // A place that exists before the trial starts must keep no end date.
+  await db.exec("reset role");
+  existingProperty = (
+    await db.query<{ id: string }>("select id from properties order by id limit 1")
+  ).rows[0]?.id;
+  await db.exec(migration("20261201190000_property_trial.sql"));
   await db.exec(`insert into auth.users values ('${NEW_OWNER}'),('${RETRY_OWNER}')`);
 }, 60000);
 afterAll(async () => {
@@ -75,4 +82,24 @@ it("requires an authenticated session and never overwrites an existing owner's p
   expect((await submit([{ name: "Ignore", max_guests: 2 }])).rows[0]).toEqual(existing);
   await db.exec("reset role; set role anon;");
   await expect(submit([])).rejects.toThrow(/permission denied/);
+});
+
+it("gives a new place 30 free days and leaves places that already existed alone", async () => {
+  expect(existingProperty).toBeTruthy();
+  await db.exec("reset role");
+  expect(
+    (
+      await db.query<{ trial_ends_at: string | null }>(
+        "select trial_ends_at from properties where id=$1",
+        [existingProperty],
+      )
+    ).rows[0].trial_ends_at,
+  ).toBeNull();
+  const created = (
+    await db.query<{ days: number }>(
+      "select round(extract(epoch from trial_ends_at - now()) / 86400)::int as days from properties where owner_id=$1",
+      [NEW_OWNER],
+    )
+  ).rows[0];
+  expect(created.days).toBe(30);
 });

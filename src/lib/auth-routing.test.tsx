@@ -149,14 +149,17 @@ describe("owner routing while authentication and property reads settle", () => {
     expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app/onboarding" });
   });
 
-  it("returns a known owner from onboarding without rendering its form", async () => {
+  it("sends a known owner from onboarding to the checklist without rendering the form", async () => {
     mocks.pathname = "/app/onboarding";
     mocks.getSession.mockResolvedValue({ data: { session: owner } });
     await act(async () => root.render(<AppLayout />));
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("Current page");
     await act(async () => propertyQuery.resolve({ data: [property], error: null }));
-    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app", replace: true });
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/app/startklart",
+      replace: true,
+    });
     expect(container.textContent).not.toContain("Current page");
   });
 
@@ -315,7 +318,7 @@ describe("initial session reads", () => {
   });
 });
 
-it("mounts the real onboarding form and reloads the layout before routing to the dashboard", async () => {
+it("mounts the real onboarding form and reloads the layout before routing to the checklist", async () => {
   mocks.pathname = "/app/onboarding";
   mocks.showOnboarding = true;
   mocks.getSession.mockResolvedValue({ data: { session: owner } });
@@ -342,5 +345,5 @@ it("mounts the real onboarding form and reloads the layout before routing to the
     p_units: [expect.objectContaining({ name: "Tält", max_guests: 2 })],
   });
   expect(mocks.properties).toHaveBeenCalledTimes(2);
-  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app", replace: true });
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app/startklart", replace: true });
 });

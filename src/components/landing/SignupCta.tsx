@@ -17,14 +17,14 @@ interface Props {
 }
 
 /**
- * Primär sälj-CTA: boka en 20 minuters genomgång med grundaren (#boka-samtal).
- * Produktdemon på /produkten (exempeldata) är andrahandsvalet. Öppen signup är
- * inte säljvägen; befintliga kunder loggar in.
+ * Primär CTA: prova StayBoost gratis i 30 dagar utan kort (/app/login?mode=up),
+ * sedan guiden för anläggningen. Produktdemon med exempeldata är andrahandsvalet,
+ * och den som vill ha hjälp kan boka en genomgång.
  */
 export function SignupCta({
   location,
   variant = "light",
-  buttonLabel = "Boka 20 min genomgång",
+  buttonLabel = "Prova gratis i 30 dagar",
   className = "",
   plan,
 }: Props) {
@@ -37,12 +37,13 @@ export function SignupCta({
   return (
     <div className={className}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <a
-          href="/#boka-samtal"
+        <Link
+          to="/app/login"
+          search={{ mode: "up" }}
           onClick={() =>
             trackCtaClicked({
               surface: ANALYTICS_SURFACES.LANDING,
-              cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+              cta: ANALYTICS_CTAS.PROVA_GRATIS,
               location,
               ...(plan ? { plan } : {}),
             })
@@ -54,7 +55,7 @@ export function SignupCta({
           }`}
         >
           {buttonLabel}
-        </a>
+        </Link>
         <Link
           to="/produkten"
           onClick={() =>
@@ -74,7 +75,21 @@ export function SignupCta({
         </Link>
       </div>
       <p className={`mt-3 text-xs ${muted}`}>
-        Gratis och utan förpliktelser – du pratar direkt med grundaren. Har du redan konto?{" "}
+        Inget kort behövs och ingen bindningstid. Vill du ha hjälp?{" "}
+        <a
+          href="/#boka-samtal"
+          className={link}
+          onClick={() =>
+            trackCtaClicked({
+              surface: ANALYTICS_SURFACES.LANDING,
+              cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+              location,
+            })
+          }
+        >
+          Boka 20 min
+        </a>{" "}
+        · Har du konto?{" "}
         <Link to="/app/login" className={link}>
           Logga in
         </Link>

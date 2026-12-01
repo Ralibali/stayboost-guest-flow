@@ -79,45 +79,47 @@ describe("canonical events only", () => {
 });
 
 describe("instrumented surfaces", () => {
-  it("tracks Boka genomgång as the primary landing CTA and the demo as the second choice", () => {
+  it("tracks Prova gratis as the primary landing CTA, the demo second and the walkthrough as help", () => {
     const landing = read(LANDING);
     const signup = read(SIGNUP);
     const sticky = read(STICKY);
-    expect(landing).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
+    expect(landing).toContain("ANALYTICS_CTAS.PROVA_GRATIS");
     expect(landing).toContain('location: "header"');
-    expect(landing).toContain('href="#boka-samtal"');
     expect(signup).toContain("trackCtaClicked");
-    const [primaryTrack, demoTrack] = signup.match(/trackCtaClicked\(\{[\s\S]*?\}\)/g) ?? [];
-    expect(primaryTrack).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
+    const [primaryTrack, demoTrack, helpTrack] =
+      signup.match(/trackCtaClicked\(\{[\s\S]*?\}\)/g) ?? [];
+    expect(primaryTrack).toContain("ANALYTICS_CTAS.PROVA_GRATIS");
     expect(demoTrack).toContain("ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON");
-    expect(signup).toContain('href="/#boka-samtal"');
+    expect(helpTrack).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
+    expect(signup).toContain('to="/app/login"');
+    expect(signup).toContain('search={{ mode: "up" }}');
     expect(signup).toContain('to="/produkten"');
-    for (const track of [primaryTrack, demoTrack]) {
+    expect(signup).toContain('href="/#boka-samtal"');
+    for (const track of [primaryTrack, demoTrack, helpTrack]) {
       expect(track).not.toMatch(/\bemail\b|\btrimmed\b/);
       expect(track).not.toContain("KOM_IGANG");
     }
     expect(sticky).toContain('location: "sticky_mobile"');
-    expect(sticky).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
-    expect(sticky).toContain('href="/#boka-samtal"');
-    // The demo itself leads on to a walkthrough.
-    expect(read("src/components/produkten/DemoShell.tsx")).toContain(
-      "ANALYTICS_CTAS.BOKA_GENOMGANG",
-    );
+    expect(sticky).toContain("ANALYTICS_CTAS.PROVA_GRATIS");
+    // The demo itself leads on to the trial.
+    expect(read("src/components/produkten/DemoShell.tsx")).toContain("ANALYTICS_CTAS.PROVA_GRATIS");
     expect(landing).toContain('location: "footer"');
   });
 
-  it("does not treat Kom igång / open signup as the primary CTA", () => {
+  it("names the trial plainly and never collects e-mail on the landing page", () => {
     const landing = read(LANDING);
     const signup = read(SIGNUP);
     const sticky = read(STICKY);
     const primary = [landing, signup, sticky].join("\n");
-    expect(signup).toContain("Boka 20 min genomgång");
+    expect(signup).toContain("Prova gratis i 30 dagar");
+    expect(signup).toContain("Inget kort behövs");
     expect(signup).toContain("Öppna produktdemon");
-    expect(sticky).toContain("Boka genomgång");
-    expect(landing).toContain("Boka genomgång");
+    expect(sticky).toContain("Prova gratis");
+    expect(landing).toContain("Prova gratis");
     expect(primary).not.toMatch(/ANALYTICS_CTAS\.KOM_IGANG/);
-    expect(signup).not.toContain("search:");
+    // Signup itself happens on /app/login, with the terms accepted there.
     expect(signup).not.toContain("useNavigate");
+    expect(signup).not.toMatch(/type="email"/);
   });
 
   it("tracks pricing package selection and forwards the selected plan", () => {

@@ -39,7 +39,8 @@ function AppLayout() {
     if (property === null && !onOnboardingPage && !onLoginPage) {
       navigate({ to: "/app/onboarding" });
     } else if (property && onOnboardingPage) {
-      navigate({ to: "/app", replace: true });
+      // A new place continues on the checklist for taking bookings.
+      navigate({ to: "/app/startklart", replace: true });
     }
   }, [session, property, onOnboardingPage, onLoginPage, navigate]);
 

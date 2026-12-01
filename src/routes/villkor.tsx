@@ -47,6 +47,11 @@ function Terms() {
 
       <h2>3. Abonnemang</h2>
       <p>
+        En ny anläggning provar StayBoost gratis i 30 dagar utan att lämna kortuppgifter. Väljer du
+        inte ett abonnemang innan provperioden tar slut pausas bokningssidan, så att inga nya
+        bokningar kommer in. Dina uppgifter och befintliga bokningar finns kvar.
+      </p>
+      <p>
         Tjänsten abonneras månadsvis till aktuellt listpris (f.n. 449 kr/mån exkl. moms).
         Abonnemanget löper utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
       </p>

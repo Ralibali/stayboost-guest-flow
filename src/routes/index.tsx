@@ -122,20 +122,21 @@ function Header() {
             Logga in
           </Link>
         </nav>
-        <a
-          href="#boka-samtal"
+        <Link
+          to="/app/login"
+          search={{ mode: "up" }}
           className="btn-primary shrink-0"
           style={{ padding: "9px 16px", fontSize: "0.85rem" }}
           onClick={() =>
             trackCtaClicked({
               surface: ANALYTICS_SURFACES.LANDING,
-              cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+              cta: ANALYTICS_CTAS.PROVA_GRATIS,
               location: "header",
             })
           }
         >
-          Boka genomgång
-        </a>
+          Prova gratis
+        </Link>
       </div>
     </header>
   );
@@ -577,7 +578,8 @@ function Pricing() {
           </h2>
           <p className="mt-4 text-[color:var(--ink)]/70">
             Vill du bara sälja mer till gästerna du redan har betalar du 2 % per transaktion, och då
-            ingår sms. Ingen startavgift och ingen bindningstid i något av alternativen.
+            ingår sms. Prova gratis i 30 dagar utan kort. Ingen startavgift och ingen bindningstid i
+            något av alternativen.
           </p>
         </div>
 

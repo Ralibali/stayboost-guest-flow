@@ -19,7 +19,9 @@ export const ANALYTICS_SURFACES = {
 } as const;
 
 export const ANALYTICS_CTAS = {
-  /** Primary sales CTA: book a 20-minute walkthrough with the founder. */
+  /** Primary CTA: start the free 30-day trial (self-serve signup). */
+  PROVA_GRATIS: "prova_gratis",
+  /** Help path: book a 20-minute walkthrough with the founder. */
   BOKA_GENOMGANG: "boka_genomgang",
   /** Secondary CTA: the product demo with sample data. */
   OPPN_A_PRODUKTDEMON: "oppn_a_produktdemon",
