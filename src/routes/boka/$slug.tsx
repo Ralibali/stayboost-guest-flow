@@ -46,7 +46,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { LOCALES, LANGS, detectLang, getStrings, persistLang, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings, type ExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings } from "@/lib/booking-flow-i18n";
@@ -68,13 +68,23 @@ import {
   type StayQuote,
 } from "../../../supabase/functions/_shared/pricing";
 import {
+  backFromPayment,
   bookingLanguage,
+  extraAddedEvent,
   GLAMPING_ORIGIN,
   GOGLAMPING_PROPERTY_SLUG,
   glampingEmbedTarget,
   isGlampingProperty,
   isHostedStripeCheckout,
+  siteTakesPaidReturn,
+  type EmbedEvent,
 } from "@/lib/glamping-embed";
+import {
+  followPaidReturn,
+  frameStorage,
+  guestPaymentStatus,
+  saveCheckoutReturn,
+} from "@/lib/checkout-return";
 import { useEmbedBar, useEmbedViewport, useGlampingEmbedFrame } from "@/lib/use-glamping-embed";
 import { useStepHistory } from "@/lib/use-step-history";
 import { openConsentSettings } from "@/lib/statisticsConsent";
@@ -127,6 +137,7 @@ function PublicBookingPage() {
     if (requested) setLangState(requested);
   }, []);
   const t = getStrings(lang);
+  const g = getGuestStrings(lang);
   const x = bookingExtraStrings(lang);
   const f = flowStrings(lang);
   const locale = LOCALES[lang];
@@ -186,12 +197,23 @@ function PublicBookingPage() {
   const [discountError, setDiscountError] = useState<string | null>(null);
   const [checkingDiscount, setCheckingDiscount] = useState(false);
   const [done, setDone] = useState<{
-    token: string;
-    total: number;
+    /** Missing when the guest came back from Stripe to a frame without the booking. */
+    token?: string;
+    total?: number;
+    stay?: { unitName: string; checkin: string; checkout: string };
+    /** Set for a guest back from Stripe: whether the guest page has the payment yet. */
+    payment?: "processing" | "paid";
     swishNumber?: string;
     paymentRef?: string;
     paymentExpiresAt?: string;
   } | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  // Focus moves to the confirmation once, as it does to each step.
+  const doneHeading = useRef<HTMLHeadingElement>(null);
+  const doneShown = Boolean(done);
+  useEffect(() => {
+    if (doneShown) doneHeading.current?.focus({ preventScroll: true });
+  }, [doneShown]);
   const [copied, setCopied] = useState<string | null>(null);
   // Opens the calendar on the first month a stay can start, once per property.
   const openedMonth = useRef(false);
@@ -207,14 +229,66 @@ function PublicBookingPage() {
     openedMonth.current = false;
   }, [slug]);
 
+  // Steps the goglampingsweden.se page counts; nothing is sent outside that frame.
+  const report = useCallback(
+    (event: EmbedEvent) => {
+      if (embedTarget && window.parent !== window) {
+        window.parent.postMessage({ type: "stayboost:event", ...event }, embedTarget);
+      }
+    },
+    [embedTarget],
+  );
+
   useEffect(() => {
-    if (!embedTarget || window.parent === window) return;
-    if (loadError || (data && (!data.property.bookingEnabled || data.units.length === 0))) {
+    if (!embedTarget || window.parent === window || checkingPayment) return;
+    // A confirmation needs no offer, so a failed offer must not hide it.
+    if (done) {
+      window.parent.postMessage({ type: "stayboost:ready" }, embedTarget);
+    } else if (loadError || (data && (!data.property.bookingEnabled || data.units.length === 0))) {
       window.parent.postMessage({ type: "stayboost:error" }, embedTarget);
     } else if (data && data.units.length > 0) {
       window.parent.postMessage({ type: "stayboost:ready" }, embedTarget);
     }
-  }, [embedTarget, loadError, data]);
+  }, [embedTarget, loadError, data, done, checkingPayment]);
+
+  // Stripe sends a guest from this frame back to goglampingsweden.se, and the
+  // site passes `payment=paid` on. The frame shows the booking it saved before
+  // the redirect and, once the guest page has the payment, the site counts it.
+  useEffect(() => {
+    if (!embedTarget || window.parent === window || !backFromPayment(window.location.search))
+      return;
+    const controller = new AbortController();
+    setCheckingPayment(true);
+    void followPaidReturn({
+      store: frameStorage(),
+      slug,
+      status: (token, signal) =>
+        guestPaymentStatus(`${FUNCTIONS_BASE}/functions/v1/guest-page`, token, signal),
+      signal: controller.signal,
+      onState: (state) => {
+        setCheckingPayment(false);
+        if (state.status === "unknown") setDone({});
+        else if (state.status === "gone") setDone(null);
+        else
+          setDone({
+            token: state.booking.token,
+            total: state.booking.total,
+            stay: {
+              unitName: state.booking.unitName,
+              checkin: state.booking.checkin,
+              checkout: state.booking.checkout,
+            },
+            payment: state.status,
+          });
+      },
+      onPaid: (booking) =>
+        report({ name: "booking_paid", extras: booking.extras, total: booking.total }),
+    });
+    return () => {
+      controller.abort();
+      setCheckingPayment(false);
+    };
+  }, [embedTarget, slug, report]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -525,6 +599,28 @@ function PublicBookingPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [activeStep, scrollParent]);
 
+  // Counts each search once when its tents show, also if the guest comes back to it.
+  const shownSearch = useRef<string | null>(null);
+  useEffect(() => {
+    if (activeStep !== "stay" || offers.length === 0) return;
+    const search = [checkin, checkout, party.adults, ...party.childrenAges].join("|");
+    if (shownSearch.current === search) return;
+    shownSearch.current = search;
+    report({ name: "tents_shown", available: offers.filter((offer) => offer.available).length });
+  }, [activeStep, offers, checkin, checkout, party, report]);
+
+  // Counts each extra once per visit, even if the guest removes it and adds it again.
+  const reportedExtras = useRef(new Set<string>());
+  const changeExtra = (id: string, quantity: number) => {
+    const addon = data?.addons.find((candidate) => candidate.id === id);
+    const added = addon ? extraAddedEvent(addon.name, addonQty[id] ?? 0, quantity) : null;
+    setAddonQty((current) => ({ ...current, [id]: quantity }));
+    if (added && !reportedExtras.current.has(id)) {
+      reportedExtras.current.add(id);
+      report(added);
+    }
+  };
+
   const pickDate = (iso: string) => {
     setFormError(null);
     setFlowNotice(null);
@@ -657,6 +753,9 @@ function PublicBookingPage() {
           ...(discountApplies ? { discountCode: discountRule!.code } : {}),
           website,
           ...(payMethod ? { paymentMethod: payMethod } : {}),
+          ...(embedTarget && siteTakesPaidReturn(window.location.search)
+            ? { returnTo: "goglamping" }
+            : {}),
         }),
       });
       const payload = await response.json();
@@ -749,6 +848,17 @@ function PublicBookingPage() {
           return;
         }
         if (embedTarget && window.parent !== window) {
+          if (siteTakesPaidReturn(window.location.search))
+            saveCheckoutReturn(frameStorage(), {
+              slug,
+              token: payload.guestToken,
+              total: payload.grandTotal,
+              unitName: unit.name,
+              checkin,
+              checkout,
+              extras: chosenAddons.length,
+            });
+          report({ name: "checkout_started", extras: chosenAddons.length });
           window.parent.postMessage(
             { type: "stayboost:checkout", url: payload.checkoutUrl },
             embedTarget,
@@ -761,6 +871,7 @@ function PublicBookingPage() {
         setDone({
           token: payload.guestToken,
           total: payload.grandTotal ?? payload.price.total,
+          stay: { unitName: unit.name, checkin, checkout },
           swishNumber: payload.swishNumber,
           paymentRef: payload.paymentRef,
           paymentExpiresAt: payload.paymentExpiresAt,
@@ -841,69 +952,7 @@ function PublicBookingPage() {
   };
   useEmbedBar(embedTarget, embedded && barVisible ? bar : null, barAction);
 
-  if (loadError) {
-    return (
-      <div
-        className={`grid ${screenHeight} place-items-center px-6 text-center`}
-        style={{ background: C.page, color: C.ink }}
-      >
-        <div
-          className="max-w-md rounded-[32px] border bg-white p-10"
-          style={{ borderColor: C.line }}
-        >
-          <h1 className="font-[Fraunces] text-3xl">
-            {loadError === "notfound"
-              ? t.notFoundTitle
-              : loadError === "channel"
-                ? t.channelSyncTitle
-                : t.loadErrorTitle}
-          </h1>
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: C.muted }}>
-            {loadError === "notfound"
-              ? t.notFoundBody
-              : loadError === "channel"
-                ? t.channelSyncBody
-                : t.loadErrorBody}
-          </p>
-          {loadError !== "notfound" && (
-            <button
-              className="mt-5 min-h-11 rounded-xl border px-5"
-              onClick={() => setLoadRetries((value) => value + 1)}
-            >
-              {t.retry}
-            </button>
-          )}
-          {loadContact && (
-            <BookingContact key={slug} contact={loadContact} slug={slug} lang={lang} />
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className={`grid ${screenHeight} place-items-center`} style={{ background: C.page }}>
-        <Loader2 className="animate-spin" style={{ color: C.forest }} size={30} />
-      </div>
-    );
-  }
-
-  if (data.property.bookingEnabled === false && !done)
-    return (
-      <main
-        className={`grid ${screenHeight} place-items-center p-6`}
-        style={{ background: C.page }}
-      >
-        <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
-          <h1 className="font-[Fraunces] text-3xl">{data.property.name}</h1>
-          <p className="mt-4">{t.errPaused}</p>
-          <BookingContact key={slug} contact={data.property} slug={slug} lang={lang} />
-        </div>
-      </main>
-    );
-
-  const guestUrl = done ? `${window.location.origin}/g/${done.token}?lang=${lang}` : null;
+  const guestUrl = done?.token ? `${window.location.origin}/g/${done.token}?lang=${lang}` : null;
 
   if (done) {
     return (
@@ -928,15 +977,36 @@ function PublicBookingPage() {
             >
               {t.bookDirect}
             </p>
-            <h1 className="mt-2 font-[Fraunces] text-4xl font-semibold sm:text-5xl">
-              {done.swishNumber ? t.reservationSaved : t.thankYou}
-            </h1>
-            <p className="mt-4 text-[15px] leading-relaxed" style={{ color: C.muted }}>
-              {unit?.name} · {dateLong(checkin!)} – {formatDay(checkout!, locale, false)} ·{" "}
-              {fmtKr(done.total)}
-              <br />
-              {done.swishNumber ? t.confirmationAfterPayment : t.confirmationOnWay}
-            </p>
+            {/* Read out when a pending payment turns into a paid one. */}
+            <div aria-live="polite">
+              <h1
+                ref={doneHeading}
+                tabIndex={-1}
+                className="mt-2 font-[Fraunces] text-4xl font-semibold outline-none sm:text-5xl"
+              >
+                {done.swishNumber
+                  ? t.reservationSaved
+                  : done.payment === "processing"
+                    ? g.processing
+                    : t.thankYou}
+              </h1>
+              <p className="mt-4 text-[15px] leading-relaxed" style={{ color: C.muted }}>
+                {done.stay && done.total !== undefined && (
+                  <>
+                    {done.stay.unitName} · {dateLong(done.stay.checkin)} –{" "}
+                    {formatDay(done.stay.checkout, locale, false)} · {fmtKr(done.total)}
+                    <br />
+                  </>
+                )}
+                {done.swishNumber
+                  ? t.confirmationAfterPayment
+                  : done.payment === "processing"
+                    ? g.processingBody
+                    : done.payment === "paid"
+                      ? `${g.paidBody} ${t.confirmationOnWay}`
+                      : t.confirmationOnWay}
+              </p>
+            </div>
 
             {done.swishNumber ? (
               <div
@@ -951,7 +1021,7 @@ function PublicBookingPage() {
                     <h2 className="font-sans text-[15px] font-bold">{t.payWithSwish}</h2>
                     <p className="mt-1 text-[13px]" style={{ color: C.muted }}>
                       {t.swishInstructions(
-                        fmtKr(done.total),
+                        fmtKr(done.total ?? 0),
                         done.paymentExpiresAt
                           ? new Date(done.paymentExpiresAt).toLocaleString(locale, {
                               day: "numeric",
@@ -1001,34 +1071,101 @@ function PublicBookingPage() {
               </div>
             ) : null}
 
-            <button
-              onClick={() => {
-                void copyToClipboard(guestUrl!).then((ok) => {
-                  if (!ok) return;
-                  setCopied("link");
-                  setTimeout(() => setCopied(null), 1500);
-                });
-              }}
-              className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[14px] font-bold text-white transition hover:opacity-90"
-              style={{ background: C.forest }}
-            >
-              {copied === "link" ? <Check size={17} /> : <Copy size={17} />}
-              {copied === "link" ? t.linkCopied : t.copyGuestLink}
-            </button>
-            <a
-              href={guestUrl!}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 block text-center text-[13px] font-semibold underline underline-offset-4"
-              style={{ color: C.muted }}
-            >
-              {t.openGuestPage}
-            </a>
+            {guestUrl && (
+              <>
+                <button
+                  onClick={() => {
+                    void copyToClipboard(guestUrl).then((ok) => {
+                      if (!ok) return;
+                      setCopied("link");
+                      setTimeout(() => setCopied(null), 1500);
+                    });
+                  }}
+                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[14px] font-bold text-white transition hover:opacity-90"
+                  style={{ background: C.forest }}
+                >
+                  {copied === "link" ? <Check size={17} /> : <Copy size={17} />}
+                  {copied === "link" ? t.linkCopied : t.copyGuestLink}
+                </button>
+                <a
+                  href={guestUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 block text-center text-[13px] font-semibold underline underline-offset-4"
+                  style={{ color: C.muted }}
+                >
+                  {t.openGuestPage}
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>
     );
   }
+
+  const spinner = (
+    <div className={`grid ${screenHeight} place-items-center`} style={{ background: C.page }}>
+      <Loader2 className="animate-spin" style={{ color: C.forest }} size={30} />
+    </div>
+  );
+  if (checkingPayment) return spinner;
+
+  if (loadError) {
+    return (
+      <div
+        className={`grid ${screenHeight} place-items-center px-6 text-center`}
+        style={{ background: C.page, color: C.ink }}
+      >
+        <div
+          className="max-w-md rounded-[32px] border bg-white p-10"
+          style={{ borderColor: C.line }}
+        >
+          <h1 className="font-[Fraunces] text-3xl">
+            {loadError === "notfound"
+              ? t.notFoundTitle
+              : loadError === "channel"
+                ? t.channelSyncTitle
+                : t.loadErrorTitle}
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: C.muted }}>
+            {loadError === "notfound"
+              ? t.notFoundBody
+              : loadError === "channel"
+                ? t.channelSyncBody
+                : t.loadErrorBody}
+          </p>
+          {loadError !== "notfound" && (
+            <button
+              className="mt-5 min-h-11 rounded-xl border px-5"
+              onClick={() => setLoadRetries((value) => value + 1)}
+            >
+              {t.retry}
+            </button>
+          )}
+          {loadContact && (
+            <BookingContact key={slug} contact={loadContact} slug={slug} lang={lang} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) return spinner;
+
+  if (data.property.bookingEnabled === false)
+    return (
+      <main
+        className={`grid ${screenHeight} place-items-center p-6`}
+        style={{ background: C.page }}
+      >
+        <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
+          <h1 className="font-[Fraunces] text-3xl">{data.property.name}</h1>
+          <p className="mt-4">{t.errPaused}</p>
+          <BookingContact key={slug} contact={data.property} slug={slug} lang={lang} />
+        </div>
+      </main>
+    );
 
   const propertySite = GLAMPING_ORIGIN + (lang === "en" || lang === "de" ? "/" + lang : "");
   const termsUrl = glampingProperty
@@ -1295,9 +1432,7 @@ function PublicBookingPage() {
                   nights={nights}
                   lang={lang}
                   locale={locale}
-                  onChange={(id, quantity) =>
-                    setAddonQty((current) => ({ ...current, [id]: quantity }))
-                  }
+                  onChange={changeExtra}
                 />
                 <div
                   ref={ctaRef("extras")}
@@ -1368,9 +1503,7 @@ function PublicBookingPage() {
                           nights={nights}
                           lang={lang}
                           locale={locale}
-                          onChange={(id, quantity) =>
-                            setAddonQty((current) => ({ ...current, [id]: quantity }))
-                          }
+                          onChange={changeExtra}
                         />
                       </section>
                     )

@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  backFromPayment,
   bookingLanguage,
   EMBED_MAX_HEIGHT,
   EMBED_MIN_HEIGHT,
   embedFrameHeight,
+  extraAddedEvent,
   GLAMPING_ORIGINS,
   GOGLAMPING_PROPERTY_SLUG,
   glampingEmbedTarget,
   isGlampingProperty,
   isHostedStripeCheckout,
   parseEmbedViewport,
+  siteTakesPaidReturn,
 } from "./glamping-embed";
 
 describe("Glamping embed contract", () => {
@@ -122,5 +125,25 @@ describe("Glamping embed contract", () => {
     expect(isHostedStripeCheckout("https://checkout.stripe.com.evil.example/pay")).toBe(false);
     expect(isHostedStripeCheckout("javascript:alert(1)")).toBe(false);
     expect(isHostedStripeCheckout("https://user@checkout.stripe.com/pay")).toBe(false);
+  });
+  it("reports an extra once, when it goes from none to some", () => {
+    expect(extraAddedEvent("Sen utcheckning", 0, 1)).toEqual({
+      name: "extra_added",
+      extra: "Sen utcheckning",
+    });
+    expect(extraAddedEvent("Sen utcheckning", 1, 2)).toBeNull();
+    expect(extraAddedEvent("Sen utcheckning", 1, 0)).toBeNull();
+    expect(extraAddedEvent(`  ${"x".repeat(60)}  `, 0, 1)).toEqual({
+      name: "extra_added",
+      extra: "x".repeat(40),
+    });
+  });
+  it("takes the guest back to the site only when the site asks for it", () => {
+    expect(siteTakesPaidReturn("?lang=sv&embed=goglamping&returnTo=goglamping")).toBe(true);
+    expect(siteTakesPaidReturn("?lang=sv&embed=goglamping")).toBe(false);
+    expect(siteTakesPaidReturn("?returnTo=https://evil.example")).toBe(false);
+    expect(backFromPayment("?embed=goglamping&payment=paid")).toBe(true);
+    expect(backFromPayment("?embed=goglamping&payment=cancelled")).toBe(false);
+    expect(backFromPayment("")).toBe(false);
   });
 });
