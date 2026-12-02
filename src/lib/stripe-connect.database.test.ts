@@ -41,6 +41,7 @@ beforeAll(async () => {
     "20260830230000_payment_lifecycle.sql",
     "20261129110000_guest_cancellation.sql",
     "20261201230000_stripe_connect.sql",
+    "20261202230000_stripe_connect_existing_account.sql",
   ])
     await db.exec(read(name));
   await db.exec(
@@ -127,5 +128,35 @@ describe("a place's own Stripe account in the database", () => {
         [place],
       ),
     ).rejects.toThrow("stripe_accounts_stripe_account_id_check");
+  });
+
+  it("records how the account came, and keeps link attempts to the server", async () => {
+    await service();
+    const stored = await db.query<{ connected_via: string }>(
+      "select connected_via from stripe_accounts where property_id=$1",
+      [place],
+    );
+    expect(stored.rows[0].connected_via).toBe("created");
+    await expect(
+      db.query("update stripe_accounts set connected_via='borrowed' where property_id=$1", [place]),
+    ).rejects.toThrow("stripe_accounts_connected_via_check");
+    await db.query(
+      "insert into stripe_oauth_requests(state,owner_id,property_id) values($1,$2,$3)",
+      ["c".repeat(64), OWNER, place],
+    );
+    await expect(
+      db.query("insert into stripe_oauth_requests(state,owner_id,property_id) values($1,$2,$3)", [
+        "not-random",
+        OWNER,
+        place,
+      ]),
+    ).rejects.toThrow("stripe_oauth_requests_state_check");
+    await actor(OWNER);
+    await expect(db.query("select * from stripe_oauth_requests")).rejects.toThrow(
+      "permission denied",
+    );
+    await expect(db.query("update stripe_oauth_requests set finished_at=now()")).rejects.toThrow(
+      "permission denied",
+    );
   });
 });

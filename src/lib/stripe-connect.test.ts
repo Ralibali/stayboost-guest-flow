@@ -167,8 +167,14 @@ describe("where a place's card payments go", () => {
       }),
     ).toEqual({
       available: true,
+      oauthAvailable: false,
       legacy: false,
-      account: { chargesEnabled: true, detailsSubmitted: true, payoutsEnabled: false },
+      account: {
+        chargesEnabled: true,
+        detailsSubmitted: true,
+        payoutsEnabled: false,
+        connectedVia: "created",
+      },
     });
     expect(readStripeConnectStatus({ available: true, account: null })?.account).toBeNull();
     expect(readStripeConnectStatus({ error: "unauthorized" })).toBeNull();

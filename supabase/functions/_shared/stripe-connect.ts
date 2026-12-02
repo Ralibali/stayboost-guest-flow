@@ -132,3 +132,74 @@ export async function createOnboardingLink(params: {
     throw new Error("Stripe-svar saknade länk");
   return url.href;
 }
+
+const CLIENT_ID = /^ca_[A-Za-z0-9]+$/;
+
+/** StayBoost's Connect client id, needed to link an existing account; null when not set. */
+export function connectClientId(value: string | undefined): string | null {
+  const id = (value ?? "").trim();
+  return CLIENT_ID.test(id) ? id : null;
+}
+
+/** 32 random bytes as hex, for one-time states and tokens. */
+export function randomToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Stripe's page where the owner signs in and approves StayBoost on a Stripe
+ * account they already have (Stripe Connect OAuth). The prefilled details are
+ * only used if they have to create an account after all.
+ */
+export function oauthAuthorizeUrl(params: {
+  clientId: string;
+  state: string;
+  redirectUri: string;
+  email?: string | null;
+  businessName?: string | null;
+}): string {
+  const url = new URL("https://connect.stripe.com/oauth/authorize");
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", params.clientId);
+  url.searchParams.set("scope", "read_write");
+  url.searchParams.set("state", params.state);
+  url.searchParams.set("redirect_uri", params.redirectUri);
+  if (params.email) url.searchParams.set("stripe_user[email]", params.email);
+  if (params.businessName) url.searchParams.set("stripe_user[business_name]", params.businessName);
+  url.searchParams.set("stripe_user[country]", "SE");
+  url.searchParams.set("stripe_user[currency]", "sek");
+  return url.href;
+}
+
+/**
+ * Turns Stripe's one-time code into the linked account's id. Stripe revokes
+ * the link when a code is used twice, so call this exactly once per code.
+ */
+export async function exchangeOAuthCode(
+  secretKey: string,
+  code: string,
+): Promise<{ stripeAccountId: string; livemode: boolean }> {
+  if (!/^ac_[A-Za-z0-9]+$/.test(code)) throw new Error("invalid_oauth_code");
+  const response = await fetch("https://connect.stripe.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      client_secret: secretKey,
+    }).toString(),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(data?.error_description ?? data?.error ?? `Stripe svarade ${response.status}`);
+  if (
+    typeof data?.stripe_user_id !== "string" ||
+    !CONNECTED_ACCOUNT_ID.test(data.stripe_user_id) ||
+    typeof data.livemode !== "boolean" ||
+    data.scope !== "read_write"
+  )
+    throw new Error("Stripe-svar saknade konto");
+  return { stripeAccountId: data.stripe_user_id, livemode: data.livemode };
+}

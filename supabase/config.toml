@@ -37,6 +37,12 @@ verify_jwt = true
 [functions.stripe-connect-webhook]
 verify_jwt = false
 
+# Stripe skickar ägaren hit efter att de godkänt StayBoost på ett befintligt
+# Stripe-konto. Vanlig webbläsarredirect utan JWT; engångs-state bevisar vem
+# som startade.
+[functions.stripe-connect-oauth]
+verify_jwt = false
+
 # Återbetalning och manuella Swish-övergångar kräver inloggad ägare.
 [functions.stripe-refund]
 verify_jwt = true
