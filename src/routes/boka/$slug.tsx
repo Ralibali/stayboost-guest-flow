@@ -41,16 +41,7 @@ import {
 } from "../../../supabase/functions/_shared/discount";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  CreditCard,
-  Loader2,
-  LockKeyhole,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Check, ChevronDown, Copy, CreditCard, Loader2, LockKeyhole } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { LOCALES, LANGS, detectLang, getStrings, persistLang, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings, type ExtraStrings } from "@/lib/booking-extra-i18n";
@@ -1317,15 +1308,9 @@ function PublicBookingPage() {
       className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-semibold"
       style={{ color: C.muted }}
     >
-      <span className="inline-flex items-center gap-1.5">
-        <ShieldCheck size={15} style={{ color: C.forest }} /> {x.securePayment}
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <Sparkles size={15} style={{ color: C.forest }} /> {x.directHost}
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <Check size={15} style={{ color: C.forest }} /> {x.instantConfirmation}
-      </span>
+      <span className="inline-flex items-center gap-1.5">{x.securePayment}</span>
+      <span className="inline-flex items-center gap-1.5">{x.directHost}</span>
+      <span className="inline-flex items-center gap-1.5">{x.instantConfirmation}</span>
     </div>
   );
 
@@ -2080,15 +2065,9 @@ export function CheckoutForm({
         className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[12px] font-semibold lg:hidden"
         style={{ color: C.muted }}
       >
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={14} style={{ color: C.forest }} /> {x.securePayment}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Sparkles size={14} style={{ color: C.forest }} /> {x.directHost}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Check size={14} style={{ color: C.forest }} /> {x.instantConfirmation}
-        </span>
+        <span className="inline-flex items-center gap-1.5">{x.securePayment}</span>
+        <span className="inline-flex items-center gap-1.5">{x.directHost}</span>
+        <span className="inline-flex items-center gap-1.5">{x.instantConfirmation}</span>
       </div>
     </form>
   );

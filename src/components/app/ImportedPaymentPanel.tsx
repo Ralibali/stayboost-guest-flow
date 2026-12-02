@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { useEffect, useState } from "react";
 import { supabase, type Booking } from "@/lib/supabase";
 import { propertyDay, propertyMidnight } from "@/lib/property-dates";
@@ -164,7 +165,7 @@ export function ImportedPaymentPanel({
             </label>
             <label className="text-sm">
               {refund ? "Datum för återbetalning" : "Datum för mottagen betalning"}
-              <input
+              <AdminDateInput
                 className="inp mt-1"
                 type="date"
                 required

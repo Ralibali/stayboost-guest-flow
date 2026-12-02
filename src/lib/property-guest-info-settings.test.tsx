@@ -107,7 +107,7 @@ it("saving guest text leaves another unsaved Settings draft intact and the later
   expect(mocks.update).toHaveBeenCalledOnce();
   const patch = mocks.update.mock.calls[0][0];
   expect(patch.name).toBe("Unsaved owner name");
-  expect(patch.chat_greeting).toBe("Welcome");
+  expect(patch).not.toHaveProperty("chat_greeting");
   for (const key of [
     "directions",
     "house_rules",

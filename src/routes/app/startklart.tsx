@@ -4,8 +4,6 @@ import { CheckCircle2, Circle, FileUp, Loader2, RefreshCw } from "lucide-react";
 import { supabase, useProperty, useSession } from "@/lib/supabase";
 import { prepareSirvoyImport } from "@/lib/sirvoy-cutover";
 import { CalendarReadiness } from "@/components/app/CalendarReadiness";
-import { SirvoyArchive } from "@/components/app/SirvoyArchive";
-import { SirvoySourceRecords } from "@/components/app/SirvoySourceRecords";
 import { StripeReadinessDetails } from "@/components/app/StripeReadinessDetails";
 import { StripeConnectionCheck } from "@/components/app/StripeConnectionCheck";
 import { StripeCheckoutCheck } from "@/components/app/StripeCheckoutCheck";
@@ -189,15 +187,19 @@ function LaunchPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <p className="eyebrow">Från Sirvoy till StayBoost</p>
-        <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Gör klart för bokningar</h1>
+        <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Kom igång</h1>
         <p className="mt-2 text-sm text-ink/65">
           Stäm av boenden, bokningar och anslutningar innan hemsidans bokningsknapp byts.
         </p>
       </header>
       <section className="card-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold">Startkontroll</h2>
+          <div>
+            <h2 className="font-semibold">Startkontroll</h2>
+            <p className="text-sm text-ink/70">
+              {checks.filter((c) => c.ok).length} av {checks.length} grundkontroller klara
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -280,8 +282,9 @@ function LaunchPage() {
           Sirvoy-kopplingar stängs.
         </p>
       </section>
-      <SirvoySourceRecords propertyId={property.id} />
-      <SirvoyArchive propertyId={property.id} />
+      <Link to="/app/installningar" hash="import" className="underline">
+        Öppna importhistorik
+      </Link>
       <section className="card-surface space-y-5 p-5 sm:p-6">
         <div>
           <h2 className="flex items-center gap-2 font-semibold">

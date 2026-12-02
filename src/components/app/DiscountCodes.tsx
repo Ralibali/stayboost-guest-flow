@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { propertyDateLabel } from "@/lib/property-dates";
@@ -163,11 +164,11 @@ export function DiscountCodes({ propertyId }: { propertyId: string }) {
           </div>
           <label className="text-[12px] font-semibold">
             Kan användas från (valfritt)
-            <input {...field("validFrom")} type="date" className="inp mt-1" />
+            <AdminDateInput {...field("validFrom")} type="date" className="inp mt-1" />
           </label>
           <label className="text-[12px] font-semibold">
             Kan användas till och med (valfritt)
-            <input {...field("validTo")} type="date" className="inp mt-1" />
+            <AdminDateInput {...field("validTo")} type="date" className="inp mt-1" />
           </label>
           <label className="text-[12px] font-semibold">
             Minst antal nätter (valfritt)

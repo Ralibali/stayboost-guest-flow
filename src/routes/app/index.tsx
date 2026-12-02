@@ -2,19 +2,11 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowRight,
-  Banknote,
-  CalendarCheck,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   ExternalLink,
-  Home,
   MailWarning,
-  PackagePlus,
   RefreshCw,
-  Sparkles,
-  Users,
-  WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, useProperty, useSession, type Booking, type IcalSource } from "@/lib/supabase";
@@ -181,8 +173,6 @@ function DashboardPage() {
     icon: typeof AlertTriangle;
   }[];
 
-  const hour = new Date().getHours();
-  const greeting = hour < 11 ? "God morgon" : hour < 17 ? "God eftermiddag" : "God kväll";
   const todayLabel = new Date().toLocaleDateString("sv-SE", {
     weekday: "long",
     day: "numeric",
@@ -191,28 +181,23 @@ function DashboardPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <section className="overflow-hidden rounded-lg bg-forest text-primary-foreground shadow-[0_16px_40px_color-mix(in_oklab,var(--forest)_16%,transparent)]">
-        <div className="relative px-5 py-5 sm:px-7 sm:py-7">
+      <section className="border-b border-line">
+        <div className="relative pb-5 pt-1">
           <div className="relative flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-primary-foreground/55">
-                <Sparkles size={13} /> {todayLabel}
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-ink/65">
+                {todayLabel}
               </div>
-              <h1 className="mt-2 font-display text-[30px] font-semibold leading-tight text-primary-foreground sm:text-[38px]">
-                {greeting}.
+              <h1 className="mt-2 font-display text-[30px] font-semibold leading-tight text-forest sm:text-[38px]">
+                Översikt
               </h1>
-              <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-primary-foreground/65 sm:text-[14px]">
-                Läget för{" "}
-                <span className="font-semibold text-primary-foreground">{property.name}</span> just
-                nu.
-              </p>
             </div>
             <div className="grid grid-cols-[1fr_auto] gap-2 sm:flex sm:flex-wrap">
               <Link
                 to="/app/bokningar"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-card px-4 py-2.5 text-[12px] font-bold text-forest shadow-sm transition hover:-translate-y-0.5"
               >
-                <CalendarDays size={15} /> Hantera bokningar
+                Hantera bokningar
               </Link>
               {property.slug && (
                 <a
@@ -221,7 +206,7 @@ function DashboardPage() {
                   rel="noreferrer"
                   aria-label="Öppna bokningssidan"
                   title="Öppna bokningssidan"
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-primary-foreground/20 bg-primary-foreground/8 px-3 py-2.5 text-[12px] font-semibold text-primary-foreground/80 transition hover:bg-primary-foreground/12 hover:text-primary-foreground sm:px-4"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-line bg-white px-3 py-2.5 text-[12px] font-semibold text-forest/80 transition hover:bg-primary-foreground/12 hover:text-forest sm:px-4"
                 >
                   <span className="hidden sm:inline">Bokningssidan</span> <ExternalLink size={16} />
                 </a>
@@ -229,7 +214,7 @@ function DashboardPage() {
               <button
                 onClick={load}
                 disabled={loading}
-                className="hidden h-11 w-11 place-items-center rounded-md border border-primary-foreground/20 bg-primary-foreground/8 text-primary-foreground/70 transition hover:bg-primary-foreground/12 hover:text-primary-foreground disabled:opacity-40 sm:grid"
+                className="hidden h-11 w-11 place-items-center rounded-md border border-line bg-white text-forest/70 transition hover:bg-primary-foreground/12 hover:text-forest disabled:opacity-40 sm:grid"
                 title="Uppdatera"
               >
                 <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
@@ -247,25 +232,21 @@ function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
         <Kpi
-          icon={Home}
           label="Beläggning · 30 dagar"
           value={`${metrics.occupancy} %`}
           sub={`${units.filter((u) => u.active).length} aktiva boenden`}
         />
         <Kpi
-          icon={Banknote}
           label="Betalt · kommande"
           value={fmtKr(metrics.paidValue)}
           sub={`Tillval ${fmtKr(metrics.addonRevenue)}`}
         />
         <Kpi
-          icon={CalendarCheck}
           label="Ankomster idag"
           value={String(metrics.arrivals.length)}
           sub={`${metrics.departures.length} avresor idag`}
         />
         <Kpi
-          icon={WalletCards}
           label="Betalningar väntar"
           value={String(metrics.pendingPayments.length)}
           sub={metrics.pendingPayments.length ? "Behöver följas upp" : "Allt är avstämt"}
@@ -295,10 +276,16 @@ function DashboardPage() {
               </p>
             ) : metrics.confirmed.length === 0 ? (
               <div className="px-5 py-12 text-center">
-                <CalendarCheck className="mx-auto text-[color:var(--ink)]/20" size={28} />
                 <p className="mt-3 text-[13px] font-semibold text-[color:var(--ink)]/55">
                   Inga kommande bokningar ännu.
                 </p>
+                <Link
+                  to="/app/bokningar"
+                  search={{ create: true }}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline"
+                >
+                  Skapa bokning
+                </Link>
               </div>
             ) : (
               metrics.confirmed.slice(0, 8).map((b) => (
@@ -360,18 +347,12 @@ function DashboardPage() {
           <section className="rounded-lg border border-line bg-card p-5 shadow-sm sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[color:var(--ink)]/35">
-                  Driftläge
-                </p>
                 <h2 className="mt-1 font-[Fraunces] text-[21px] font-semibold">Idag</h2>
               </div>
-              <span className="rounded-full bg-[#edf3ee] px-2.5 py-1 text-[10px] font-bold text-[#2d684c]">
-                Live
-              </span>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <MiniStat icon={Users} label="Ankomster" value={metrics.arrivals.length} />
-              <MiniStat icon={CalendarDays} label="Avresor" value={metrics.departures.length} />
+              <MiniStat label="Ankomster" value={metrics.arrivals.length} />
+              <MiniStat label="Avresor" value={metrics.departures.length} />
             </div>
           </section>
 
@@ -423,13 +404,9 @@ function DashboardPage() {
               Snabbt vidare
             </p>
             <div className="mt-2 space-y-1">
-              <QuickLink
-                to="/app/bokningar"
-                label="Skapa eller hantera bokning"
-                icon={CalendarCheck}
-              />
-              <QuickLink to="/app/tillval" label="Optimera tillval" icon={PackagePlus} />
-              <QuickLink to="/app/mallar" label="Gästkommunikation" icon={MailWarning} />
+              <QuickLink to="/app/bokningar" label="Skapa eller hantera bokning" />
+              <QuickLink to="/app/tillval" label="Optimera tillval" />
+              <QuickLink to="/app/mallar" label="Gästkommunikation" />
             </div>
           </section>
         </div>
@@ -438,29 +415,12 @@ function DashboardPage() {
   );
 }
 
-function Kpi({
-  icon: Icon,
-  label,
-  value,
-  sub,
-}: {
-  icon: typeof Home;
-  label: string;
-  value: string;
-  sub: string;
-}) {
+function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="flex items-center gap-4 rounded-lg border border-line bg-card p-4 shadow-sm sm:block sm:p-5">
-      <div className="flex shrink-0 items-start justify-between gap-2">
-        <span className="grid h-10 w-10 place-items-center rounded-md bg-forest/8 text-forest sm:h-8 sm:w-8">
-          <Icon size={15} />
-        </span>
-      </div>
-      <div className="min-w-0 flex-1 sm:mt-4">
+      <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3 sm:block">
-          <p className="text-[11px] font-semibold text-ink/50 sm:mt-2 sm:text-[10px] sm:font-bold sm:uppercase">
-            {label}
-          </p>
+          <p className="text-[11px] font-semibold text-ink/75">{label}</p>
           <p className="font-display text-[25px] font-semibold leading-none text-forest sm:mt-2 sm:text-[29px]">
             {value}
           </p>
@@ -471,18 +431,9 @@ function Kpi({
   );
 }
 
-function MiniStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: number;
-}) {
+function MiniStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl bg-[#f4f6f2] p-4">
-      <Icon size={15} className="text-[#2d684c]" />
       <p className="mt-3 font-[Fraunces] text-[26px] font-semibold leading-none text-[#173c2b]">
         {value}
       </p>
@@ -494,18 +445,15 @@ function MiniStat({
 function QuickLink({
   to,
   label,
-  icon: Icon,
 }: {
   to: "/app/bokningar" | "/app/tillval" | "/app/mallar";
   label: string;
-  icon: typeof CalendarCheck;
 }) {
   return (
     <Link
       to={to}
       className="group flex items-center gap-3 rounded-xl px-2 py-2.5 text-[12px] font-semibold transition hover:bg-[#f4f6f2]"
     >
-      <Icon size={14} className="text-[#2d684c]/70" />
       <span className="flex-1">{label}</span>
       <ArrowRight
         size={13}

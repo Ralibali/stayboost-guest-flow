@@ -96,7 +96,7 @@ describe("BP-4 cron + observability", () => {
     expect(appLayout).toContain("OpsAlertPanel");
     expect(alertPanel).toContain("operational_alerts");
     expect(alertPanel).toContain("ops_job_state");
-    expect(alertPanel).toContain("Bakgrundsautomatiken är inte frisk");
-    expect(alertPanel).toContain("Driftstatus frisk");
+    expect(alertPanel).toContain("Automatiska uppdateringar behöver kontrolleras");
+    expect(alertPanel).toContain("Driften fungerar.");
   });
 });

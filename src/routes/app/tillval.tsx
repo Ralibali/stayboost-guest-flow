@@ -1,5 +1,6 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
-import { ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, useProperty, useSession, type Addon } from "@/lib/supabase";
 import { AddonUnitScopeSelector } from "@/components/app/AddonUnitScopeSelector";
@@ -63,7 +64,7 @@ function AddonsPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
   const [actionError, setActionError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const originalRevision = useRef<number | null | undefined>(null);
@@ -281,7 +282,7 @@ function AddonsPage() {
       setActionError(`Kunde inte ta bort tillvalet: ${error.message}`);
       return;
     }
-    setConfirmDelete(null);
+
     load();
   };
 
@@ -291,7 +292,6 @@ function AddonsPage() {
     <div className="mx-auto max-w-2xl">
       <div className="flex items-end justify-between">
         <div>
-          <p className="eyebrow">Merförsäljning</p>
           <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Tillval</h1>
           <p className="mt-1 text-[14px] text-[color:var(--ink)]/60">
             Frukost, fikapåse, sen utcheckning och andra uppgraderingar.
@@ -344,25 +344,31 @@ function AddonsPage() {
               onVatRate={(vatRate) => setDraft((current) => ({ ...current, vat_rate: vatRate }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <input
-                value={draft.price}
-                onChange={(e) =>
-                  setDraft({ ...draft, price: e.target.value.replace(/[^\d]/g, "") })
-                }
-                placeholder="Pris i kr"
-                inputMode="numeric"
-                className="inp"
-              />
-              <select
-                value={draft.price_type}
-                onChange={(e) =>
-                  setDraft({ ...draft, price_type: e.target.value as Draft["price_type"] })
-                }
-                className="inp"
-              >
-                <option value="per_booking">Per bokning</option>
-                <option value="per_night">Per natt</option>
-              </select>
+              <label className="text-sm">
+                Pris (kr)
+                <input
+                  value={draft.price}
+                  onChange={(e) =>
+                    setDraft({ ...draft, price: e.target.value.replace(/[^\d]/g, "") })
+                  }
+                  placeholder="0"
+                  inputMode="numeric"
+                  className="inp mt-1"
+                />
+              </label>
+              <label className="text-sm">
+                Priset gäller
+                <select
+                  value={draft.price_type}
+                  onChange={(e) =>
+                    setDraft({ ...draft, price_type: e.target.value as Draft["price_type"] })
+                  }
+                  className="inp"
+                >
+                  <option value="per_booking">Per bokning</option>
+                  <option value="per_night">Per natt</option>
+                </select>
+              </label>
             </div>
 
             <label className="block text-sm">
@@ -426,7 +432,7 @@ function AddonsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">
                   Tillgängligt från
-                  <input
+                  <AdminDateInput
                     type="date"
                     value={draft.available_from}
                     onChange={(e) => setDraft({ ...draft, available_from: e.target.value })}
@@ -435,7 +441,7 @@ function AddonsPage() {
                 </label>
                 <label className="text-sm">
                   Till och med
-                  <input
+                  <AdminDateInput
                     type="date"
                     value={draft.available_to}
                     onChange={(e) => setDraft({ ...draft, available_to: e.target.value })}
@@ -492,7 +498,7 @@ function AddonsPage() {
                   ) : (
                     <ImagePlus size={14} />
                   )}
-                  {uploading ? "Laddar upp…" : "Ladda upp bild"}
+                  {uploading ? "Laddar upp…" : draft.image_url ? "Byt bild" : "Ladda upp bild"}
                 </button>
                 <input
                   ref={fileRef}
@@ -505,16 +511,19 @@ function AddonsPage() {
                     e.target.value = "";
                   }}
                 />
-                <input
-                  value={draft.image_url}
-                  onChange={(e) => setDraft({ ...draft, image_url: e.target.value })}
-                  placeholder="…eller klistra in bildlänk"
-                  className="inp !py-1.5 !text-[12px]"
-                />
+                <details>
+                  <summary className="cursor-pointer py-2 text-sm">Använd en bildlänk</summary>
+                  <input
+                    value={draft.image_url}
+                    onChange={(e) => setDraft({ ...draft, image_url: e.target.value })}
+                    placeholder="…eller klistra in bildlänk"
+                    className="inp !py-1.5 !text-[12px]"
+                  />
+                </details>
               </div>
             </div>
 
-            <div className="flex gap-2 pt-1">
+            <div className="sticky bottom-16 z-10 flex gap-2 border-t border-line bg-white py-2 lg:bottom-0">
               <button
                 onClick={save}
                 disabled={
@@ -540,10 +549,7 @@ function AddonsPage() {
 
       <div className="mt-6 divide-y divide-[color:var(--line)] border-y border-[color:var(--line)]">
         {addons.map((addon) => (
-          <div
-            key={addon.id}
-            className={`flex items-center gap-4 bg-white px-4 py-4 ${addon.active ? "" : "opacity-50"}`}
-          >
+          <div key={addon.id} className="flex flex-wrap items-center gap-4 bg-white px-4 py-4">
             {addon.image_url ? (
               <img
                 src={addon.image_url}
@@ -590,7 +596,8 @@ function AddonsPage() {
                 disabled={saving || uploading}
                 role="switch"
                 aria-checked={addon.active}
-                title={addon.active ? "Aktiv" : "Dold"}
+                aria-label={`Visas för gäster: ${addon.name}`}
+                title="Visas för gäster"
                 className={`relative h-6 w-11 rounded-full transition ${addon.active ? "bg-[color:var(--forest)]" : "bg-[color:var(--ink)]/20"}`}
               >
                 <span
@@ -605,30 +612,20 @@ function AddonsPage() {
               >
                 <Pencil size={15} />
               </button>
-              {confirmDelete === addon.id ? (
-                <button
-                  onClick={() => remove(addon)}
-                  disabled={saving || uploading}
-                  className="rounded-full bg-red-600 px-3 py-1.5 text-[12px] font-bold text-white"
-                >
-                  Bekräfta
-                </button>
-              ) : (
-                <button
-                  disabled={saving || uploading}
-                  onClick={() => {
-                    setConfirmDelete(addon.id);
-                    setTimeout(
-                      () => setConfirmDelete((current) => (current === addon.id ? null : current)),
-                      3000,
-                    );
-                  }}
-                  className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ink)]/50 hover:bg-red-50 hover:text-red-600"
-                  title="Ta bort"
-                >
-                  <Trash2 size={15} />
-                </button>
-              )}
+              <button
+                disabled={saving || uploading}
+                className="min-h-11 px-2 text-sm text-red-800"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Ta bort tillvalet ${addon.name}? Det går sedan inte att välja vid nya bokningar.`,
+                    )
+                  )
+                    void remove(addon);
+                }}
+              >
+                Ta bort
+              </button>
             </div>
           </div>
         ))}

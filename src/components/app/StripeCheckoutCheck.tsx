@@ -50,7 +50,12 @@ function CheckoutCheck({ propertyId }: { propertyId: string }) {
         variant="outline"
         className="min-h-11 whitespace-normal rounded-xl border-line bg-card text-forest hover:bg-forest/5 hover:text-forest"
         disabled={busy}
-        onClick={() => void check()}
+        onClick={() => {
+          if (
+            window.confirm("Skapa en obetald provsession hos Stripe och försök sedan stänga den?")
+          )
+            void check();
+        }}
       >
         {busy ? "Kontrollerar provsession…" : "Kontrollera skapande och stängning i Stripe"}
       </Button>

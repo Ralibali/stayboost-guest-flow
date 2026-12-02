@@ -1,47 +1,26 @@
-import { Link, useLocation } from "@tanstack/react-router";
-import {
-  BarChart3,
-  CalendarDays,
-  CalendarRange,
-  CheckCircle2,
-  ChevronRight,
-  ExternalLink,
-  LayoutDashboard,
-  Link2,
-  LogOut,
-  Mail,
-  Menu,
-  Network,
-  MessageSquareText,
-  PackagePlus,
-  PhoneCall,
-  Settings,
-  Sparkles,
-  SunMedium,
-  Tag,
-  X,
-} from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { ExternalLink, Menu, X } from "lucide-react";
+import { createContext, useState, type ReactNode } from "react";
 import { BillingPanel } from "@/components/app/BillingPanel";
 import { PlatformOwnerPanel } from "@/components/app/PlatformOwnerPanel";
 import { Button } from "@/components/ui/button";
 
 const NAV = [
-  { to: "/app", label: "Översikt", icon: LayoutDashboard, group: "Drift" },
-  { to: "/app/arbete", label: "Städning & leveranser", icon: CheckCircle2, group: "Drift" },
-  { to: "/app/idag", label: "Idag", icon: SunMedium, group: "Drift" },
-  { to: "/app/bokningar", label: "Bokningar", icon: CalendarDays, group: "Drift" },
-  { to: "/app/kalender", label: "Kalender", icon: CalendarRange, group: "Drift" },
-  { to: "/app/intakter", label: "Intäkter", icon: BarChart3, group: "Försäljning" },
-  { to: "/app/prisregler", label: "Pris & regler", icon: Tag, group: "Försäljning" },
-  { to: "/app/tillval", label: "Tillval", icon: PackagePlus, group: "Försäljning" },
-  { to: "/app/mallar", label: "Gästkommunikation", icon: Mail, group: "Gästresa" },
-  { to: "/app/telefon", label: "Telefonagent", icon: PhoneCall, group: "Gästresa" },
-  { to: "/app/inkorg", label: "Inkorg", icon: MessageSquareText, group: "Gästresa" },
-  { to: "/app/startklart", label: "Kom igång", icon: CheckCircle2, group: "System" },
-  { to: "/app/kallor", label: "Kalenderkopplingar", icon: Link2, group: "System" },
-  { to: "/app/kanaler", label: "Bokningskanaler", icon: Network, group: "System" },
-  { to: "/app/installningar", label: "Inställningar", icon: Settings, group: "System" },
+  { to: "/app", label: "Översikt", group: "Drift" },
+  { to: "/app/idag", label: "Idag", group: "Drift" },
+  { to: "/app/bokningar", label: "Bokningar", group: "Drift" },
+  { to: "/app/kalender", label: "Kalender", group: "Drift" },
+  { to: "/app/arbete", label: "Städning & leveranser", group: "Drift" },
+  { to: "/app/intakter", label: "Intäkter", group: "Försäljning" },
+  { to: "/app/prisregler", label: "Priser & datum", group: "Försäljning" },
+  { to: "/app/tillval", label: "Tillval", group: "Försäljning" },
+  { to: "/app/mallar", label: "Gästkommunikation", group: "Gästresa" },
+  { to: "/app/telefon", label: "Telefonagent", group: "Gästresa" },
+  { to: "/app/inkorg", label: "Inkorg", group: "Gästresa" },
+  { to: "/app/startklart", label: "Kom igång", group: "System" },
+  { to: "/app/kallor", label: "Kalenderkopplingar", group: "System" },
+  { to: "/app/kanaler", label: "Bokningskanaler", group: "System" },
+  { to: "/app/installningar", label: "Inställningar", group: "System" },
 ] as const;
 
 const GROUPS = ["Drift", "Försäljning", "Gästresa", "System"] as const;
@@ -49,17 +28,26 @@ const MOBILE_NAV = NAV.filter((item) =>
   ["/app", "/app/idag", "/app/bokningar", "/app/kalender"].includes(item.to),
 );
 
+export const BookingLookup = createContext<{ query: string; clear: () => void }>({
+  query: "",
+  clear: () => {},
+});
+
 export function AppShell({
   children,
+  email,
   propertyName,
   propertySlug,
   onLogout,
 }: {
   children: ReactNode;
+  email?: string;
   propertyName: string | null;
   propertySlug: string | null;
   onLogout: () => void;
 }) {
+  const navigate = useNavigate();
+  const [lookup, setLookup] = useState("");
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -67,27 +55,17 @@ export function AppShell({
     to === "/app" ? pathname === "/app" || pathname === "/app/" : pathname.startsWith(to);
 
   return (
-    <div className="min-h-screen bg-[#f5f6f3] text-[color:var(--ink)] lg:grid lg:grid-cols-[258px_minmax(0,1fr)]">
+    <div className="stayboost-admin min-h-screen bg-[#f8f7f3] text-[color:var(--ink)] lg:grid lg:grid-cols-[258px_minmax(0,1fr)]">
       <aside className="hidden min-h-screen border-r border-black/[0.07] bg-[#10251b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
         <div className="px-5 pb-5 pt-6">
           <Link to="/app" className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#173c2b] shadow-sm">
-              <Sparkles size={17} strokeWidth={2.2} />
-            </span>
-            <span>
-              <span className="block font-[Fraunces] text-[20px] font-semibold leading-none">
-                StayBoost
-              </span>
-              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
-                Operator
-              </span>
-            </span>
+            <span className="font-display text-[28px] tracking-tight">StayBoost</span>
           </Link>
         </div>
 
         {propertyName && (
           <div className="mx-4 mb-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">
               Anläggning
             </p>
             <p className="mt-1.5 truncate text-[13px] font-semibold text-white/90">
@@ -109,7 +87,7 @@ export function AppShell({
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
           {GROUPS.map((group) => (
             <div key={group} className="mb-5">
-              <p className="mb-1.5 px-3 text-[9px] font-bold uppercase tracking-[0.18em] text-white/30">
+              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-white/70">
                 {group}
               </p>
               <div className="space-y-1">
@@ -119,11 +97,9 @@ export function AppShell({
                     <Link
                       key={item.to}
                       to={item.to}
-                      className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${active ? "bg-white text-[#173c2b] shadow-sm" : "text-white/65 hover:bg-white/[0.07] hover:text-white"}`}
+                      className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${active ? "bg-white text-[#173c2b] shadow-sm" : "text-white/65 hover:bg-white/[0.07] hover:text-white"}`}
                     >
-                      <item.icon size={16} strokeWidth={active ? 2.2 : 1.8} />
                       <span className="flex-1">{item.label}</span>
-                      {active && <ChevronRight size={13} className="opacity-45" />}
                     </Link>
                   );
                 })}
@@ -134,11 +110,12 @@ export function AppShell({
 
         <div className="border-t border-white/10 p-3">
           <BillingPanel />
+          {email && <p className="truncate px-3 text-xs text-white/75">{email}</p>}
           <button
             onClick={onLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] font-medium text-white/50 transition hover:bg-white/[0.07] hover:text-white"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] font-medium text-white/75 transition hover:bg-white/[0.07] hover:text-white"
           >
-            <LogOut size={15} /> Logga ut
+            Logga ut
           </button>
         </div>
       </aside>
@@ -147,15 +124,12 @@ export function AppShell({
         <header className="sticky top-0 z-40 border-b border-line bg-card/95 backdrop-blur-xl lg:hidden">
           <div className="flex h-16 items-center gap-3 px-4">
             <Link to="/app" className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-forest text-primary-foreground">
-                <Sparkles size={15} strokeWidth={2.2} />
-              </span>
               <span className="min-w-0">
                 <span className="block font-display text-[18px] font-semibold leading-none text-forest">
                   StayBoost
                 </span>
                 {propertyName ? (
-                  <span className="mt-1 block max-w-[220px] truncate text-[10px] font-medium text-ink/45">
+                  <span className="mt-1 block max-w-[220px] truncate text-[10px] font-medium text-ink/70">
                     {propertyName}
                   </span>
                 ) : null}
@@ -168,7 +142,7 @@ export function AppShell({
               aria-label={menuOpen ? "Stäng meny" : "Öppna meny"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
-              className="ml-auto h-10 w-10 text-forest"
+              className="ml-auto h-11 w-11 text-forest"
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </Button>
@@ -189,7 +163,7 @@ export function AppShell({
                   size="icon"
                   aria-label="Stäng meny"
                   onClick={() => setMenuOpen(false)}
-                  className="ml-auto h-10 w-10 text-forest"
+                  className="ml-auto h-11 w-11 text-forest"
                 >
                   <X size={20} />
                 </Button>
@@ -222,22 +196,22 @@ export function AppShell({
                       key={item.to}
                       to={item.to}
                       onClick={() => setMenuOpen(false)}
-                      className={`flex min-h-16 items-center gap-3 bg-card px-4 py-3 text-xs font-semibold ${active ? "text-forest" : "text-ink/60"}`}
+                      className={`flex min-h-11 items-center gap-3 bg-card px-4 py-3 text-xs font-semibold ${active ? "text-forest" : "text-ink/60"}`}
                     >
-                      <item.icon size={17} strokeWidth={active ? 2.3 : 1.8} />
                       <span>{item.label}</span>
                     </Link>
                   );
                 })}
               </nav>
               <div className="border-t border-line p-3">
+                {email && <p className="truncate px-3 text-xs text-ink/70">{email}</p>}
                 <Button
                   type="button"
                   variant="ghost"
                   onClick={onLogout}
                   className="h-11 w-full justify-start text-ink/55"
                 >
-                  <LogOut size={16} /> Logga ut
+                  Logga ut
                 </Button>
               </div>
             </div>
@@ -254,9 +228,8 @@ export function AppShell({
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-md text-[9px] font-semibold ${active ? "bg-forest/8 text-forest" : "text-ink/45"}`}
+                className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-md text-[12px] font-semibold ${active ? "bg-forest/8 text-forest" : "text-ink/70"}`}
               >
-                <item.icon size={18} strokeWidth={active ? 2.4 : 1.8} />
                 <span>{item.label}</span>
               </Link>
             );
@@ -266,16 +239,56 @@ export function AppShell({
             variant="ghost"
             aria-label="Öppna alla sidor"
             onClick={() => setMenuOpen(true)}
-            className="flex h-auto min-h-12 flex-col items-center justify-center gap-1 rounded-md px-1 text-[9px] font-semibold text-ink/45"
+            className="flex h-auto min-h-12 flex-col items-center justify-center gap-1 rounded-md px-1 text-[12px] font-semibold text-ink/70"
           >
             <Menu size={18} />
             <span>Mer</span>
           </Button>
         </nav>
 
+        {propertyName && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-4 py-2 sm:px-8 lg:sticky lg:top-0 lg:z-30">
+            <form
+              role="search"
+              className="flex min-w-0 flex-1 items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const query = String(
+                  new FormData(event.currentTarget).get("bookingQuery") ?? "",
+                ).trim();
+                if (!query) return;
+                setLookup(query);
+                void navigate({ to: "/app/bokningar", search: {} });
+              }}
+            >
+              <input
+                name="bookingQuery"
+                type="search"
+                required
+                aria-label="Sök på gäst, bokningsnummer eller boende"
+                placeholder="Gäst, bokningsnr eller boende"
+                className="h-11 min-w-0 w-60 rounded-md border border-line px-3 text-sm"
+              />
+              <button type="submit" className="h-11 text-sm font-semibold">
+                Sök
+              </button>
+            </form>
+            {!pathname.startsWith("/app/bokningar") && (
+              <Link
+                to="/app/bokningar"
+                search={{ create: true }}
+                className="inline-flex min-h-11 items-center rounded-md bg-forest px-3 text-sm font-semibold text-white"
+              >
+                Ny bokning
+              </Link>
+            )}
+          </div>
+        )}
         <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-5 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
           {pathname.startsWith("/app/installningar") ? <PlatformOwnerPanel /> : null}
-          {children}
+          <BookingLookup.Provider value={{ query: lookup, clear: () => setLookup("") }}>
+            {children}
+          </BookingLookup.Provider>
         </main>
       </div>
     </div>

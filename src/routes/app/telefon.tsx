@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, Clock3, PhoneCall, Save, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock3, Save, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useProperty, useSession } from "@/lib/supabase";
 
@@ -104,9 +104,6 @@ function VoicePilotPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]">
-            <PhoneCall size={13} /> StayBoost Voice · pilot
-          </div>
           <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">
             Telefonagent
           </h1>
@@ -120,7 +117,7 @@ function VoicePilotPage() {
           onClick={save}
           className="inline-flex items-center gap-2 self-start rounded-xl bg-[#173c2b] px-4 py-2.5 text-[11px] font-bold text-white transition hover:bg-[#214e39]"
         >
-          <Save size={14} /> Spara pilotunderlag
+          <Save size={14} /> Spara samtalsunderlag
         </button>
       </div>
 
@@ -148,12 +145,10 @@ function VoicePilotPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--ink)]/40">
-              Pilotstatus
+              Förberedelser
             </p>
             <h2 className="mt-1 font-[Fraunces] text-xl font-semibold">
-              {pilotReady
-                ? "Redo för provider-test"
-                : `${readyCount}/${readiness.length} delar klara`}
+              {pilotReady ? "Redo för testsamtal" : `${readyCount}/${readiness.length} delar klara`}
             </h2>
           </div>
           <label className="flex items-center gap-2 text-[12px] font-semibold">
@@ -164,12 +159,12 @@ function VoicePilotPage() {
                 setConfig((current) => current && { ...current, enabled: event.target.checked })
               }
             />
-            Markera pilot som aktiv internt
+            Markera förberedelserna som klara
           </label>
         </div>
         <p className="mt-3 text-[12px] leading-relaxed text-[color:var(--ink)]/50">
-          “Aktiv” betyder bara att pilotkonfigurationen är vald. Ingen telefontjänst, röstmodell
-          eller webhook är ansluten förrän en provider uttryckligen konfigurerats och testats.
+          Markeringen sparas i den här webbläsaren. För att ta emot samtal behöver anläggningen
+          sedan ansluta och testa en telefontjänst.
         </p>
         {savedAt ? (
           <p className="mt-2 text-[11px] font-semibold text-[#2d684c]">
@@ -316,7 +311,7 @@ function VoicePilotPage() {
 
       <section className="rounded-[24px] border border-[#2d684c]/15 bg-[#edf6f1] p-5 sm:p-6">
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#2d684c]">
-          Första provider-testet
+          Första testsamtalet
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-[color:var(--ink)]/65">
           När underlaget är komplett kopplas telefoni som ett separat steg. Första testet bör vara

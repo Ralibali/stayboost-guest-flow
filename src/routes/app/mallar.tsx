@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Clock3, Save, Send, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -323,10 +324,9 @@ function TemplateWorkspace({ propertyId }: { propertyId: string }) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <p className="eyebrow">Gästresa · Automationer</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[Fraunces] text-3xl font-semibold">Automatiserad gästresa</h1>
+          <h1 className="font-[Fraunces] text-3xl font-semibold">Gästkommunikation</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[color:var(--ink)]/65">
             Redigera innehåll och planering för gästernas meddelanden. Förhandsvisningen använder
             exempeluppgifter och skickar ingenting.
@@ -666,7 +666,7 @@ export function MessageTemplateEditor({
             </label>
             <label className="block text-[12px] font-medium">
               Lokal tid (Europe/Stockholm)
-              <input
+              <AdminDateInput
                 className="inp mt-1"
                 type="time"
                 step={1}

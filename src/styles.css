@@ -298,3 +298,62 @@ select.field {
     border: 0;
   }
 }
+
+/* Keep the owner workspace quiet and readable, including on narrow screens. */
+.stayboost-admin [id] {
+  scroll-margin-top: 9rem;
+}
+.stayboost-admin main :is(article, section, .card-surface) {
+  box-shadow: none;
+}
+.stayboost-admin main :is(article, section, .card-surface)[class*="rounded"] {
+  border-radius: 0.75rem;
+}
+.stayboost-admin :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #33764f;
+  outline-offset: 3px;
+}
+.stayboost-admin main :is(p, span, label)[class*="uppercase"][class*="text-[color:var(--ink)]/"] {
+  color: #4a5750;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 0.75rem;
+}
+.stayboost-admin main input:is([type="date"], [type="time"]) {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .stayboost-admin main {
+    padding-bottom: 6rem;
+  }
+}
+
+.admin-date-control input {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+.admin-date-control input:not(:focus) {
+  color: transparent;
+}
+.admin-date-control:focus-within .admin-date-value {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  .admin-date-control input:not(:focus) {
+    color: FieldText;
+  }
+  .admin-date-value {
+    display: none;
+  }
+}
+
+.stayboost-admin main :is(button, a)[title]:has(svg:only-child) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.stayboost-admin main :is(p, span)[class*="text-ink/35"],
+.stayboost-admin main :is(p, span)[class*="text-ink/40"] {
+  color: #536159;
+}

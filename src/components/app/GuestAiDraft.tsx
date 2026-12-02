@@ -69,7 +69,7 @@ export function GuestAiDraft({
           onClick={() => void generate()}
           disabled={!enabled || loading}
           className="inline-flex items-center gap-2 rounded-xl border border-[#2d684c]/20 bg-white px-3 py-2 text-[11px] font-bold text-[#2d684c] disabled:cursor-not-allowed disabled:opacity-40"
-          title={!enabled ? "Aktivera Guest AI ovan först" : undefined}
+          title={!enabled ? "Slå på svarsförslag i inkorgens inställningar" : undefined}
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           {draft ? "Nytt förslag" : "Skapa svarsförslag"}
@@ -98,7 +98,7 @@ export function GuestAiDraft({
         <p className="mt-3 text-xs leading-relaxed text-[color:var(--ink)]/45">
           {enabled
             ? "Skapa ett utkast baserat på anläggningens uppgifter och kunskapsbas."
-            : "Aktivera Guest AI i testläget ovan för att skapa svarsförslag."}
+            : "Slå på svarsförslag under Inställningar för svarsförslag längst ner i inkorgen."}
         </p>
       )}
 
