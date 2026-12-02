@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../../supabase/functions/_shared/booking-form";
 import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -141,6 +142,8 @@ function fixture(feeds: Row[] = []) {
     ...addons,
     appBaseUrl,
     normalizeGuestPhone,
+    bookingForm,
+    readGuestFields,
     stockholmDay,
     ...discount,
     collectPages,
@@ -175,6 +178,13 @@ function fixture(feeds: Row[] = []) {
             guest_name: "Synthetic",
             guest_email: "synthetic@example.test",
             guests: 2,
+            address: {
+              street: "Testvägen 1",
+              postal: "582 20",
+              city: "Linköping",
+              country: "Sverige",
+            },
+            guest_phone: "+46701234567",
             termsAccepted: true,
           }),
         }),

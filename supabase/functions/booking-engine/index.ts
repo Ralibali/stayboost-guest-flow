@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../_shared/booking-form.ts";
 import { stripeConfigForProperty } from "../_shared/stripe-config.ts";
 import { bookingPausedByBilling, trialEnded } from "../_shared/billing-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -188,7 +189,7 @@ Deno.serve(async (req) => {
     const { data: property, error: propertyError } = await admin
       .from("properties")
       .select(
-        "id, name, slug, checkin_time, checkout_time, swish_number, swish_hold_minutes, booking_enabled, max_stay, contact_email, contact_phone, chat_enabled, booking_terms_url",
+        "id, name, slug, checkin_time, checkout_time, swish_number, swish_hold_minutes, booking_enabled, max_stay, contact_email, contact_phone, chat_enabled, booking_terms_url, booking_form",
       )
       .eq("slug", slug)
       .maybeSingle();
@@ -204,6 +205,7 @@ Deno.serve(async (req) => {
     const publicProperty = {
       ...contact,
       bookingEnabled: bookingOpen,
+      bookingForm: bookingForm(property.booking_form),
       maxStay: property.max_stay,
       bookingTermsUrl: sanitizedHttpsUrl(property.booking_terms_url),
       slug: property.slug,
@@ -446,18 +448,6 @@ Deno.serve(async (req) => {
     }
 
     const { slug, unitId, checkin, checkout } = body ?? {};
-    const guestName = String(body?.guest_name ?? "").trim();
-    const guestEmail = String(body?.guest_email ?? "")
-      .trim()
-      .toLowerCase();
-    if (
-      body?.guest_address != null &&
-      (typeof body.guest_address !== "string" || body.guest_address.length > 500)
-    )
-      return json({ error: "invalid_address" }, 400);
-    const guestAddress = body?.guest_address?.trim();
-    const guestPhoneRaw = String(body?.guest_phone ?? "").trim();
-    const normalizedPhone = guestPhoneRaw ? normalizeGuestPhone(guestPhoneRaw) : null;
     const language = ["sv", "en", "de", "da", "no"].includes(body?.language) ? body.language : "sv";
 
     if (!ISO_DATE.test(checkin ?? "") || !ISO_DATE.test(checkout ?? "") || checkout <= checkin) {
@@ -469,16 +459,13 @@ Deno.serve(async (req) => {
       return json({ error: "outside_booking_window" }, 400);
     if (nightsBetween(checkin, checkout).length === 0) return json({ error: "invalid_dates" }, 400);
     if (nightsBetween(checkin, checkout).length > 30) return json({ error: "too_long" }, 400);
-    if (guestName.length < 2 || guestName.length > 120)
-      return json({ error: "name_required" }, 400);
-    if (!EMAIL.test(guestEmail) || guestEmail.length > 254)
-      return json({ error: "email_required" }, 400);
-    if (guestPhoneRaw && !normalizedPhone) return json({ error: "invalid_phone" }, 400);
     if (body?.termsAccepted !== true) return json({ error: "terms_required" }, 400);
 
     const { data: property, error: propertyError } = await admin
       .from("properties")
-      .select("id, swish_number, swish_hold_minutes, booking_enabled, max_stay, booking_terms_url")
+      .select(
+        "id, swish_number, swish_hold_minutes, booking_enabled, max_stay, booking_terms_url, booking_form",
+      )
       .eq("slug", slug)
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
@@ -648,6 +635,35 @@ Deno.serve(async (req) => {
     // Nothing to pay (a full discount): the stay is confirmed without payment.
     if (grandTotal === 0) paymentMethod = "none";
 
+    const form = bookingForm(property.booking_form);
+    // Older embeds send the address as three printable lines.
+    const legacy =
+      typeof body.guest_address === "string" ? body.guest_address.trim().split("\n") : [];
+    const postalLine = legacy[1]?.match(/^(.+?)\s+([^\d].*)$/);
+    const address = body.address ?? {
+      street: legacy[0],
+      postal: postalLine?.[1],
+      city: postalLine?.[2],
+      country: legacy[2],
+    };
+    const details = readGuestFields(
+      form,
+      { ...address, name: body.guest_name, email: body.guest_email, phone: body.guest_phone },
+      body.answers,
+      paymentMethod === "swish",
+    );
+    if (details.error !== undefined) {
+      if (details.error === "phone" && paymentMethod === "swish")
+        return json({ error: "phone_required_for_swish" }, 400);
+      return json({ error: "guest_field_required", field: details.error }, 400);
+    }
+    const { name: guestName, email, phone } = details.clean;
+    const guestEmail = email.toLowerCase();
+    const guestAddress = details.address;
+    const normalizedPhone = phone ? normalizeGuestPhone(phone) : null;
+    if (guestName && guestName.length < 2) return json({ error: "name_required" }, 400);
+    if (guestEmail && !EMAIL.test(guestEmail)) return json({ error: "email_required" }, 400);
+    if (phone && !normalizedPhone) return json({ error: "invalid_phone" }, 400);
     // Vid Swish krävs telefon för att kunna följa upp betalning och skicka SMS-påminnelse.
     if (paymentMethod === "swish" && !normalizedPhone) {
       return json({ error: "phone_required_for_swish" }, 400);
@@ -685,9 +701,10 @@ Deno.serve(async (req) => {
         property_id: property.id,
         unit_id: unit.id,
         source: "direct",
-        guest_name: guestName,
-        guest_email: guestEmail,
+        guest_name: guestName || null,
+        guest_email: guestEmail || null,
         guest_phone: normalizedPhone,
+        form_answers: details.snapshot,
         ...(guestAddress && { guest_address: guestAddress }),
         checkin_date: checkin,
         checkout_date: checkout,

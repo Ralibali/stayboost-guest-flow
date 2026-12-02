@@ -890,6 +890,13 @@ function BookingCard({
                         {[b.guest_phone, b.guest_email].filter(Boolean).join(" · ") ||
                           "Kontaktuppgifter saknas"}
                       </p>
+                      {b.form_answers?.map((a, i) => (
+                        <p key={i} className="mt-2 whitespace-pre-wrap break-words">
+                          <strong>{a.label}</strong>
+                          <br />
+                          {a.value}
+                        </p>
+                      ))}
                       {b.guest_address && (
                         <p className="mt-2 whitespace-pre-line text-sm">{b.guest_address}</p>
                       )}

@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../../supabase/functions/_shared/booking-form";
 import { icalUnitFresh } from "../../supabase/functions/_shared/ical-freshness";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import { readFileSync } from "node:fs";
@@ -153,6 +154,8 @@ function engine(connections: ChannelFreshness[] | null, channelError: unknown = 
     stockholmDay,
     ...discount,
     normalizeGuestPhone,
+    bookingForm,
+    readGuestFields,
     nightsBetween,
     collectPages,
     sanitizedHttpsUrl,
@@ -189,6 +192,13 @@ describe("actual public booking engine freshness gates", { timeout: 15_000 }, ()
               checkout: "2026-10-01",
               guest_name: "Example Guest",
               guest_email: "guest@example.test",
+              address: {
+                street: "Testvägen 1",
+                postal: "582 20",
+                city: "Linköping",
+                country: "Sverige",
+              },
+              guest_phone: "+46701234567",
               termsAccepted: true,
             }),
           }

@@ -306,7 +306,10 @@ describe("the booking page's steps", () => {
     expect(text).toContain("Avbokningsvillkor");
     expect(text).toContain("Minst 14 dagar före ankomst: 100 % tillbaka");
     expect(text).toContain("Senare: ingen återbetalning");
-    expect(text).toContain("Mobilnummer (valfritt)");
+    expect(text).toContain("Mobilnummer");
+    expect(container.querySelector<HTMLInputElement>('input[autocomplete="tel"]')?.required).toBe(
+      true,
+    );
     expect(text).not.toContain("Kortbetalning");
     expect(text).not.toContain("Swish");
     const pay = button("Till betalning")!;
