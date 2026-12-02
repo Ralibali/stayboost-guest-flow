@@ -19,6 +19,7 @@ comment on table public.stripe_accounts is
 alter table public.stripe_accounts enable row level security;
 revoke all on public.stripe_accounts from anon, authenticated;
 grant select on public.stripe_accounts to authenticated;
+grant select, insert, update, delete on public.stripe_accounts to service_role;
 
 drop policy if exists "Owners read their place's Stripe account" on public.stripe_accounts;
 create policy "Owners read their place's Stripe account"
@@ -54,7 +55,7 @@ as $$
 declare
   request_role text := coalesce(current_setting('request.jwt.claim.role', true), '');
 begin
-  if request_role <> 'authenticated' then
+  if current_user <> 'authenticated' and request_role <> 'authenticated' then
     return new;
   end if;
 

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/villkor")({
 
 function Terms() {
   return (
-    <LegalLayout title="Användarvillkor" updated="31 augusti 2026">
+    <LegalLayout title="Användarvillkor" updated="1 december 2026">
       <p>
         Dessa villkor gäller när <strong>Aurora Media AB</strong> (”StayBoost”) tillhandahåller
         tjänsten StayBoost till dig som kund. Genom att skapa konto eller använda tjänsten godkänner

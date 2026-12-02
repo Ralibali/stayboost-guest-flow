@@ -195,6 +195,7 @@ export async function findOpenSaasCheckout(params: {
   ownerId: string;
   interval: BillingInterval;
   plan: BillingPlan;
+  trialEndUnix: number | null;
 }): Promise<StripeCheckoutSession | null> {
   const query = new URLSearchParams({
     customer: params.customerId,
@@ -215,6 +216,7 @@ export async function findOpenSaasCheckout(params: {
         session.metadata?.owner_id === params.ownerId &&
         session.metadata?.plan_interval === params.interval &&
         (session.metadata?.plan ?? "booking") === params.plan &&
+        (session.metadata?.trial_end ?? "") === (params.trialEndUnix?.toString() ?? "") &&
         Boolean(session.url),
     ) ?? null
   );
@@ -265,7 +267,18 @@ export async function createSaasCheckout(params: {
   body.set("metadata[plan_interval]", params.interval);
   body.set("metadata[plan]", params.plan);
   body.set("subscription_data[metadata][plan]", params.plan);
-  if (params.trialEndUnix) body.set("subscription_data[trial_end]", String(params.trialEndUnix));
+  if (params.trialEndUnix) {
+    const end = String(params.trialEndUnix);
+    body.set("metadata[trial_end]", end);
+    if (params.trialEndUnix - Date.now() / 1000 >= 49 * 3600) {
+      body.set("subscription_data[trial_end]", end);
+    } else {
+      // Checkout requires 48 hours' notice for trial_end. A free initial
+      // billing period keeps the original first charge date for late signups.
+      body.set("subscription_data[billing_cycle_anchor]", end);
+      body.set("subscription_data[proration_behavior]", "none");
+    }
+  }
   body.set("subscription_data[metadata][owner_id]", params.ownerId);
   body.set("subscription_data[metadata][product]", "stayboost");
   body.set("subscription_data[metadata][plan_interval]", params.interval);
@@ -281,7 +294,7 @@ export async function createSaasCheckout(params: {
     secretKey: params.secretKey,
     path: "/v1/checkout/sessions",
     body,
-    idempotencyKey: `stayboost-saas-checkout-${params.ownerId}-${params.interval}-${idempotencyWindow}`,
+    idempotencyKey: `stayboost-saas-checkout-${params.ownerId}-${params.plan}-${params.interval}-${params.trialEndUnix ?? 0}-${body.has("subscription_data[trial_end]") ? "trial" : "standard"}-${idempotencyWindow}`,
   });
 }
 

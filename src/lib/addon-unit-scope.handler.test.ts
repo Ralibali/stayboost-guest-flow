@@ -503,3 +503,30 @@ it("brands glamping checkout and returns to the matching booking page", async ()
     }),
   );
 });
+
+it("sends a guest from the glamping frame back to the site after payment", async () => {
+  const f = fixture("all");
+  f.tables.properties[0].slug = "anlaggning-c96440";
+  const framed = await f.post("tent1", {
+    slug: "anlaggning-c96440",
+    language: "de",
+    returnTo: "goglamping",
+  });
+  expect(framed.status).toBe(200);
+  const { guestToken } = await framed.json();
+  const params = f.createCheckoutSession.mock.calls[0][0];
+  expect(params.successUrl).toBe("https://goglampingsweden.se/de/boka?payment=paid#boka");
+  expect(String(params.successUrl)).not.toContain(guestToken);
+});
+
+it("keeps the guest page as the paid address outside the glamping frame", async () => {
+  const glamping = fixture("all");
+  glamping.tables.properties[0].slug = "anlaggning-c96440";
+  expect((await glamping.post("tent1", { slug: "anlaggning-c96440" })).status).toBe(200);
+  const other = fixture("all");
+  expect((await other.post("tent1", { returnTo: "goglamping" })).status).toBe(200);
+  for (const f of [glamping, other]) {
+    const params = f.createCheckoutSession.mock.calls[0][0];
+    expect(String(params.successUrl)).toMatch(/\/g\/token\?paid=1&lang=sv$/);
+  }
+});

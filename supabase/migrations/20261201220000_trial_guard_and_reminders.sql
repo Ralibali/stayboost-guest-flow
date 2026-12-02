@@ -33,3 +33,4 @@ create table if not exists public.trial_reminders (
 );
 alter table public.trial_reminders enable row level security;
 revoke all on public.trial_reminders from anon, authenticated;
+grant select, insert, delete on public.trial_reminders to service_role;

@@ -795,6 +795,9 @@ Deno.serve(async (req) => {
         const appBase = appBaseUrl(Deno.env.get("PUBLIC_APP_URL"));
         const glamping = slug === "anlaggning-c96440";
         const sitePrefix = language === "en" || language === "de" ? "/" + language : "";
+        // The goglampingsweden.se frame asks for this when the site can show the
+        // paid booking; the frame keeps the guest token, so the address has none.
+        const backToSite = glamping && body?.returnTo === "goglamping";
         const formatDate = (date: string) =>
           new Intl.DateTimeFormat(language, {
             day: "numeric",
@@ -812,7 +815,9 @@ Deno.serve(async (req) => {
           description: `${unit.name} · ${formatDate(checkin)} – ${formatDate(checkout)}`,
           paymentRef,
           bookingId: booking.id,
-          successUrl: `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
+          successUrl: backToSite
+            ? `https://goglampingsweden.se${sitePrefix}/boka?payment=paid#boka`
+            : `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
           cancelUrl: glamping
             ? `https://goglampingsweden.se${sitePrefix}/boka?payment=cancelled#boka`
             : `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,

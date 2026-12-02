@@ -38,8 +38,7 @@ export function trialDaysLeft(
 
 /**
  * Stripe's trial_end for a checkout started during the free trial, so the card
- * is charged when our trial ends and no free days are lost. Stripe wants it at
- * least 48 hours ahead; closer than that, billing starts at once.
+ * is charged when our trial ends and no free days are lost. Keep the whole remaining trial, including its final day.
  */
 export function checkoutTrialEnd(
   trialEndsAt: string | null | undefined,
@@ -47,8 +46,8 @@ export function checkoutTrialEnd(
 ): number | null {
   if (!trialEndsAt) return null;
   const end = Date.parse(trialEndsAt);
-  if (!Number.isFinite(end) || end - now.getTime() < 49 * 60 * 60 * 1000) return null;
-  return Math.floor(end / 1000);
+  if (!Number.isFinite(end) || end <= now.getTime()) return null;
+  return Math.ceil(end / 1000);
 }
 
 export type TrialReminder = "7d" | "1d" | "ended";

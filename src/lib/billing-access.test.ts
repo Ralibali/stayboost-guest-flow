@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   bookingPausedByBilling,
   checkoutTrialEnd,
@@ -6,6 +6,8 @@ import {
   trialEnded,
   trialReminderDue,
 } from "../../supabase/functions/_shared/billing-access";
+
+import { createSaasCheckout } from "../../supabase/functions/_shared/saas-stripe";
 
 const now = new Date("2026-12-01T12:00:00Z");
 const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
@@ -39,7 +41,8 @@ describe("billing access", () => {
     expect(trialDaysLeft(inDays(0.5), now)).toBe(1);
     expect(trialDaysLeft(inDays(-2), now)).toBe(0);
     expect(checkoutTrialEnd(inDays(10), now)).toBe(Math.floor(Date.parse(inDays(10)) / 1000));
-    expect(checkoutTrialEnd(inDays(1.5), now)).toBeNull();
+    expect(checkoutTrialEnd(inDays(1.5), now)).toBe(Math.floor(Date.parse(inDays(1.5)) / 1000));
+    expect(checkoutTrialEnd(inDays(0), now)).toBeNull();
     expect(checkoutTrialEnd(null, now)).toBeNull();
   });
 
@@ -51,5 +54,46 @@ describe("billing access", () => {
     expect(trialReminderDue(inDays(-5), null, now)).toBeNull();
     expect(trialReminderDue(inDays(0.5), "active", now)).toBeNull();
     expect(trialReminderDue(null, null, now)).toBeNull();
+  });
+});
+
+describe("the first charge sent to Stripe Checkout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([10, 1.5, 0])("keeps the first billing date with %s days left", async (days) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const request = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ id: "cs_test_checkout", url: "https://checkout.stripe.com/example" }),
+    );
+    vi.stubGlobal("fetch", request);
+    const trialEndUnix = checkoutTrialEnd(inDays(days), now);
+    const choice = {
+      secretKey: "test",
+      customerId: "customer",
+      ownerId: "owner",
+      interval: "month" as const,
+      trialEndUnix,
+      taxRateId: "vat",
+      successUrl: "https://example.com/ok",
+      cancelUrl: "https://example.com/cancel",
+    };
+    await createSaasCheckout({ ...choice, plan: "booking" });
+    await createSaasCheckout({ ...choice, plan: "all" });
+    const [first, second] = request.mock.calls.map(([, options]) => options);
+    expect(new Headers(first.headers).get("Idempotency-Key")).not.toBe(
+      new Headers(second.headers).get("Idempotency-Key"),
+    );
+    const form = new URLSearchParams(String(first.body));
+    expect(form.get("subscription_data[trial_end]")).toBe(
+      days === 10 ? String(trialEndUnix) : null,
+    );
+    expect(form.get("subscription_data[billing_cycle_anchor]")).toBe(
+      days === 1.5 ? String(trialEndUnix) : null,
+    );
+    expect(form.get("subscription_data[proration_behavior]")).toBe(days === 1.5 ? "none" : null);
   });
 });

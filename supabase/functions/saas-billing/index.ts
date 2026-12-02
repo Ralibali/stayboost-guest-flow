@@ -198,13 +198,15 @@ Deno.serve(async (req) => {
   }
 
   // The owner's place carries the free trial; a missing place simply has none.
-  const { data: place } = await admin
+  const { data: place, error: trialError } = await admin
     .from("properties")
     .select("trial_ends_at")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
+  if (trialError && body.action === "checkout")
+    return json({ error: "billing_state_unavailable" }, 503);
   const trialEndsAt = (place?.trial_ends_at as string | null | undefined) ?? null;
 
   if (body.action === "status") {
@@ -248,12 +250,14 @@ Deno.serve(async (req) => {
       if (upsertError) return json({ error: "billing_state_write_failed" }, 500);
     }
 
+    const trialEndUnix = checkoutTrialEnd(trialEndsAt);
     const openCheckout = await findOpenSaasCheckout({
       secretKey: stripeKey,
       customerId,
       ownerId: user.id,
       interval,
       plan,
+      trialEndUnix,
     });
     if (openCheckout?.url) return json({ url: openCheckout.url, reused: true });
 
@@ -266,7 +270,7 @@ Deno.serve(async (req) => {
         interval,
         plan,
         // Choosing a plan during the free trial keeps the remaining free days.
-        trialEndUnix: checkoutTrialEnd(trialEndsAt),
+        trialEndUnix,
         taxRateId,
         successUrl: `${publicAppUrl}/app/installningar?billing=success`,
         cancelUrl: `${publicAppUrl}/app/installningar?billing=cancelled`,

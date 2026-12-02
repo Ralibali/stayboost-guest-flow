@@ -93,7 +93,12 @@ dator, gästlänk, betalning, meddelande och leveransuppgifter.
 goglampingsweden.se bäddar in `/boka/<slug>?embed=goglamping`. Ramen anpassar
 höjden efter innehållet, öppnar dialoger där gästen tittar och tar emot
 handskakningen från både `goglampingsweden.se` och `www.goglampingsweden.se`.
-Kortbetalning öppnas alltid i hela fönstret via Stripe.
+Kortbetalning öppnas alltid i hela fönstret via Stripe. När sidan ber om det
+(`returnTo=goglamping`) skickar Stripe gästen tillbaka till
+`/boka?payment=paid` på webbplatsen. Där visar ramen bokningen och länken till
+gästsidan när betalningen har kommit in, och webbplatsen räknar köpet. Adressen
+bär ingen bokningsuppgift; ramen sparar bokningen hos sig under betalningen.
+Utan flaggan hamnar gästen på gästsidan som förut.
 
 Webbplatsens städschema, frukostlista och ankomstutskick läser bokningar från
 [driftflödet](operations-feed.md) i stället för Sirvoy-CSV. Sätt

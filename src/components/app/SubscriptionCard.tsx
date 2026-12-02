@@ -13,7 +13,6 @@ import {
   type BillingPlan,
   type PlanInterval,
 } from "@/lib/billing-status";
-import { checkoutTrialEnd } from "../../../supabase/functions/_shared/billing-access";
 
 const PLANS: Array<{ key: BillingPlan; blurb: string; recommended?: boolean }> = [
   {
@@ -162,10 +161,7 @@ export function SubscriptionCard() {
           {situation.kind === "trial" ? (
             <p className="text-sm text-[color:var(--ink)]/75">
               Du testar gratis till och med {trialEnd}. Välj plan nu så fortsätter bokningssidan
-              utan uppehåll.{" "}
-              {checkoutTrialEnd(status.trialEndsAt)
-                ? "Vi drar första betalningen när provperioden är slut."
-                : "Vi drar första betalningen direkt."}
+              utan uppehåll. Vi drar första betalningen när provperioden är slut.
             </p>
           ) : null}
 
