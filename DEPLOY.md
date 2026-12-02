@@ -62,6 +62,8 @@ supabase secrets set \
 | `STRIPE_SECRET_KEY`          | Stripe Dashboard → Developers → API keys                                                                           |
 | `STRIPE_WEBHOOK_SECRET`      | Gästernas bokningsbetalningar — steg 6                                                                             |
 | `SAAS_STRIPE_WEBHOOK_SECRET` | StayBoost-abonnemanget — steg 6 (valfri, status synkas även utan)                                                  |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | Kundernas egna Stripe-konton — steg 6 C. Utan den tar kopplade konton inga kortbetalningar. |
+| `STRIPE_CONNECT_CLIENT_ID`   | Valfri. Låter kunder koppla ett Stripe-konto de redan har — steg 6 C. |
 | `RATE_LIMIT_SALT`            | Valfri. Faller tillbaka på service-role-nyckeln.                                                                   |
 | `OPERATIONS_FEED_TOKEN`      | Valfri. Driftflödet till anläggningens webbplats, se [docs/operations-feed.md](docs/operations-feed.md).           |
 | `OPERATIONS_FEED_PROPERTY_SLUG` | Krävs tillsammans med `OPERATIONS_FEED_TOKEN`: anläggningens slug.                                               |
@@ -115,6 +117,24 @@ Stripe Dashboard → **Developers → Webhooks → Add endpoint** (två stycken)
 - Events: `checkout.session.completed`, `customer.subscription.created`,
   `customer.subscription.updated`, `customer.subscription.deleted`
 - Signing secret → `SAAS_STRIPE_WEBHOOK_SECRET`
+
+**C. Kundernas egna Stripe-konton (Connect)**
+
+Slå först på Connect i Stripe och fyll i plattformsprofilen och varumärket.
+
+- URL: `https://<PROJECT-REF>.supabase.co/functions/v1/stripe-connect-webhook`,
+  som webhook för händelser från **kopplade konton**
+- Events: `checkout.session.completed`, `checkout.session.expired`,
+  `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+  `refund.created`, `refund.updated`, `refund.failed`, `account.updated`,
+  `account.application.deauthorized`
+- Signing secret → `STRIPE_CONNECT_WEBHOOK_SECRET`
+
+För kunder som redan har Stripe: **Connect → Onboarding-alternativ → OAuth**.
+Slå på OAuth, lägg till omdirigerings-URL:en
+`https://<PROJECT-REF>.supabase.co/functions/v1/stripe-connect-oauth` och spara
+klient-id:t (`ca_...`) som `STRIPE_CONNECT_CLIENT_ID`. Test- och liveläge har
+olika id; ta det som hör till `STRIPE_SECRET_KEY`.
 
 Prisplan (449 kr/mån · 4 490 kr/år exkl. moms) och moms-rate skapas automatiskt
 i Stripe första gången någon startar checkout — inget att konfigurera manuellt.

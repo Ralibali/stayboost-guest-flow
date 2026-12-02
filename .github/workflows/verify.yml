@@ -63,6 +63,7 @@ jobs:
           supabase/functions/stripe-refund/index.ts
           supabase/functions/stripe-connect/index.ts
           supabase/functions/stripe-connect-webhook/index.ts
+          supabase/functions/stripe-connect-oauth/index.ts
           supabase/functions/saas-billing/index.ts
           supabase/functions/saas-stripe-webhook/index.ts
           supabase/functions/ops-cron/index.ts
