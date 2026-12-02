@@ -11,6 +11,17 @@ const BOOKING_URL =
   "";
 
 const CONTACT_EMAIL = "info@auroramedia.se";
+// Ready to fill in on a phone, so a mail is as quick as a booking form.
+const MAIL_BODY = [
+  "Hej! Jag vill boka en genomgång av StayBoost.",
+  "",
+  "Namn:",
+  "Anläggning och ort:",
+  "Antal tält, stugor eller rum:",
+  "Bokningssystem i dag:",
+  "Telefon:",
+  "Tider som passar:",
+].join("\n");
 
 export function BookFounder() {
   const [booked, setBooked] = useState(false);
@@ -147,7 +158,7 @@ export function BookFounder() {
                   Svar samma dag på vardagar.
                 </p>
                 <a
-                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Boka 20 min – StayBoost")}`}
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Boka 20 min – StayBoost")}&body=${encodeURIComponent(MAIL_BODY)}`}
                   className="mt-6 inline-flex items-center justify-center rounded-[2px] bg-[color:var(--forest)] px-6 py-3.5 text-sm font-semibold text-[color:var(--bg)] hover:opacity-90"
                 >
                   Mejla {CONTACT_EMAIL}

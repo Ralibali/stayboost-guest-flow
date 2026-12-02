@@ -6,8 +6,25 @@
 export const STRIPE_API_VERSION = "2026-08-26.dahlia";
 export const STRIPE_INTEGRATION_IDENTIFIER = "stayboost-guest-kynrptlz";
 
-export function stripeRequestHeaders(secretKey: string): Record<string, string> {
-  return { Authorization: `Bearer ${secretKey}`, "Stripe-Version": STRIPE_API_VERSION };
+export const CONNECTED_ACCOUNT_ID = /^acct_[A-Za-z0-9]+$/;
+
+/**
+ * Headers for StayBoost's own key. With `stripeAccount` the request acts on a
+ * place's own Stripe account (Stripe Connect), where its guest payments live.
+ */
+export function stripeRequestHeaders(
+  secretKey: string,
+  stripeAccount?: string | null,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${secretKey}`,
+    "Stripe-Version": STRIPE_API_VERSION,
+  };
+  if (stripeAccount) {
+    if (!CONNECTED_ACCOUNT_ID.test(stripeAccount)) throw new Error("invalid_stripe_account");
+    headers["Stripe-Account"] = stripeAccount;
+  }
+  return headers;
 }
 
 export interface CheckoutParams {
@@ -24,6 +41,8 @@ export interface CheckoutParams {
   expiresAtUnix?: number | null;
   idempotencyKey?: string | null;
   paymentMethodConfiguration?: string;
+  /** The place's own Stripe account; the charge is made directly on it. */
+  stripeAccount?: string | null;
 }
 
 /** Bygg form-encoded body för POST /v1/checkout/sessions. */
@@ -68,7 +87,7 @@ export interface CheckoutSession {
 /** Skapa en Checkout Session hos Stripe. Kastar vid fel. */
 export async function createCheckoutSession(p: CheckoutParams): Promise<CheckoutSession> {
   const headers: Record<string, string> = {
-    ...stripeRequestHeaders(p.secretKey),
+    ...stripeRequestHeaders(p.secretKey, p.stripeAccount),
     "Content-Type": "application/x-www-form-urlencoded",
   };
   if (p.idempotencyKey) headers["Idempotency-Key"] = p.idempotencyKey;
@@ -87,12 +106,16 @@ export async function createCheckoutSession(p: CheckoutParams): Promise<Checkout
 }
 
 /** Stäng en Checkout Session som skapats men inte säkert kunde bindas till bokningen. */
-export async function expireCheckoutSession(secretKey: string, sessionId: string): Promise<void> {
+export async function expireCheckoutSession(
+  secretKey: string,
+  sessionId: string,
+  stripeAccount?: string | null,
+): Promise<void> {
   const response = await fetch(
     `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`,
     {
       method: "POST",
-      headers: stripeRequestHeaders(secretKey),
+      headers: stripeRequestHeaders(secretKey, stripeAccount),
     },
   );
   if (response.ok) return;
@@ -116,10 +139,11 @@ export interface StripeRefundDetails extends StripeRefund {
 export async function retrieveRefund(
   secretKey: string,
   refundId: string,
+  stripeAccount?: string | null,
 ): Promise<StripeRefundDetails> {
   const response = await fetch(
     `https://api.stripe.com/v1/refunds/${encodeURIComponent(refundId)}`,
-    { headers: stripeRequestHeaders(secretKey) },
+    { headers: stripeRequestHeaders(secretKey, stripeAccount) },
   );
   const data = await response.json();
   if (!response.ok) throw new Error(data?.error?.message ?? `Stripe svarade ${response.status}`);
@@ -141,6 +165,7 @@ export function createFullRefund(params: {
   paymentIntentId: string;
   idempotencyKey: string;
   metadata?: Record<string, string>;
+  stripeAccount?: string | null;
 }): Promise<StripeRefund> {
   return createRefund(params);
 }
@@ -155,6 +180,7 @@ export async function createRefund(params: {
   idempotencyKey: string;
   metadata?: Record<string, string>;
   amountOre?: number;
+  stripeAccount?: string | null;
 }): Promise<StripeRefund> {
   const body = new URLSearchParams({ payment_intent: params.paymentIntentId });
   if (params.amountOre !== undefined) {
@@ -168,7 +194,7 @@ export async function createRefund(params: {
   const response = await fetch("https://api.stripe.com/v1/refunds", {
     method: "POST",
     headers: {
-      ...stripeRequestHeaders(params.secretKey),
+      ...stripeRequestHeaders(params.secretKey, params.stripeAccount),
       "Content-Type": "application/x-www-form-urlencoded",
       "Idempotency-Key": params.idempotencyKey,
     },

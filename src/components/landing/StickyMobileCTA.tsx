@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
 export function StickyMobileCTA() {
@@ -46,7 +46,7 @@ export function StickyMobileCTA() {
   const track = () => {
     trackCtaClicked({
       surface: ANALYTICS_SURFACES.LANDING,
-      cta: ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON,
+      cta: ANALYTICS_CTAS.PROVA_GRATIS,
       location: "sticky_mobile",
     });
   };
@@ -63,15 +63,16 @@ export function StickyMobileCTA() {
     >
       <div className="mx-3 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[color:var(--forest)] px-4 py-3 shadow-[0_20px_50px_-10px_rgba(20,36,28,0.5)]">
         <div className="text-[0.82rem] leading-tight text-white">
-          <div className="font-semibold">Från 2 % per köp</div>
-          <div className="text-white/70">Sms ingår</div>
+          <div className="font-semibold">30 dagar gratis</div>
+          <div className="text-white/70">Inget kort behövs</div>
         </div>
         <Link
-          to="/produkten"
+          to="/app/login"
+          search={{ mode: "up" }}
           onClick={track}
           className="rounded-xl bg-[color:var(--brass)] px-4 py-2.5 text-sm font-semibold text-white"
         >
-          Öppna produktdemon
+          Prova gratis
         </Link>
       </div>
     </div>

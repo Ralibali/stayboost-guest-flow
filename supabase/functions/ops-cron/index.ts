@@ -1,5 +1,8 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronAuthorized } from "../_shared/cron-auth.ts";
+import { trialReminderDue } from "../_shared/billing-access.ts";
+import { buildEmailRequest, getEmailProvider } from "../_shared/email-provider.ts";
+import { trialReminderEmail } from "../_shared/trial-reminders.ts";
 
 // StayBoost BP-4: en enda cron-ingång för återkommande bakgrundsjobb.
 // - x-cron-secret verifieras i funktionen (gateway JWT är avstängd i config.toml)
@@ -33,7 +36,7 @@ const OPS_ALERT_CODES = [
   "background_job_unhealthy",
 ] as const;
 
-type Admin = ReturnType<typeof createClient>;
+type Admin = SupabaseClient;
 type Json = Record<string, unknown>;
 
 type JobResult = {
@@ -148,6 +151,77 @@ async function invokeCronFunction(name: string, secret: string) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// E-mails owners a week before their free trial ends, on the last day and when
+// the booking page pauses. Each reminder is claimed in trial_reminders before
+// it is sent, so a retry never sends it twice; a failed send releases it.
+async function sendTrialReminders(admin: Admin) {
+  // Without Stripe nobody can pay, and the booking engine never pauses.
+  if (!Deno.env.get("STRIPE_SECRET_KEY")) return { skipped: "billing_not_configured" };
+  const email = getEmailProvider((name) => Deno.env.get(name));
+  if (!email) return { skipped: "email_not_configured" };
+  const now = new Date();
+  const day = 24 * 60 * 60 * 1000;
+  const appUrl = Deno.env.get("PUBLIC_APP_URL")?.startsWith("https://")
+    ? new URL(Deno.env.get("PUBLIC_APP_URL")!).origin
+    : "https://stayboost.se";
+  const { data: places, error } = await admin
+    .from("properties")
+    .select("id, owner_id, name, trial_ends_at")
+    .gte("trial_ends_at", new Date(now.getTime() - 3 * day).toISOString())
+    .lte("trial_ends_at", new Date(now.getTime() + 7 * day).toISOString())
+    .limit(200);
+  if (error) throw error;
+  let sent = 0;
+  let failed = 0;
+  for (const place of (places ?? []) as {
+    id: string;
+    owner_id: string;
+    name: string;
+    trial_ends_at: string;
+  }[]) {
+    const { data: subscription } = await admin
+      .from("account_subscriptions")
+      .select("status")
+      .eq("owner_id", place.owner_id)
+      .maybeSingle();
+    const kind = trialReminderDue(place.trial_ends_at, subscription?.status ?? null, now);
+    if (!kind) continue;
+    const { data: claimed, error: claimError } = await admin
+      .from("trial_reminders")
+      .insert({ property_id: place.id, kind })
+      .select("property_id");
+    if (claimError) {
+      if (claimError.code === "23505") continue;
+      throw claimError;
+    }
+    if (!claimed?.length) continue;
+    const { data: owner } = await admin.auth.admin.getUserById(place.owner_id);
+    const recipient = owner?.user?.email;
+    if (!recipient) continue;
+    const message = trialReminderEmail(kind, place.name, appUrl);
+    const request = buildEmailRequest(email, {
+      deliveryId: `trial-${kind}-${place.id}`,
+      recipientEmail: recipient,
+      subject: message.subject,
+      text: message.text,
+      fallbackSenderName: "StayBoost",
+    });
+    // A failed send releases the claim, so the next run tries again, and
+    // never holds up the reminders for other places.
+    const delivered = await fetch(request.url, request.options)
+      .then((response) => response.ok)
+      .catch(() => false);
+    if (!delivered) {
+      await admin.from("trial_reminders").delete().eq("property_id", place.id).eq("kind", kind);
+      failed += 1;
+      continue;
+    }
+    sent += 1;
+  }
+  if (failed > 0 && sent === 0) throw new Error(`trial reminders failed: ${failed}`);
+  return { sent, failed };
 }
 
 async function icalIsDue(admin: Admin) {
@@ -450,6 +524,7 @@ Deno.serve(async (req) => {
       }),
     );
 
+    results.push(await runTracked(admin, "trial-reminders", () => sendTrialReminders(admin)));
     results.push(
       await runTracked(admin, "send-scheduled-messages", () =>
         invokeCronFunction("send-scheduled-messages", secret),

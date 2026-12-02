@@ -2,6 +2,8 @@ import { Link, Outlet, createFileRoute, useLocation, useNavigate } from "@tansta
 import { useEffect } from "react";
 import { OpsAlertPanel } from "@/components/OpsAlertPanel";
 import { AppShell } from "@/components/app/AppShell";
+import { TrialBanner } from "@/components/app/TrialBanner";
+import { forgetBillingStatus } from "@/lib/billing-status";
 import {
   ReloadOwnerProperty,
   supabase,
@@ -39,7 +41,8 @@ function AppLayout() {
     if (property === null && !onOnboardingPage && !onLoginPage) {
       navigate({ to: "/app/onboarding" });
     } else if (property && onOnboardingPage) {
-      navigate({ to: "/app", replace: true });
+      // A new place continues on the checklist for taking bookings.
+      navigate({ to: "/app/startklart", replace: true });
     }
   }, [session, property, onOnboardingPage, onLoginPage, navigate]);
 
@@ -98,12 +101,14 @@ function AppLayout() {
     <AppShell
       onLogout={async () => {
         await supabase!.auth.signOut();
+        forgetBillingStatus();
         navigate({ to: "/app/login" });
       }}
       propertyName={property?.name ?? null}
       propertySlug={property?.slug ?? null}
     >
       <div className="space-y-6">
+        {property ? <TrialBanner /> : null}
         {property ? <OpsAlertPanel propertyId={property.id} /> : null}
         <ReloadOwnerProperty.Provider value={reload}>
           <Outlet />

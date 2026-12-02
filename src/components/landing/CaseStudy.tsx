@@ -35,35 +35,9 @@ function StatusPill() {
 function buildHeadlineStats(stats: StayBoostStats) {
   return [
     { value: formatInt(stats.bookings2026), label: "bokningar" },
-    { value: formatInt(stats.uniqueGuests), label: "unika gäster" },
-    { value: formatInt(stats.guestNights), label: "gästnätter" },
     { value: formatSek(stats.bookingValueSek), label: "bokningsvärde" },
-  ];
-}
-
-function buildOpsStats(stats: StayBoostStats) {
-  return [
+    { value: formatSek(stats.paidAddonRevenueSek), label: "sålda tillval" },
     { value: formatInt(stats.digitalCheckIns), label: "digitala incheckningar" },
-    {
-      value: `${formatInt(stats.prearrivalMessages.sent)} / ${formatInt(stats.prearrivalMessages.total)}`,
-      label: "sms före ankomst",
-    },
-    {
-      value: `${formatInt(stats.breakfastDeliveries.done)} / ${formatInt(stats.breakfastDeliveries.total)}`,
-      label: "frukostleveranser genomförda",
-    },
-    {
-      value: `${formatInt(stats.sms.sent)} / ${formatInt(stats.sms.total)}`,
-      label: "skickade sms",
-    },
-  ];
-}
-
-function buildEngagementStats(stats: StayBoostStats) {
-  return [
-    { value: formatInt(stats.traffic.pageViews), label: "sidvisningar" },
-    { value: formatInt(stats.traffic.sessions), label: "sessioner" },
-    { value: formatInt(stats.traffic.clickEvents), label: "interaktioner" },
   ];
 }
 
@@ -78,8 +52,6 @@ export function CaseStudy() {
   const derived = computeDerived(stats);
 
   const headlineStats = buildHeadlineStats(stats);
-  const opsStats = buildOpsStats(stats);
-  const engagementStats = buildEngagementStats(stats);
 
   return (
     <section
@@ -104,9 +76,9 @@ export function CaseStudy() {
             </p>
           </div>
           <p className="mt-5 max-w-2xl text-[color:var(--ink)]/75">
-            StayBoost används i den dagliga driften på Bergs Slussar Glamping vid Göta kanal. Här
-            visas anläggningens samlade resultat för 2026. Siffrorna visar vad som har hänt på Bergs
-            och är ingen garanti för andra boenden.
+            StayBoost används varje dag på vår egen anläggning, Bergs Slussar Glamping vid Göta
+            kanal. Här är resultaten för 2026. De visar vad som hänt hos oss och är ingen garanti
+            för andra boenden.
           </p>
         </div>
 
@@ -195,28 +167,6 @@ export function CaseStudy() {
             </p>
           </div>
         </motion.div>
-
-        {/* Ops + engagement */}
-        <div className="mt-10 grid gap-8 md:grid-cols-2">
-          <div>
-            <p className="eyebrow">Automatiserad gästservice</p>
-            <h3 className="mt-3 text-xl">Meddelanden, incheckning och frukost</h3>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {opsStats.map((s) => (
-                <StatCard key={s.label} {...s} />
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="eyebrow">Gästaktivitet</p>
-            <h3 className="mt-3 text-xl">Trafik i gästhubben</h3>
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
-              {engagementStats.map((s) => (
-                <StatCard key={s.label} {...s} />
-              ))}
-            </div>
-          </div>
-        </div>
 
         <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[color:var(--ink)]/55">
           Resultaten kommer från den faktiska driften på Bergs Slussar Glamping under 2026. Ingen

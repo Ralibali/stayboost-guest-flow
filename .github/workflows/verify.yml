@@ -33,8 +33,12 @@ jobs:
       - name: Typecheck
         run: bunx tsc --noEmit
 
-      - name: Test
-        run: bun run test
+      - name: Test (including concurrent bookings on PostgreSQL)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/stayboost-pg" --ignore-scripts --no-audit --no-fund --no-save postgres@3.4.7
+          export STAYBOOST_POSTGRES_BIN="$(pg_config --bindir)"
+          export STAYBOOST_POSTGRES_DRIVER="$RUNNER_TEMP/stayboost-pg/node_modules/postgres/src/index.js"
+          bun run test
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
@@ -57,6 +61,11 @@ jobs:
           supabase/functions/payment-action/index.ts
           supabase/functions/stripe-webhook/index.ts
           supabase/functions/stripe-refund/index.ts
+          supabase/functions/stripe-connect/index.ts
+          supabase/functions/stripe-connect-webhook/index.ts
+          supabase/functions/saas-billing/index.ts
+          supabase/functions/saas-stripe-webhook/index.ts
+          supabase/functions/ops-cron/index.ts
           supabase/functions/stripe-checkout-diagnostic/index.ts
           supabase/functions/channel-sync/index.ts
           supabase/functions/channex-webhook/index.ts

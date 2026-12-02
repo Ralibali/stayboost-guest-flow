@@ -29,6 +29,8 @@ export type Property = {
   name: string;
   slug: string;
   booking_enabled: boolean;
+  /** End of the free trial; null for places created before self-serve signup. */
+  trial_ends_at?: string | null;
   max_stay: number;
   contact_email: string | null;
   booking_terms_url: string | null;

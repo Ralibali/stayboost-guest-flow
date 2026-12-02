@@ -52,6 +52,27 @@ function LaunchPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // A place's own Stripe account (Stripe Connect) also takes card payments.
+  const [cardsConnected, setCardsConnected] = useState(false);
+  useEffect(() => {
+    if (!supabase || !propertyId) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const { data } = await supabase!
+          .from("stripe_accounts")
+          .select("charges_enabled")
+          .eq("property_id", propertyId)
+          .maybeSingle();
+        if (alive) setCardsConnected(data?.charges_enabled === true);
+      } catch {
+        if (alive) setCardsConnected(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [propertyId]);
   const preview = useMemo(() => {
     if (!content) return null;
     try {
@@ -144,6 +165,7 @@ function LaunchPage() {
       label: "Bokningsbetalning ansluten",
       ok: Boolean(
         property.swish_number ||
+        cardsConnected ||
         (connections?.stripeConfigured && connections?.stripeWebhookConfigured),
       ),
       href: "/app/installningar" as const,
@@ -222,15 +244,29 @@ function LaunchPage() {
             </li>
           ))}
         </ul>
-        <StripeReadinessDetails readiness={connections} />
-        <StripeConnectionCheck
-          key={`stripe-read:${session?.user.id}:${property.id}`}
-          propertyId={property.id}
-        />
-        <StripeCheckoutCheck
-          key={`stripe-checkout:${session?.user.id}:${property.id}`}
-          propertyId={property.id}
-        />
+        {/* These checks cover the one place set up with StayBoost's own Stripe
+            account. Other places connect their own under Inställningar. */}
+        {connections && !connections.stripeConfigured && !connections.stripeWebhookConfigured ? (
+          <p className="mt-4 rounded-xl border border-line p-4 text-sm text-ink/65">
+            Vill du ta betalt med kort? Koppla ditt eget Stripe-konto under{" "}
+            <Link to="/app/installningar" className="font-semibold text-forest">
+              Inställningar
+            </Link>
+            . Pengarna går direkt till dig.
+          </p>
+        ) : (
+          <>
+            <StripeReadinessDetails readiness={connections} />
+            <StripeConnectionCheck
+              key={`stripe-read:${session?.user.id}:${property.id}`}
+              propertyId={property.id}
+            />
+            <StripeCheckoutCheck
+              key={`stripe-checkout:${session?.user.id}:${property.id}`}
+              propertyId={property.id}
+            />
+          </>
+        )}
         {smsReadiness.required && !smsReadiness.ok && (
           <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
             Aktiva gästmeddelanden använder SMS, men SMS-tjänsten är inte konfigurerad. Anslut

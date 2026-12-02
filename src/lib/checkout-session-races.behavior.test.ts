@@ -353,6 +353,7 @@ describe("public Checkout binding under competing changes", () => {
       expect(runtime.expireCheckoutSession).toHaveBeenCalledExactlyOnceWith(
         "sk_test_mock",
         SESSION.id,
+        null,
       );
       expect(db.state.booking).toMatchObject({
         status: "cancelled",
@@ -372,6 +373,7 @@ describe("public Checkout binding under competing changes", () => {
     expect(runtime.expireCheckoutSession).toHaveBeenCalledExactlyOnceWith(
       "sk_test_mock",
       SESSION.id,
+      null,
     );
   });
 
@@ -437,6 +439,7 @@ describe("owner cancellation while Checkout is being bound", () => {
       expect(runtime.expireCheckoutSession).toHaveBeenCalledExactlyOnceWith(
         "sk_test_mock",
         SESSION.id,
+        null,
       );
     },
   );
@@ -474,6 +477,7 @@ describe("owner cancellation while Checkout is being bound", () => {
     expect(runtime.expireCheckoutSession).toHaveBeenCalledExactlyOnceWith(
       "sk_test_mock",
       SESSION.id,
+      null,
     );
   });
 

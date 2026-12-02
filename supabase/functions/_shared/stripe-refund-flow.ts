@@ -18,6 +18,8 @@ export interface StripeRefundBooking {
   payment_ref: string | null;
   payment_amount: number | null;
   stripe_session_id: string | null;
+  /** The place's own Stripe account the payment was made on; null for StayBoost's. */
+  stripe_account_id?: string | null;
 }
 
 export interface StripeRefundOutcome {
@@ -41,6 +43,7 @@ export async function refundStripeBooking(params: {
   now?: () => string;
 }): Promise<StripeRefundOutcome> {
   const { store, booking, stripeKey } = params;
+  const stripeAccount = booking.stripe_account_id ?? null;
   const now = params.now ?? (() => new Date().toISOString());
   if (!booking.stripe_session_id) return { status: 400, body: { error: "missing_session" } };
   try {
@@ -68,7 +71,7 @@ export async function refundStripeBooking(params: {
     if (!paymentIntentId) {
       const sessionResp = await fetch(
         `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(booking.stripe_session_id)}`,
-        { headers: stripeRequestHeaders(stripeKey) },
+        { headers: stripeRequestHeaders(stripeKey, stripeAccount) },
       );
       const session = await sessionResp.json();
       if (!sessionResp.ok || !session.payment_intent) {
@@ -96,7 +99,7 @@ export async function refundStripeBooking(params: {
     // An accepted refund can take time to succeed. Retrieve an already-bound
     // refund on retry instead of replaying a cached create response indefinitely.
     const existingRefund = current.stripe_refund_id
-      ? await retrieveRefund(stripeKey, current.stripe_refund_id)
+      ? await retrieveRefund(stripeKey, current.stripe_refund_id, stripeAccount)
       : null;
     const refund =
       existingRefund ??
@@ -106,6 +109,7 @@ export async function refundStripeBooking(params: {
         idempotencyKey: stripeRefundIdempotencyKey(booking.id, partial ? amountOre : null),
         metadata: { booking_id: booking.id, payment_ref: String(booking.payment_ref ?? "") },
         ...(partial ? { amountOre } : {}),
+        stripeAccount,
       }));
     if (
       existingRefund &&

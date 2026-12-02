@@ -49,6 +49,7 @@ describe("Stripe secret copy/paste padding", () => {
         webhookSecret: WEBHOOK_SECRET,
         paymentMethodConfiguration: "pmc_Synthetic123",
         livemode: prefix.endsWith("live"),
+        stripeAccount: null,
       });
     },
   );
@@ -195,11 +196,22 @@ describe("actual guest payment resume uses the same secret normalization", () =>
       stripe_session_id: "cs_synthetic",
       ...bookingPatch,
     };
+    let columns = "";
     const query = {
-      select: () => query,
+      select: (value: string) => {
+        columns = value;
+        return query;
+      },
       eq: (field: string, value: string) => {
-        expect(field).toBe("guest_token");
-        expect(value).toBe(token);
+        // The booking is found by its token; only then is the Stripe account
+        // it was paid on read by the id that lookup returned.
+        if (columns === "stripe_account_id") {
+          expect(field).toBe("id");
+          expect(value).toBe(booking.id);
+        } else {
+          expect(field).toBe("guest_token");
+          expect(value).toBe(token);
+        }
         return query;
       },
       maybeSingle: async () => ({ data: booking, error: null }),

@@ -2,16 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { PhoneMockup } from "@/components/landing/PhoneMockup";
-import { RevenueCalculator } from "@/components/landing/RevenueCalculator";
 import { FAQ } from "@/components/landing/FAQ";
 import { ProductTour } from "@/components/landing/ProductTour";
-import { FeaturesGrid } from "@/components/landing/FeaturesGrid";
-import { LeadMagnet } from "@/components/landing/LeadMagnet";
-import { LiveDemo } from "@/components/landing/LiveDemo";
-import { Comparison } from "@/components/landing/Comparison";
 import { StickyMobileCTA } from "@/components/landing/StickyMobileCTA";
 import { SignupCta } from "@/components/landing/SignupCta";
-import { DemoSms } from "@/components/landing/DemoSms";
 import { CaseStudy } from "@/components/landing/CaseStudy";
 import { BookFounder } from "@/components/landing/BookFounder";
 import { HeroProofBadge } from "@/components/landing/HeroProofBadge";
@@ -64,21 +58,12 @@ function Index() {
       <SocialProof />
       <Problem />
       <HowItWorks />
-      <CaseStudy />
       <ProductTour />
-      <LiveDemo />
-
       <Features />
-      <FeaturesGrid />
-      <DemoSms />
-      <LeadMagnet />
-      <RevenueCalculator />
-      <Comparison />
-      <Testimonial />
+      <CaseStudy />
       <Pricing />
-      <FAQ />
       <BookFounder />
-      <FinalCTA />
+      <FAQ />
       <Footer />
       <StickyMobileCTA />
     </main>
@@ -116,7 +101,7 @@ function Header() {
           </a>
           <Link
             to="/produkten"
-            className="font-semibold text-[color:var(--brass)]"
+            className="hover:text-[color:var(--brass)]"
             onClick={() =>
               trackCtaClicked({
                 surface: ANALYTICS_SURFACES.LANDING,
@@ -125,7 +110,7 @@ function Header() {
               })
             }
           >
-            Utforska
+            Demo
           </Link>
           <a href="#pris" className="hover:text-[color:var(--brass)]">
             Pris
@@ -138,18 +123,19 @@ function Header() {
           </Link>
         </nav>
         <Link
-          to="/produkten"
+          to="/app/login"
+          search={{ mode: "up" }}
           className="btn-primary shrink-0"
           style={{ padding: "9px 16px", fontSize: "0.85rem" }}
           onClick={() =>
             trackCtaClicked({
               surface: ANALYTICS_SURFACES.LANDING,
-              cta: ANALYTICS_CTAS.OPPN_A_PRODUKTDEMON,
+              cta: ANALYTICS_CTAS.PROVA_GRATIS,
               location: "header",
             })
           }
         >
-          Öppna produktdemon
+          Prova gratis
         </Link>
       </div>
     </header>
@@ -215,28 +201,13 @@ function Hero() {
             </em>
           </h1>
           <p className="mt-5 max-w-xl text-[0.95rem] leading-relaxed text-white/85 sm:mt-6 sm:text-base">
-            Välj det du behöver: ett komplett bokningssystem, automatiserad merförsäljning eller
-            båda tillsammans. {BRAND_NAME} samlar gästmeddelanden, digital incheckning och dagens
-            arbete för frukost och städning. Gästen behöver inte ladda ner någon app.
+            För glamping, stugor och B&amp;B med 1–15 enheter. Direktbokning utan provision, tillval
+            som gästen köper själv och dagens frukost och städning i en vy. Gästen behöver ingen
+            app.
           </p>
-          <div className="mt-6 max-w-md sm:mt-8">
+          <div className="mt-6 max-w-xl sm:mt-8">
             <SignupCta location="hero" variant="dark" />
           </div>
-          <p className="mt-3 text-[0.8rem] text-white/70 sm:mt-4 sm:text-[0.85rem]">
-            <a
-              href="#prova-sms"
-              onClick={() =>
-                trackCtaClicked({
-                  surface: ANALYTICS_SURFACES.LANDING,
-                  cta: ANALYTICS_CTAS.SMS_TEST,
-                  location: "hero",
-                })
-              }
-              className="underline decoration-white/40 underline-offset-2 hover:text-white hover:decoration-white"
-            >
-              eller prova ett gästmeddelande via sms
-            </a>
-          </p>
         </div>
 
         <div className="min-w-0">
@@ -256,9 +227,9 @@ function SocialProof() {
     <section className="border-y border-[color:var(--line)] bg-white/60">
       <div className="mx-auto max-w-[1120px] px-6 py-6">
         <p className="text-center text-sm text-[color:var(--ink)]/70">
-          I skarp drift på{" "}
+          Byggt och i daglig drift på vår egen anläggning,{" "}
           <strong className="font-semibold text-[color:var(--ink)]">Bergs Slussar Glamping</strong>{" "}
-          — ett av våra kundexempel.{" "}
+          vid Göta kanal.{" "}
           <a href="#case-study" className="text-[color:var(--brass)] underline underline-offset-2">
             Se siffrorna →
           </a>
@@ -539,55 +510,6 @@ function InfoRow({ k, v }: { k: string; v: string }) {
   );
 }
 
-/* ---------- Testimonial ---------- */
-function Testimonial() {
-  return (
-    <section className="py-14 sm:py-20 md:py-32">
-      <div className="mx-auto max-w-3xl px-6 text-center">
-        <FadeUp>
-          <p
-            className="font-[Fraunces] italic text-[color:var(--ink)]"
-            style={{ fontSize: "clamp(1.5rem, 3vw, 2.25rem)", lineHeight: 1.3 }}
-          >
-            StayBoost byggdes i en riktig glampingverksamhet, där varje gästfråga,
-            tillvalsbeställning och arbetsuppgift måste fungera i vardagen.
-          </p>
-        </FadeUp>
-        <FadeUp delay={0.1}>
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <div
-              className="grid h-12 w-12 place-items-center rounded-full bg-[color:var(--forest)] font-[Fraunces] text-sm font-semibold text-white"
-              aria-hidden
-            >
-              BS
-            </div>
-            <div className="text-left text-sm">
-              <div className="font-semibold">Bergs Slussar Glamping</div>
-              <div className="text-[color:var(--ink)]/60">
-                Glamping vid Göta kanal — använder StayBoost i den dagliga driften
-              </div>
-            </div>
-          </div>
-        </FadeUp>
-
-        <div className="mx-auto mt-16 max-w-md border-t border-[color:var(--line)] pt-8">
-          <div className="flex items-center justify-center gap-3 text-sm text-[color:var(--ink)]/70">
-            <div
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--brass)]/15 font-[Fraunces] text-[0.7rem] font-semibold text-[color:var(--brass)]"
-              aria-hidden
-            >
-              BS
-            </div>
-            <span>
-              StayBoost används i daglig drift på <strong>Bergs Slussar Glamping</strong>.
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------- Pricing ---------- */
 const PLANS = [
   {
@@ -624,7 +546,7 @@ const PLANS = [
   },
   {
     key: "all",
-    eyebrow: "Populärast",
+    eyebrow: "Vi rekommenderar",
     name: "Allt i ett",
     price: "499",
     unit: "kr/mån",
@@ -656,7 +578,8 @@ function Pricing() {
           </h2>
           <p className="mt-4 text-[color:var(--ink)]/70">
             Vill du bara sälja mer till gästerna du redan har betalar du 2 % per transaktion, och då
-            ingår sms. Ingen startavgift och ingen bindningstid i något av alternativen.
+            ingår sms. Prova gratis i 30 dagar utan kort. Ingen startavgift och ingen bindningstid i
+            något av alternativen.
           </p>
         </div>
 
@@ -678,6 +601,8 @@ function Pricing() {
                     });
                   }}
                   className={`flex h-full flex-col border p-6 text-left transition md:p-8 ${
+                    p.key === "all" ? "order-first md:order-none" : ""
+                  } ${
                     active
                       ? "border-[color:var(--ink)] bg-white"
                       : "border-[color:var(--line)] bg-white/60 hover:border-[color:var(--ink)]/40"
@@ -710,34 +635,11 @@ function Pricing() {
             })}
           </div>
 
-          <div className="mx-auto mt-10 max-w-md">
+          <div className="mx-auto mt-10 w-fit max-w-full">
             <SignupCta location="pricing" plan={selectedPlan?.plan} />
             <p className="mt-4 text-center text-xs text-[color:var(--ink)]/55">
               Välj den del som passar verksamheten i dag och bygg vidare när behovet växer.
             </p>
-          </div>
-        </FadeUp>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- Final CTA ---------- */
-function FinalCTA() {
-  return (
-    <section
-      className="py-24 text-[color:var(--bg)] md:py-32"
-      style={{ background: "var(--forest)" }}
-    >
-      <div className="mx-auto max-w-2xl px-6 text-center">
-        <FadeUp>
-          <h2 className="text-white" style={{ fontSize: "clamp(2rem, 4.5vw, 3.25rem)" }}>
-            Din nästa gäst checkar in snart. Var redo.
-          </h2>
-        </FadeUp>
-        <FadeUp delay={0.1}>
-          <div className="mx-auto mt-8 max-w-md">
-            <SignupCta location="final" variant="dark" />
           </div>
         </FadeUp>
       </div>
@@ -787,11 +689,6 @@ function Footer() {
               >
                 Öppna produktdemon
               </Link>
-            </li>
-            <li>
-              <a href="#mallar" className="hover:text-white">
-                Gratis mallar
-              </a>
             </li>
             <li>
               <a href="#pris" className="hover:text-white">

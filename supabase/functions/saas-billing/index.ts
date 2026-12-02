@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { bookingPausedByBilling, checkoutTrialEnd } from "../_shared/billing-access.ts";
 import {
   createSaasCheckout,
   createSaasCustomer,
@@ -7,13 +8,15 @@ import {
   ensureSwedishVatRate,
   findOpenSaasCheckout,
   listOwnerSaasSubscriptions,
+  subscriptionPlan,
   subscriptionStripeDetails,
   type BillingInterval,
+  type BillingPlan,
   type SaasStripeSubscription,
 } from "../_shared/saas-stripe.ts";
 
 type Action = "status" | "checkout" | "portal";
-type Admin = ReturnType<typeof createClient>;
+type Admin = SupabaseClient;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,7 +48,11 @@ function safePublicAppUrl(value: string | undefined) {
   }
 }
 
-async function persistSubscription(admin: Admin, ownerId: string, subscription: SaasStripeSubscription) {
+async function persistSubscription(
+  admin: Admin,
+  ownerId: string,
+  subscription: SaasStripeSubscription,
+) {
   const details = subscriptionStripeDetails(subscription);
   if (!details.customerId) throw new Error("Stripe-abonnemanget saknar customer");
 
@@ -103,6 +110,7 @@ function publicSubscription(
     hasCustomer: Boolean(row.stripe_customer_id),
     hasSubscription: Boolean(row.stripe_subscription_id),
     planInterval: details?.planInterval ?? null,
+    plan: stripeSubscription ? subscriptionPlan(stripeSubscription) : null,
     unitAmount: details?.unitAmount ?? null,
     currency: details?.currency ?? "sek",
   };
@@ -130,7 +138,7 @@ Deno.serve(async (req) => {
   const user = userData?.user;
   if (userError || !user) return json({ error: "unauthorized" }, 401);
 
-  let body: { action?: Action; interval?: BillingInterval };
+  let body: { action?: Action; interval?: BillingInterval; plan?: BillingPlan };
   try {
     body = await req.json();
   } catch {
@@ -189,10 +197,26 @@ Deno.serve(async (req) => {
     }
   }
 
+  // The owner's place carries the free trial; a missing place simply has none.
+  const { data: place, error: trialError } = await admin
+    .from("properties")
+    .select("trial_ends_at")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (trialError && body.action === "checkout")
+    return json({ error: "billing_state_unavailable" }, 503);
+  const trialEndsAt = (place?.trial_ends_at as string | null | undefined) ?? null;
+
   if (body.action === "status") {
     return json({
       enabled: Boolean(stripeKey),
       subscription: publicSubscription(subscriptionState, stripeSubscription),
+      trialEndsAt,
+      bookingPaused:
+        Boolean(stripeKey) &&
+        bookingPausedByBilling(trialEndsAt, subscriptionState?.status ?? null),
     });
   }
 
@@ -200,6 +224,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "checkout") {
     const interval: BillingInterval = body.interval === "year" ? "year" : "month";
+    const plan: BillingPlan = body.plan === "booking" ? "booking" : "all";
     if (subscriptionState && existingSubscriptionStatuses.has(subscriptionState.status)) {
       return json({ error: "already_subscribed", status: subscriptionState.status }, 409);
     }
@@ -225,11 +250,14 @@ Deno.serve(async (req) => {
       if (upsertError) return json({ error: "billing_state_write_failed" }, 500);
     }
 
+    const trialEndUnix = checkoutTrialEnd(trialEndsAt);
     const openCheckout = await findOpenSaasCheckout({
       secretKey: stripeKey,
       customerId,
       ownerId: user.id,
       interval,
+      plan,
+      trialEndUnix,
     });
     if (openCheckout?.url) return json({ url: openCheckout.url, reused: true });
 
@@ -240,6 +268,9 @@ Deno.serve(async (req) => {
         customerId,
         ownerId: user.id,
         interval,
+        plan,
+        // Choosing a plan during the free trial keeps the remaining free days.
+        trialEndUnix,
         taxRateId,
         successUrl: `${publicAppUrl}/app/installningar?billing=success`,
         cancelUrl: `${publicAppUrl}/app/installningar?billing=cancelled`,

@@ -17,15 +17,15 @@ export const defaultAccounts = Object.fromEntries(
 
 const cp437 =
   "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ";
+// Control characters would break an SIE line, so each becomes a space.
+const withoutControlCharacters = (value: string) =>
+  Array.from(value, (char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127 ? " " : char;
+  }).join("");
+
 function quoted(value: string) {
-  return (
-    '"' +
-    value
-      .replace(/[\u0000-\u001f\u007f]/g, " ")
-      .replace(/\\/g, "/")
-      .replace(/"/g, "'") +
-    '"'
-  );
+  return '"' + withoutControlCharacters(value).replace(/\\/g, "/").replace(/"/g, "'") + '"';
 }
 
 export function bookkeepingSie(

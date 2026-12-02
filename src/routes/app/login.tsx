@@ -10,6 +10,9 @@ type LoginSearch = {
   next?: string;
 };
 
+/** Bump when the terms or the DPA change in substance; stored with each new account. */
+const TERMS_VERSION = "2026-12-01";
+
 export const Route = createFileRoute("/app/login")({
   component: LoginPage,
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
@@ -29,6 +32,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const next = safeReturnPath(search.next);
   useEffect(() => {
@@ -47,9 +51,28 @@ function LoginPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message);
     } else {
-      const { error } = await supabase.auth.signUp({ email, password });
+      if (!acceptedTerms) {
+        setError("Godkänn villkoren och personuppgiftsbiträdesavtalet för att skapa konto.");
+        setBusy(false);
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          // The confirmation link leads straight into the setup guide.
+          emailRedirectTo: `${window.location.origin}/app/onboarding`,
+          data: {
+            terms_accepted_at: new Date().toISOString(),
+            terms_version: TERMS_VERSION,
+          },
+        },
+      });
       if (error) setError(error.message);
-      else setNotice("Konto skapat. Bekräfta e-postadressen om det krävs och logga sedan in.");
+      else if (!data.session)
+        setNotice(
+          `Nästan klart! Vi har skickat ett mejl till ${email}. Klicka på länken i det, så fortsätter du med din anläggning.`,
+        );
     }
     setBusy(false);
   };
@@ -62,7 +85,9 @@ function LoginPage() {
             StayBoost
           </Link>
           <p className="mt-2 text-[14px] text-white/65">
-            {mode === "in" ? "Logga in till din anläggning" : "Skapa konto — igång på en kväll"}
+            {mode === "in"
+              ? "Logga in till din anläggning"
+              : "Prova gratis i 30 dagar – inget kort behövs"}
           </p>
         </div>
         <form onSubmit={submit} className="card-surface mt-8 space-y-4 p-6">
@@ -93,6 +118,28 @@ function LoginPage() {
               className="inp mt-1.5"
             />
           </label>
+          {mode === "up" && (
+            <label className="flex items-start gap-2.5 text-[13px] leading-snug text-[color:var(--ink)]/75">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--forest)]"
+              />
+              <span>
+                Jag godkänner{" "}
+                <a href="/villkor" target="_blank" rel="noreferrer" className="underline">
+                  villkoren
+                </a>{" "}
+                och{" "}
+                <a href="/dpa" target="_blank" rel="noreferrer" className="underline">
+                  personuppgiftsbiträdesavtalet
+                </a>{" "}
+                för min anläggning.
+              </span>
+            </label>
+          )}
           {error && (
             <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">{error}</p>
           )}
@@ -106,7 +153,7 @@ function LoginPage() {
             disabled={busy}
             className="btn-primary w-full justify-center !rounded-xl !py-3 text-[15px] disabled:opacity-50"
           >
-            {busy ? "Vänta…" : mode === "in" ? "Logga in" : "Skapa konto"}
+            {busy ? "Vänta…" : mode === "in" ? "Logga in" : "Skapa konto och börja"}
           </button>
           <button
             type="button"

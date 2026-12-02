@@ -11,6 +11,8 @@ import { suggestedVatNumber } from "../../../supabase/functions/_shared/receipt"
 import { projectUnitContent } from "../../../supabase/functions/_shared/unit-content";
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { BookingSettings } from "@/components/app/BookingSettings";
+import { SubscriptionCard } from "@/components/app/SubscriptionCard";
+import { StripeConnectCard } from "@/components/app/StripeConnectCard";
 import { AdminHistory } from "@/components/app/AdminHistory";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
 import { createFileRoute } from "@tanstack/react-router";
@@ -176,6 +178,9 @@ function SettingsPage() {
           All information här används i bokningsmotorn, gästsidan och automatiska utskick.
         </p>
       </div>
+
+      <SubscriptionCard />
+      <StripeConnectCard propertyId={property.id} />
 
       {actionError && (
         <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700">

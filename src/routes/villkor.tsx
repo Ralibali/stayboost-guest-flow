@@ -24,7 +24,7 @@ export const Route = createFileRoute("/villkor")({
 
 function Terms() {
   return (
-    <LegalLayout title="Användarvillkor" updated="31 augusti 2026">
+    <LegalLayout title="Användarvillkor" updated="1 december 2026">
       <p>
         Dessa villkor gäller när <strong>Aurora Media AB</strong> (”StayBoost”) tillhandahåller
         tjänsten StayBoost till dig som kund. Genom att skapa konto eller använda tjänsten godkänner
@@ -47,15 +47,27 @@ function Terms() {
 
       <h2>3. Abonnemang</h2>
       <p>
-        Tjänsten abonneras månadsvis till aktuellt listpris (f.n. 449 kr/mån exkl. moms).
-        Abonnemanget löper utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
+        En ny anläggning provar StayBoost gratis i 30 dagar utan att lämna kortuppgifter. Väljer du
+        inte ett abonnemang innan provperioden tar slut pausas bokningssidan, så att inga nya
+        bokningar kommer in. Dina uppgifter och befintliga bokningar finns kvar.
+      </p>
+      <p>
+        Tjänsten abonneras till aktuellt listpris, f.n. Bokningssystem 449 kr/mån och Allt i ett 499
+        kr/mån exkl. moms, eller årsvis med två månader gratis. Väljer du ett abonnemang under
+        provperioden drar vi den första betalningen när provperioden är slut. Abonnemanget löper
+        utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
       </p>
 
       <h2>4. Pris och betalning</h2>
       <ul>
-        <li>Priser anges exklusive moms i SEK och löper månadsvis om inget annat avtalats.</li>
+        <li>Priser anges exklusive moms i SEK och löper per månad eller år, efter ditt val.</li>
         <li>Betalning sker i förskott via kort eller faktura (14 dagars netto).</li>
         <li>Sms ingår i abonnemangsavgiften och debiteras inte separat.</li>
+        <li>
+          Kopplar du ditt eget Stripe-konto betalar gästerna med kort direkt till det kontot.
+          Stripes villkor och avgifter gäller mellan dig och Stripe, och pengarna passerar aldrig
+          StayBoost.
+        </li>
         <li>
           Vid utebliven betalning har vi rätt att pausa tjänsten efter påminnelse. Dröjsmålsränta
           enligt räntelagen (referensränta + 8 %).

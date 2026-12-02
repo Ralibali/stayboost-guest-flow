@@ -33,7 +33,7 @@ describe("page-specific structured data", () => {
     const data = [...inheritedData(), ...scripts.map((match) => JSON.parse(match[1]))];
     const faqs = data.filter((item) => item["@type"] === "FAQPage");
     expect(faqs).toHaveLength(1);
-    expect(faqs[0].mainEntity).toHaveLength(9);
+    expect(faqs[0].mainEntity).toHaveLength(10);
     const visibleHtml = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
     for (const question of faqs[0].mainEntity) {
       expect(visibleHtml).toContain(question.name);

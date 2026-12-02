@@ -1,4 +1,5 @@
 import { stripeConfigForProperty } from "../_shared/stripe-config.ts";
+import { bookingPausedByBilling, trialEnded } from "../_shared/billing-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   nightsBetween,
@@ -85,6 +86,51 @@ Deno.serve(async (req) => {
       return false;
     }
   };
+  // A place whose free trial has ended without a paying plan takes no new
+  // bookings. A failed read never closes the booking page, and neither does
+  // a setup without Stripe, where the owner would have no way to pay. The
+  // trial is read on its own, so a database without the trial column yet
+  // still takes bookings.
+  const billingPaused = async (propertyId: string) => {
+    if (!Deno.env.get("STRIPE_SECRET_KEY")) return false;
+    try {
+      const { data: place, error: placeError } = await admin
+        .from("properties")
+        .select("owner_id, trial_ends_at")
+        .eq("id", propertyId)
+        .maybeSingle();
+      if (placeError || !place?.owner_id || !trialEnded(place.trial_ends_at)) return false;
+      const { data, error } = await admin
+        .from("account_subscriptions")
+        .select("status")
+        .eq("owner_id", place.owner_id)
+        .maybeSingle();
+      if (error) return false;
+      return bookingPausedByBilling(place.trial_ends_at, data?.status ?? null);
+    } catch {
+      return false;
+    }
+  };
+  // A place that has connected its own Stripe account (Stripe Connect) is paid
+  // straight into it. Otherwise only the one place set up with StayBoost's own
+  // account takes cards. Read on its own, so a database without Connect works.
+  const guestStripe = async (propertyId: string) => {
+    const env = (name: string) => Deno.env.get(name);
+    try {
+      const { data, error } = await admin
+        .from("stripe_accounts")
+        .select("stripe_account_id, livemode, charges_enabled")
+        .eq("property_id", propertyId)
+        .maybeSingle();
+      if (!error && data?.charges_enabled) {
+        const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
+        if (connected && connected.livemode === data.livemode) return connected;
+      }
+    } catch {
+      /* StayBoost's own account below. */
+    }
+    return stripeConfigForProperty(propertyId, env);
+  };
   const loadIcalSources = (propertyId: string) =>
     collectPages<IcalFreshnessSource>((from, to) =>
       admin
@@ -148,6 +194,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
     if (!property) return json({ error: "not_found" }, 404);
+    const bookingOpen = property.booking_enabled && !(await billingPaused(property.id));
     const contact = {
       name: property.name,
       contactEmail: property.contact_email ?? null,
@@ -156,19 +203,17 @@ Deno.serve(async (req) => {
     };
     const publicProperty = {
       ...contact,
-      bookingEnabled: property.booking_enabled,
+      bookingEnabled: bookingOpen,
       maxStay: property.max_stay,
       bookingTermsUrl: sanitizedHttpsUrl(property.booking_terms_url),
       slug: property.slug,
       checkinTime: property.checkin_time,
       checkoutTime: property.checkout_time,
-      swishNumber: property.booking_enabled ? property.swish_number : null,
+      swishNumber: bookingOpen ? property.swish_number : null,
       swishHoldMinutes: property.swish_hold_minutes,
-      stripeAvailable:
-        property.booking_enabled &&
-        Boolean(stripeConfigForProperty(property.id, (name) => Deno.env.get(name))),
+      stripeAvailable: bookingOpen && Boolean(await guestStripe(property.id)),
     };
-    if (!property.booking_enabled) {
+    if (!bookingOpen) {
       return json({ property: publicProperty, units: [], addons: [] });
     }
     const { data: unmapped, error: channelError } = await admin
@@ -438,7 +483,8 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (propertyError) return json({ error: "booking_unavailable" }, 503);
     if (!property) return json({ error: "not_found" }, 404);
-    if (!property.booking_enabled) return json({ error: "booking_paused" }, 409);
+    if (!property.booking_enabled || (await billingPaused(property.id)))
+      return json({ error: "booking_paused" }, 409);
     const { data: unmapped, error: channelError } = await admin
       .from("channel_booking_revisions")
       .select("revision_id")
@@ -588,8 +634,9 @@ Deno.serve(async (req) => {
     }
 
     const requested = String(body?.paymentMethod ?? "");
-    const stripeConfig = stripeConfigForProperty(property.id, (name) => Deno.env.get(name));
+    const stripeConfig = await guestStripe(property.id);
     const stripeKey = stripeConfig?.secretKey ?? "";
+    const stripeAccount = stripeConfig?.stripeAccount ?? null;
     const stripeOk = stripeConfig !== null;
     const swishOk = Boolean(property.swish_number);
     let paymentMethod: "none" | "swish" | "stripe" = "none";
@@ -698,6 +745,11 @@ Deno.serve(async (req) => {
         payment_amount: grandTotal,
         payment_expires_at: paymentExpiresAt,
         ...(takesPayment ? { payment_status: "pending", payment_ref: paymentRef } : {}),
+        // Only set for a place's own Stripe account, so a database without
+        // the column still takes every other booking.
+        ...(paymentMethod === "stripe" && stripeAccount
+          ? { stripe_account_id: stripeAccount }
+          : {}),
       })
       .select("id, guest_token")
       .single();
@@ -743,6 +795,9 @@ Deno.serve(async (req) => {
         const appBase = appBaseUrl(Deno.env.get("PUBLIC_APP_URL"));
         const glamping = slug === "anlaggning-c96440";
         const sitePrefix = language === "en" || language === "de" ? "/" + language : "";
+        // The goglampingsweden.se frame asks for this when the site can show the
+        // paid booking; the frame keeps the guest token, so the address has none.
+        const backToSite = glamping && body?.returnTo === "goglamping";
         const formatDate = (date: string) =>
           new Intl.DateTimeFormat(language, {
             day: "numeric",
@@ -754,12 +809,15 @@ Deno.serve(async (req) => {
           locale: language === "no" ? "nb" : language,
           ...(glamping && { displayName: "Bergs Slussar Glamping" }),
           secretKey: stripeKey,
+          stripeAccount,
           paymentMethodConfiguration: stripeConfig?.paymentMethodConfiguration,
           amountSek: grandTotal,
           description: `${unit.name} · ${formatDate(checkin)} – ${formatDate(checkout)}`,
           paymentRef,
           bookingId: booking.id,
-          successUrl: `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
+          successUrl: backToSite
+            ? `https://goglampingsweden.se${sitePrefix}/boka?payment=paid#boka`
+            : `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
           cancelUrl: glamping
             ? `https://goglampingsweden.se${sitePrefix}/boka?payment=cancelled#boka`
             : `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,
@@ -804,7 +862,7 @@ Deno.serve(async (req) => {
         // så en orphaned Checkout URL aldrig kan sälja samma datum parallellt.
         if (createdSessionId) {
           try {
-            await expireCheckoutSession(stripeKey, createdSessionId);
+            await expireCheckoutSession(stripeKey, createdSessionId, stripeAccount);
             await admin
               .from("bookings")
               .delete()
