@@ -97,6 +97,7 @@ export function AppShell({
                     <Link
                       key={item.to}
                       to={item.to}
+                      activeOptions={{ exact: item.to === "/app" }}
                       className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${active ? "bg-white text-[#173c2b] shadow-sm" : "text-white/65 hover:bg-white/[0.07] hover:text-white"}`}
                     >
                       <span className="flex-1">{item.label}</span>
@@ -195,6 +196,7 @@ export function AppShell({
                     <Link
                       key={item.to}
                       to={item.to}
+                      activeOptions={{ exact: item.to === "/app" }}
                       onClick={() => setMenuOpen(false)}
                       className={`flex min-h-11 items-center gap-3 bg-card px-4 py-3 text-xs font-semibold ${active ? "text-forest" : "text-ink/60"}`}
                     >
@@ -228,6 +230,7 @@ export function AppShell({
               <Link
                 key={item.to}
                 to={item.to}
+                activeOptions={{ exact: item.to === "/app" }}
                 className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-md text-[12px] font-semibold ${active ? "bg-forest/8 text-forest" : "text-ink/70"}`}
               >
                 <span>{item.label}</span>
@@ -247,7 +250,7 @@ export function AppShell({
         </nav>
 
         {propertyName && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-4 py-2 sm:px-8 lg:sticky lg:top-0 lg:z-30">
+          <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-4 py-2 sm:px-8 lg:top-0">
             <form
               role="search"
               className="flex min-w-0 flex-1 items-center gap-2"
@@ -273,15 +276,13 @@ export function AppShell({
                 Sök
               </button>
             </form>
-            {!pathname.startsWith("/app/bokningar") && (
-              <Link
-                to="/app/bokningar"
-                search={{ create: true }}
-                className="inline-flex min-h-11 items-center rounded-md bg-forest px-3 text-sm font-semibold text-white"
-              >
-                Ny bokning
-              </Link>
-            )}
+            <Link
+              to="/app/bokningar"
+              search={{ create: true }}
+              className="inline-flex min-h-11 items-center rounded-md bg-forest px-3 text-sm font-semibold text-white"
+            >
+              Ny bokning
+            </Link>
           </div>
         )}
         <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-5 sm:px-6 sm:py-8 lg:px-8 xl:px-10">

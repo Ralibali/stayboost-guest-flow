@@ -199,7 +199,7 @@ function SettingsPage() {
 
       <nav
         aria-label="Delar av inställningar"
-        className="settings-nav sticky top-16 z-20 flex gap-1 overflow-x-auto border-y border-line bg-[#f8f7f3] py-1 lg:top-[61px]"
+        className="settings-nav sticky top-[125px] z-20 flex gap-1 overflow-x-auto border-y border-line bg-[#f8f7f3] py-1 lg:top-[61px]"
       >
         {[
           ["anlaggning", "Anläggning"],
@@ -252,7 +252,7 @@ function SettingsPage() {
               aria-label="Incheckning från, timmar och minuter"
               maxLength={5}
               placeholder="15:00"
-              value={form.checkin_time.slice(0, 5)}
+              value={(form.checkin_time ?? "").slice(0, 5)}
               onChange={set("checkin_time")}
               className="inp"
             />
@@ -263,7 +263,7 @@ function SettingsPage() {
               aria-label="Utcheckning senast, timmar och minuter"
               maxLength={5}
               placeholder="11:00"
-              value={form.checkout_time.slice(0, 5)}
+              value={(form.checkout_time ?? "").slice(0, 5)}
               onChange={set("checkout_time")}
               className="inp"
             />

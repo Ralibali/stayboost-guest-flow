@@ -114,7 +114,7 @@ function CalendarPage() {
   if (!property) return null;
   return (
     <div className="mx-auto max-w-5xl space-y-5" data-private="true">
-      <div className="sticky top-16 z-10 flex flex-wrap items-end justify-between gap-3 border-b border-line bg-[#f8f7f3] py-2 lg:top-[61px]">
+      <div className="sticky top-[125px] z-10 flex flex-wrap items-end justify-between gap-3 border-b border-line bg-[#f8f7f3] py-2 lg:top-[61px]">
         <div>
           <h1 className="font-[Fraunces] text-3xl font-semibold">Kalender</h1>
           <p className="mt-1 text-sm text-black/60">

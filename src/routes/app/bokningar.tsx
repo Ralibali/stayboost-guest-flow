@@ -39,7 +39,6 @@ import {
   AlertTriangle,
   Ban,
   CalendarClock,
-  CalendarPlus,
   Check,
   ChevronDown,
   Copy,
@@ -133,6 +132,7 @@ type View = "upcoming" | "attention" | "history";
 
 function BookingsPage() {
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const session = useSession();
   const { property, units } = useProperty(session);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -273,6 +273,12 @@ function BookingsPage() {
   useEffect(() => {
     if (search.create) setModalOpen(true);
   }, [search.create, search.unitId, search.checkin, search.checkout]);
+
+  const closeNewBooking = () => {
+    setModalOpen(false);
+    if (search.create)
+      void navigate({ search: search.booking ? { booking: search.booking } : {}, replace: true });
+  };
 
   const paidUpcoming = upcoming
     .filter((b) => !isSirvoyCalendarBooking(b) && b.payment_status === "paid")
@@ -427,12 +433,6 @@ function BookingsPage() {
             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.09] bg-white px-3.5 text-[12px] font-bold text-[color:var(--ink)]/60 shadow-sm transition hover:border-black/20 disabled:opacity-35"
           >
             <Download size={15} /> <span className="hidden sm:inline">Exportera</span>
-          </button>
-          <button
-            onClick={() => setModalOpen(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173c2b] px-4 text-[13px] font-bold text-white shadow-[0_8px_22px_rgba(23,60,43,0.18)] transition hover:-translate-y-0.5"
-          >
-            <CalendarPlus size={15} /> Ny bokning
           </button>
         </div>
       </div>
@@ -605,9 +605,9 @@ function BookingsPage() {
           initialCheckout={search.checkout}
           units={units.filter((u) => u.active)}
           bookings={bookings}
-          onClose={() => setModalOpen(false)}
+          onClose={closeNewBooking}
           onCreated={() => {
-            setModalOpen(false);
+            closeNewBooking();
             load();
           }}
         />
