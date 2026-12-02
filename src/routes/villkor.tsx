@@ -64,6 +64,11 @@ function Terms() {
         <li>Betalning sker i förskott via kort eller faktura (14 dagars netto).</li>
         <li>Sms ingår i abonnemangsavgiften och debiteras inte separat.</li>
         <li>
+          Kopplar du ditt eget Stripe-konto betalar gästerna med kort direkt till det kontot.
+          Stripes villkor och avgifter gäller mellan dig och Stripe, och pengarna passerar aldrig
+          StayBoost.
+        </li>
+        <li>
           Vid utebliven betalning har vi rätt att pausa tjänsten efter påminnelse. Dröjsmålsränta
           enligt räntelagen (referensränta + 8 %).
         </li>

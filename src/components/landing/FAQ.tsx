@@ -23,6 +23,10 @@ const ITEMS = [
     a: "Självklart. Mallarna är en start — varje meddelande går att redigera, och du kan bygga egna flöden med dina egna ord.",
   },
   {
+    q: "Hur får jag betalt när gästen betalar med kort?",
+    a: "Du kopplar ditt eget Stripe-konto i StayBoost. Gästens kortbetalning går direkt dit och vidare till din bank, så pengarna passerar aldrig StayBoost. Swish går också bra.",
+  },
+  {
     q: "Kostar sms extra?",
     a: "Sms ingår och kostar inget extra per skickat meddelande.",
   },
