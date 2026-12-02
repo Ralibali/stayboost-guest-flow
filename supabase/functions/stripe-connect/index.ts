@@ -133,11 +133,20 @@ Deno.serve(async (req) => {
         payouts_enabled: state.payoutsEnabled,
         connected_via: "oauth",
       };
+      // Never replace the account that receives payments for this property.
+      // An insert makes this true even if two onboarding flows finish together.
       const { error: saveError } = await admin
         .from("stripe_accounts")
-        .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "property_id" });
-      // The account already takes payments for another place.
-      if (saveError?.code === "23505") return json({ error: "account_in_use" }, 409);
+        .insert({ ...row, updated_at: new Date().toISOString() });
+      if (saveError?.code === "23505") {
+        const { data: existing, error } = await admin
+          .from("stripe_accounts")
+          .select("property_id")
+          .eq("property_id", place.id)
+          .maybeSingle();
+        if (error) return json({ error: "database_unavailable" }, 503);
+        return json({ error: existing ? "property_already_connected" : "account_in_use" }, 409);
+      }
       if (saveError) return json({ error: "database_unavailable" }, 503);
       return json({ ok: true, account: publicAccount(row) });
     } catch (error) {
@@ -204,6 +213,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "link") {
     if (!clientId) return json({ error: "connect_not_configured" }, 503);
+    if (row) return json({ error: "property_already_connected" }, 409);
     let redirectUri: string;
     try {
       const supabaseUrl = new URL(Deno.env.get("SUPABASE_URL") ?? "");
@@ -240,19 +250,32 @@ Deno.serve(async (req) => {
         email: user.email ?? null,
         businessName: property.name,
       });
-      const { error: saveError } = await admin.from("stripe_accounts").upsert(
-        {
-          property_id: property.id,
-          stripe_account_id: created.stripeAccountId,
-          livemode: connect.livemode,
-          charges_enabled: created.chargesEnabled,
-          details_submitted: created.detailsSubmitted,
-          payouts_enabled: created.payoutsEnabled,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "property_id" },
-      );
-      if (saveError) throw new Error(saveError.message);
+      const { error: saveError } = await admin.from("stripe_accounts").insert({
+        property_id: property.id,
+        stripe_account_id: created.stripeAccountId,
+        livemode: connect.livemode,
+        charges_enabled: created.chargesEnabled,
+        details_submitted: created.detailsSubmitted,
+        payouts_enabled: created.payoutsEnabled,
+        updated_at: new Date().toISOString(),
+      });
+      if (saveError?.code === "23505") {
+        const { data: existing, error } = await admin
+          .from("stripe_accounts")
+          .select("*")
+          .eq("property_id", property.id)
+          .maybeSingle();
+        if (error) return json({ error: "database_unavailable" }, 503);
+        if (
+          !existing ||
+          existing.stripe_account_id !== created.stripeAccountId ||
+          existing.livemode !== connect.livemode ||
+          existing.connected_via === "oauth"
+        )
+          return json({ error: "property_already_connected" }, 409);
+      } else if (saveError) {
+        throw new Error(saveError.message);
+      }
       accountId = created.stripeAccountId;
     }
     const appUrl = publicAppUrl(Deno.env.get("PUBLIC_APP_URL"));

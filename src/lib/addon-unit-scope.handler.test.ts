@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../../supabase/functions/_shared/booking-form";
 import { icalUnitFresh } from "../../supabase/functions/_shared/ical-freshness";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import { readFileSync } from "node:fs";
@@ -177,6 +178,8 @@ function fixture(
     expireCheckoutSession: vi.fn(),
     appBaseUrl,
     normalizeGuestPhone,
+    bookingForm,
+    readGuestFields,
     stockholmDay,
     ...discount,
     collectPages,
@@ -227,6 +230,13 @@ function fixture(
             guests: 2,
             guest_name: "Synthetic Guest",
             guest_email: "guest@example.test",
+            address: {
+              street: "Testvägen 1",
+              postal: "582 20",
+              city: "Linköping",
+              country: "Sverige",
+            },
+            guest_phone: "+46701234567",
             termsAccepted: true,
             paymentMethod: "stripe",
             addons: [{ id: "pet", quantity: 1 }],
@@ -529,4 +539,62 @@ it("keeps the guest page as the paid address outside the glamping frame", async 
     const params = f.createCheckoutSession.mock.calls[0][0];
     expect(String(params.successUrl)).toMatch(/\/g\/token\?paid=1&lang=sv$/);
   }
+});
+
+it("requires every guest address component by default before creating a reservation", async () => {
+  const f = fixture();
+  const offer = await (await f.get()).json();
+  expect(Object.values(offer.property.bookingForm.fields)).toEqual(Array(7).fill("required"));
+  const rejected = await f.post("tent3", {
+    address: { street: "Main Street", city: "Town", country: "SE" },
+  });
+  expect(rejected.status).toBe(400);
+  expect(await rejected.json()).toMatchObject({ error: "guest_field_required", field: "postal" });
+  expect(f.tables.bookings).toHaveLength(0);
+  expect(f.createCheckoutSession).not.toHaveBeenCalled();
+});
+
+it("enforces the property's current questions, ignores hidden fields and preserves the booked wording", async () => {
+  const f = fixture();
+  f.tables.properties[0].booking_form = {
+    fields: {
+      name: "hidden",
+      email: "hidden",
+      phone: "optional",
+      street: "hidden",
+      postal: "optional",
+      city: "hidden",
+      country: "hidden",
+    },
+    questions: [{ id: "arrival", label: "Ankomsttid?", required: true }],
+  };
+  const args = { guest_phone: "", address: { street: "hidden", postal: "582 20" } };
+  const missing = await f.post("tent3", args);
+  expect(missing.status).toBe(400);
+  expect(await missing.json()).toEqual({ error: "guest_field_required", field: "arrival" });
+  expect(f.tables.bookings).toHaveLength(0);
+  const response = await f.post("tent3", {
+    ...args,
+    answers: { arrival: " 16:00 ", other: "ignored" },
+  });
+  expect(response.status).toBe(200);
+  expect(f.tables.bookings[0]).toMatchObject({
+    guest_email: null,
+    guest_name: null,
+    guest_phone: null,
+    guest_address: "582 20",
+    form_answers: [{ id: "arrival", label: "Ankomsttid?", value: "16:00" }],
+  });
+});
+
+it("requires a phone for manual Swish even if the owner hides phone", async () => {
+  const f = fixture();
+  Object.assign(f.tables.properties[0], {
+    booking_form: { fields: { phone: "hidden" } },
+    swish_number: "1234567890",
+  });
+  const result = await f.post("tent3", { guest_phone: "", paymentMethod: "swish" });
+  expect(result.status).toBe(400);
+  expect(await result.json()).toEqual({ error: "phone_required_for_swish" });
+  expect(f.tables.bookings).toHaveLength(0);
 });

@@ -46,13 +46,24 @@ function memoryDb(seed: Record<string, Row[]>, user: { id: string; email: string
     from(table: string) {
       const rows = (tables[table] ??= []);
       const tests: Array<(row: Row) => boolean> = [];
-      let operation: "select" | "update" | "insert" | "upsert" = "select";
+      let operation: "select" | "update" | "insert" = "select";
       let values: Row = {};
-      let conflictKey = "";
       const execute = () => {
         if (operation === "insert") {
           if (table === "stripe_oauth_requests" && rows.some((row) => row.state === values.state))
             return { data: null, error: { code: "23505", message: "duplicate" } };
+          if (table === "stripe_accounts") {
+            if (
+              rows.some(
+                (row) =>
+                  row.property_id === values.property_id ||
+                  row.stripe_account_id === values.stripe_account_id,
+              )
+            )
+              return { data: null, error: { code: "23505", message: "duplicate account" } };
+            rows.push({ ...values });
+            return { data: null, error: null };
+          }
           rows.push({
             id: `request-${rows.length + 1}`,
             created_at: new Date().toISOString(),
@@ -61,21 +72,6 @@ function memoryDb(seed: Record<string, Row[]>, user: { id: string; email: string
             finished_at: null,
             ...values,
           });
-          return { data: null, error: null };
-        }
-        if (operation === "upsert") {
-          if (
-            table === "stripe_accounts" &&
-            rows.some(
-              (row) =>
-                row.stripe_account_id === values.stripe_account_id &&
-                row.property_id !== values.property_id,
-            )
-          )
-            return { data: null, error: { code: "23505", message: "duplicate account" } };
-          const existing = rows.find((row) => row[conflictKey] === values[conflictKey]);
-          if (existing) Object.assign(existing, values);
-          else rows.push({ ...values });
           return { data: null, error: null };
         }
         const matches = rows.filter((row) => tests.every((test) => test(row)));
@@ -95,12 +91,6 @@ function memoryDb(seed: Record<string, Row[]>, user: { id: string; email: string
         ),
         update: (patch: Row) => ((operation = "update"), (values = patch), query),
         insert: (row: Row) => ((operation = "insert"), (values = row), query),
-        upsert: (row: Row, options: { onConflict: string }) => (
-          (operation = "upsert"),
-          (values = row),
-          (conflictKey = options.onConflict),
-          query
-        ),
         maybeSingle: async () => execute(),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(execute()).then(resolve),
       };
@@ -389,6 +379,54 @@ describe("saving the linked account", () => {
     const response = await connectFunction(db)(post({ action: "finish", token: TOKEN }));
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "account_in_use" });
+  });
+
+  it("rejects a second link without changing the existing payment account", async () => {
+    const existing = {
+      property_id: PLACE,
+      stripe_account_id: "acct_Existing123",
+      livemode: false,
+      charges_enabled: true,
+      connected_via: "created",
+    };
+    const db = memoryDb(
+      { properties: places, stripe_oauth_requests: [returned()], stripe_accounts: [existing] },
+      { id: OWNER, email: "owner@example.test" },
+    );
+    vi.stubGlobal("fetch", stripeAccount());
+    const handler = connectFunction(db);
+    const start = await handler(post({ action: "link", propertyId: PLACE }));
+    expect(start.status).toBe(409);
+    expect(await start.json()).toEqual({ error: "property_already_connected" });
+    const finish = await handler(post({ action: "finish", token: TOKEN }));
+    expect(finish.status).toBe(409);
+    expect(await finish.json()).toEqual({ error: "property_already_connected" });
+    expect(db.tables.stripe_accounts).toEqual([existing]);
+    expect(db.tables.stripe_oauth_requests).toHaveLength(1);
+  });
+
+  it("preserves an OAuth connection completed while new-account onboarding was in progress", async () => {
+    const existing = {
+      property_id: PLACE,
+      stripe_account_id: "acct_Linked123",
+      livemode: false,
+      charges_enabled: true,
+      connected_via: "oauth",
+    };
+    const db = memoryDb(
+      { properties: places, stripe_oauth_requests: [], stripe_accounts: [] },
+      { id: OWNER, email: "owner@example.test" },
+    );
+    const fetch = vi.fn(async () => {
+      db.tables.stripe_accounts.push(existing);
+      return Response.json({ id: ACCOUNT });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await connectFunction(db)(post({ action: "onboard", propertyId: PLACE }));
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "property_already_connected" });
+    expect(db.tables.stripe_accounts).toEqual([existing]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("starts a link only for the owner's own place, and only with a client id", async () => {

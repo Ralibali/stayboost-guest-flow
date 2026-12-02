@@ -38,11 +38,12 @@ export function readStripeConnectStatus(value: unknown): StripeConnectStatus | n
 }
 
 /** What happened when the owner came back from linking an existing account. */
-export type LinkOutcome = "linked" | "in_use" | "expired" | "failed";
+export type LinkOutcome = "linked" | "in_use" | "already_connected" | "expired" | "failed";
 
 export function linkOutcome(error: string | null | undefined, ok: boolean): LinkOutcome {
   if (ok) return "linked";
   if (error === "account_in_use") return "in_use";
+  if (error === "property_already_connected") return "already_connected";
   if (error === "link_expired") return "expired";
   return "failed";
 }
@@ -86,6 +87,7 @@ const RETURN_NOTES: Record<string, string> = {
 };
 const LINK_NOTES: Record<Exclude<LinkOutcome, "linked">, string> = {
   in_use: "Det Stripe-kontot tar redan emot betalningar för en annan anläggning i StayBoost.",
+  already_connected: "Anläggningen har redan ett Stripe-konto. Det kontot har inte ändrats.",
   expired: "Kopplingen hann gå ut. Försök igen.",
   failed: "Kunde inte koppla kontot. Försök igen om en stund.",
 };

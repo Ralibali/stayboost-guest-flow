@@ -65,6 +65,7 @@ export type BookingContactInfo = {
 
 export type EngineData = {
   property: BookingContactInfo & {
+    bookingForm?: unknown;
     bookingEnabled: boolean;
     maxStay: number;
     bookingTermsUrl?: string | null;
