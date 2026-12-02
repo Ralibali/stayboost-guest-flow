@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import {
   billingSituation,
   dayLabel,
+  INTRO_LABEL,
   openBilling,
   PLAN_NAMES,
   PORTAL_STATUSES,
   priceLabel,
   shortDate,
   statusLabel,
+  subscriptionPriceLabel,
   useBillingStatus,
   type BillingPlan,
   type PlanInterval,
@@ -124,10 +126,9 @@ export function SubscriptionCard() {
         </p>
       ) : hasPortal && subscription ? (
         <div className="mt-5">
-          {subscription.plan && subscription.planInterval ? (
+          {subscription.plan && subscriptionPriceLabel(subscription) ? (
             <p className="text-[15px] font-semibold">
-              {PLAN_NAMES[subscription.plan]} ·{" "}
-              {priceLabel(subscription.plan, subscription.planInterval)}
+              {PLAN_NAMES[subscription.plan]} · {subscriptionPriceLabel(subscription)}
             </p>
           ) : null}
           <p className="mt-1 text-sm text-[color:var(--ink)]/65">
@@ -209,6 +210,13 @@ export function SubscriptionCard() {
                   <p className="mt-1 font-[Fraunces] text-2xl font-semibold">
                     {priceLabel(plan.key, billingInterval)}
                   </p>
+                  {plan.key === "booking" &&
+                  billingInterval === "month" &&
+                  status.introAvailable ? (
+                    <p className="mt-1.5 w-fit rounded-full bg-[color:var(--brass)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[color:var(--ink)]">
+                      {INTRO_LABEL}
+                    </p>
+                  ) : null}
                   <p className="mt-2 flex-1 text-sm text-[color:var(--ink)]/65">{plan.blurb}</p>
                   <button
                     type="button"

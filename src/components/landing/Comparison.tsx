@@ -90,8 +90,8 @@ export function Comparison() {
           </p>
           <p className="mt-5 text-[0.975rem] font-semibold leading-relaxed text-[color:var(--ink)] sm:text-base">
             Välj enbart merförsäljning för 2 procent per genomförd transaktion, bokningssystemet för
-            449 kronor i månaden eller allt i ett för 499 kronor i månaden.{" "}
-            <span className="text-[color:var(--brass)]">Ingen bindningstid.</span>
+            199 kronor i månaden (99 kronor första månaden) eller allt i ett för 499 kronor i
+            månaden. <span className="text-[color:var(--brass)]">Ingen bindningstid.</span>
           </p>
         </div>
 
@@ -132,7 +132,7 @@ export function Comparison() {
                 <td className="p-2 font-bold sm:p-4">Pris</td>
                 <td className="bg-[color:var(--forest)]/[0.04] p-2 text-center sm:p-4">
                   <span className="font-[Fraunces] text-base font-semibold text-[color:var(--forest)] sm:text-lg">
-                    Från 2 % eller 449 kr/mån
+                    Från 2 % eller 199 kr/mån
                   </span>
                 </td>
                 <td className="p-2 text-center text-[color:var(--ink)]/55 sm:p-4">

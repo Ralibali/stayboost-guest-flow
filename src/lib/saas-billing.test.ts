@@ -24,8 +24,9 @@ describe("StayBoost SaaS billing activation", () => {
   it("activates the published monthly and annual prices with Swedish VAT on top", () => {
     expect(endpoint).not.toContain("SAAS_BILLING_ENABLED");
     expect(endpoint).not.toContain("STAYBOOST_STRIPE_PRICE_MONTHLY");
-    expect(stripe).toContain("STAYBOOST_MONTHLY_ORE = 44_900");
-    expect(stripe).toContain("STAYBOOST_ANNUAL_ORE = 449_000");
+    expect(stripe).toContain("STAYBOOST_MONTHLY_ORE = 19_900");
+    expect(stripe).toContain("STAYBOOST_ANNUAL_ORE = 199_000");
+    expect(stripe).toContain("STAYBOOST_INTRO_MONTHLY_ORE = 9_900");
     expect(stripe).toContain('body.set("mode", "subscription")');
     expect(stripe).toContain(
       'body.set("line_items[0][price_data][recurring][interval]", params.interval)',

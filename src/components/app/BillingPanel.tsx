@@ -5,8 +5,8 @@ import {
   dayLabel,
   PLAN_NAMES,
   PORTAL_STATUSES,
-  priceLabel,
   statusLabel,
+  subscriptionPriceLabel,
   useBillingStatus,
 } from "@/lib/billing-status";
 
@@ -18,10 +18,9 @@ export function BillingPanel() {
   const situation = billingSituation(status);
   const subscription = status.subscription;
   const live = PORTAL_STATUSES.has(subscription?.status ?? "");
+  const price = live && subscription ? subscriptionPriceLabel(subscription) : null;
   const plan =
-    live && subscription?.plan && subscription.planInterval
-      ? `${PLAN_NAMES[subscription.plan]} · ${priceLabel(subscription.plan, subscription.planInterval)}`
-      : "Abonnemang";
+    subscription?.plan && price ? `${PLAN_NAMES[subscription.plan]} · ${price}` : "Abonnemang";
   const line =
     situation.kind === "paused"
       ? "Bokningssidan är pausad"

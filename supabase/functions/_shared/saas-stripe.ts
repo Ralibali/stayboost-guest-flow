@@ -3,12 +3,20 @@ export type BillingInterval = "month" | "year";
 export type BillingPlan = "booking" | "all";
 
 // Bokningssystem
-export const STAYBOOST_MONTHLY_ORE = 44_900;
-export const STAYBOOST_ANNUAL_ORE = 449_000;
+export const STAYBOOST_MONTHLY_ORE = 19_900;
+export const STAYBOOST_ANNUAL_ORE = 199_000;
+/** A new customer's first paid month of Bokningssystem. */
+export const STAYBOOST_INTRO_MONTHLY_ORE = 9_900;
+/** Marks a subscription still on the first-month price, in Stripe metadata `intro`. */
+export const STAYBOOST_INTRO = "booking_99";
 // Allt i ett: bokning och merförsäljning utan avgift per köp
 export const STAYBOOST_ALL_MONTHLY_ORE = 49_900;
 export const STAYBOOST_ALL_ANNUAL_ORE = 499_000;
 export const STAYBOOST_CURRENCY = "sek";
+/** Bokningssystem's earlier price; subscriptions started on it keep working. */
+const LEGACY_BOOKING_ORE: Record<BillingInterval, number> = { month: 44_900, year: 449_000 };
+/** Changes with the prices, so a checkout opened at an older price is never reused. */
+export const STAYBOOST_PRICE_VERSION = "2026-12-02";
 
 export type SaasStripeSubscription = {
   id: string;
@@ -106,6 +114,8 @@ export function planForPrice(
   if (!interval || unitAmount == null) return null;
   if (unitAmount === amountForPlan("all", interval)) return "all";
   if (unitAmount === amountForPlan("booking", interval)) return "booking";
+  if (interval === "month" && unitAmount === STAYBOOST_INTRO_MONTHLY_ORE) return "booking";
+  if (unitAmount === LEGACY_BOOKING_ORE[interval]) return "booking";
   return null;
 }
 
@@ -196,6 +206,7 @@ export async function findOpenSaasCheckout(params: {
   interval: BillingInterval;
   plan: BillingPlan;
   trialEndUnix: number | null;
+  intro: boolean;
 }): Promise<StripeCheckoutSession | null> {
   const query = new URLSearchParams({
     customer: params.customerId,
@@ -217,6 +228,8 @@ export async function findOpenSaasCheckout(params: {
         session.metadata?.plan_interval === params.interval &&
         (session.metadata?.plan ?? "booking") === params.plan &&
         (session.metadata?.trial_end ?? "") === (params.trialEndUnix?.toString() ?? "") &&
+        session.metadata?.price_version === STAYBOOST_PRICE_VERSION &&
+        (session.metadata?.intro ?? "") === (params.intro ? STAYBOOST_INTRO : "") &&
         Boolean(session.url),
     ) ?? null
   );
@@ -228,13 +241,17 @@ export async function createSaasCheckout(params: {
   ownerId: string;
   interval: BillingInterval;
   plan: BillingPlan;
+  /** A new customer's Bokningssystem: the first paid month costs 99 kr. */
+  intro?: boolean;
   /** Unix time when our free trial ends; the card is charged then. */
   trialEndUnix?: number | null;
   taxRateId: string;
   successUrl: string;
   cancelUrl: string;
 }): Promise<{ id: string; url: string }> {
-  const amount = amountForPlan(params.plan, params.interval);
+  const intro = Boolean(params.intro) && params.plan === "booking" && params.interval === "month";
+  const amount = intro ? STAYBOOST_INTRO_MONTHLY_ORE : amountForPlan(params.plan, params.interval);
+  const regular = `${amountForPlan("booking", "month") / 100} kr/mån`;
   const body = new URLSearchParams();
   body.set("mode", "subscription");
   body.set("customer", params.customerId);
@@ -257,7 +274,9 @@ export async function createSaasCheckout(params: {
   );
   body.set(
     "line_items[0][price_data][product_data][description]",
-    "StayBoost-abonnemang inklusive SMS utan separat SMS-kostnad",
+    intro
+      ? `Första månaden ${STAYBOOST_INTRO_MONTHLY_ORE / 100} kr, sedan ${regular} exkl. moms. StayBoost-abonnemang inklusive SMS utan separat SMS-kostnad`
+      : "StayBoost-abonnemang inklusive SMS utan separat SMS-kostnad",
   );
   body.set("line_items[0][price_data][product_data][metadata][product]", "stayboost");
   body.set("line_items[0][tax_rates][0]", params.taxRateId);
@@ -266,7 +285,17 @@ export async function createSaasCheckout(params: {
   body.set("metadata[product]", "stayboost");
   body.set("metadata[plan_interval]", params.interval);
   body.set("metadata[plan]", params.plan);
+  body.set("metadata[price_version]", STAYBOOST_PRICE_VERSION);
   body.set("subscription_data[metadata][plan]", params.plan);
+  if (intro) {
+    body.set("metadata[intro]", STAYBOOST_INTRO);
+    // ops-cron moves the subscription to the regular price once the 99 kr month has begun.
+    body.set("subscription_data[metadata][intro]", STAYBOOST_INTRO);
+    body.set(
+      "custom_text[submit][message]",
+      `Första månaden kostar ${STAYBOOST_INTRO_MONTHLY_ORE / 100} kr, sedan ${regular} exkl. moms. Ingen bindningstid.`,
+    );
+  }
   if (params.trialEndUnix) {
     const end = String(params.trialEndUnix);
     body.set("metadata[trial_end]", end);
@@ -294,7 +323,7 @@ export async function createSaasCheckout(params: {
     secretKey: params.secretKey,
     path: "/v1/checkout/sessions",
     body,
-    idempotencyKey: `stayboost-saas-checkout-${params.ownerId}-${params.plan}-${params.interval}-${params.trialEndUnix ?? 0}-${body.has("subscription_data[trial_end]") ? "trial" : "standard"}-${idempotencyWindow}`,
+    idempotencyKey: `stayboost-saas-checkout-${params.ownerId}-${params.plan}-${params.interval}-${params.trialEndUnix ?? 0}-${body.has("subscription_data[trial_end]") ? "trial" : "standard"}-${intro ? "intro" : "list"}-${STAYBOOST_PRICE_VERSION}-${idempotencyWindow}`,
   });
 }
 
@@ -394,4 +423,82 @@ export async function retrieveSaasSubscription(
     path: `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
     method: "GET",
   });
+}
+
+type IntroSubscription = SaasStripeSubscription & {
+  latest_invoice?: string | { id?: string } | null;
+  items?: {
+    data?: Array<{
+      id?: string;
+      price?: {
+        unit_amount?: number | null;
+        currency?: string;
+        product?: string | { id?: string };
+        recurring?: { interval?: string } | null;
+      };
+    }>;
+  };
+};
+
+/**
+ * A new customer's first paid month of Bokningssystem costs 99 kr. Once that
+ * month has been invoiced, the next renewal moves to the regular price, with
+ * no proration. Should this ever not run, the customer keeps paying 99 kr:
+ * never more than we promised.
+ */
+export async function endIntroPrices(secretKey: string): Promise<{ switched: number }> {
+  const query = new URLSearchParams({
+    query: `metadata['intro']:'${STAYBOOST_INTRO}' AND status:'active'`,
+    limit: "20",
+  });
+  const found = await stripeRequest<StripeList<IntroSubscription>>({
+    secretKey,
+    path: `/v1/subscriptions/search?${query.toString()}`,
+    method: "GET",
+  });
+  let switched = 0;
+  for (const subscription of found.data ?? []) {
+    const item = subscription.items?.data?.[0];
+    const price = item?.price;
+    const product = stringId(price?.product);
+    if (
+      subscription.metadata?.product !== "stayboost" ||
+      subscription.metadata?.intro !== STAYBOOST_INTRO ||
+      subscription.status !== "active" ||
+      !item?.id ||
+      !product ||
+      price?.unit_amount !== STAYBOOST_INTRO_MONTHLY_ORE ||
+      price.currency !== STAYBOOST_CURRENCY ||
+      price.recurring?.interval !== "month"
+    )
+      continue;
+    // A late signup first gets a free period up to the trial's last day
+    // (billing_cycle_anchor), and is active meanwhile. Its 99 kr month starts
+    // with the first invoice that has an amount; wait for that invoice.
+    const invoiceId = stringId(subscription.latest_invoice);
+    if (!invoiceId) continue;
+    const invoice = await stripeRequest<{ total?: number | null }>({
+      secretKey,
+      path: `/v1/invoices/${encodeURIComponent(invoiceId)}`,
+      method: "GET",
+    });
+    if (!(Number(invoice.total) > 0)) continue;
+    const body = new URLSearchParams();
+    body.set("items[0][id]", item.id);
+    body.set("items[0][price_data][currency]", STAYBOOST_CURRENCY);
+    body.set("items[0][price_data][product]", product);
+    body.set("items[0][price_data][unit_amount]", String(STAYBOOST_MONTHLY_ORE));
+    body.set("items[0][price_data][tax_behavior]", "exclusive");
+    body.set("items[0][price_data][recurring][interval]", "month");
+    body.set("proration_behavior", "none");
+    body.set("metadata[intro]", "done");
+    await stripeRequest({
+      secretKey,
+      path: `/v1/subscriptions/${encodeURIComponent(subscription.id)}`,
+      body,
+      idempotencyKey: `stayboost-intro-end-${subscription.id}`,
+    });
+    switched += 1;
+  }
+  return { switched };
 }

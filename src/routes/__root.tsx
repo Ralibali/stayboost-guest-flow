@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         {
           "@type": "Offer",
           name: "Bokningssystem",
-          price: "449",
+          price: "199",
           priceCurrency: "SEK",
         },
         {

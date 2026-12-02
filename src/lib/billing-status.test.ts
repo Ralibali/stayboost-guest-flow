@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { billingSituation, priceLabel, type BillingStatus } from "./billing-status";
+import {
+  billingSituation,
+  INTRO_LABEL,
+  priceLabel,
+  subscriptionPriceLabel,
+  type BillingStatus,
+} from "./billing-status";
 
 const now = new Date("2026-12-01T12:00:00Z");
 const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
@@ -51,8 +57,24 @@ describe("billing situation in the operator view", () => {
 
   it("shows the same prices as the landing page", () => {
     expect(priceLabel("all", "month")).toBe("499 kr/mån");
-    expect(priceLabel("booking", "month")).toBe("449 kr/mån");
+    expect(priceLabel("booking", "month")).toBe("199 kr/mån");
     expect(priceLabel("all", "year").replace(/\s/g, " ")).toBe("4 990 kr/år");
-    expect(priceLabel("booking", "year").replace(/\s/g, " ")).toBe("4 490 kr/år");
+    expect(priceLabel("booking", "year").replace(/\s/g, " ")).toBe("1 990 kr/år");
+  });
+
+  it("shows what the owner pays: the 99 kr first month, today's price or an earlier one", () => {
+    const paying = (unitAmount: number, planInterval: "month" | "year" = "month") => ({
+      ...subscription("active"),
+      plan: "booking" as const,
+      planInterval,
+      unitAmount,
+    });
+    expect(INTRO_LABEL).toBe("Första månaden 99 kr");
+    expect(subscriptionPriceLabel(paying(9_900))).toBe("99 kr första månaden, sedan 199 kr/mån");
+    expect(subscriptionPriceLabel(paying(19_900))).toBe("199 kr/mån");
+    expect(subscriptionPriceLabel(paying(44_900))).toBe("449 kr/mån");
+    expect(subscriptionPriceLabel(paying(449_000, "year"))?.replace(/\s/g, " ")).toBe(
+      "4 490 kr/år",
+    );
   });
 });
