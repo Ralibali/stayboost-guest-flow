@@ -57,6 +57,11 @@ jobs:
           supabase/functions/payment-action/index.ts
           supabase/functions/stripe-webhook/index.ts
           supabase/functions/stripe-refund/index.ts
+          supabase/functions/stripe-connect/index.ts
+          supabase/functions/stripe-connect-webhook/index.ts
+          supabase/functions/saas-billing/index.ts
+          supabase/functions/saas-stripe-webhook/index.ts
+          supabase/functions/ops-cron/index.ts
           supabase/functions/stripe-checkout-diagnostic/index.ts
           supabase/functions/channel-sync/index.ts
           supabase/functions/channex-webhook/index.ts

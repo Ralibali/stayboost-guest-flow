@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronAuthorized } from "../_shared/cron-auth.ts";
 import { trialReminderDue } from "../_shared/billing-access.ts";
 import { buildEmailRequest, getEmailProvider } from "../_shared/email-provider.ts";
@@ -36,7 +36,7 @@ const OPS_ALERT_CODES = [
   "background_job_unhealthy",
 ] as const;
 
-type Admin = ReturnType<typeof createClient>;
+type Admin = SupabaseClient;
 type Json = Record<string, unknown>;
 
 type JobResult = {

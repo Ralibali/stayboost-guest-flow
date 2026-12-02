@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { bookingPausedByBilling, checkoutTrialEnd } from "../_shared/billing-access.ts";
 import {
   createSaasCheckout,
@@ -16,7 +16,7 @@ import {
 } from "../_shared/saas-stripe.ts";
 
 type Action = "status" | "checkout" | "portal";
-type Admin = ReturnType<typeof createClient>;
+type Admin = SupabaseClient;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
