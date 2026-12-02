@@ -45,14 +45,31 @@ export function bookingLanguage(search: string): Lang | null {
 }
 
 /**
+ * The goglampingsweden.se page sets `returnTo=goglamping` on the frame when it
+ * can show a paid booking. The frame then asks Stripe to send the guest back to
+ * the site, which hands `payment=paid` on to the frame. Older site builds set
+ * neither, and their guests land on the guest page as before.
+ */
+export function siteTakesPaidReturn(search: string): boolean {
+  return new URLSearchParams(search).get("returnTo") === "goglamping";
+}
+
+export function backFromPayment(search: string): boolean {
+  return new URLSearchParams(search).get("payment") === "paid";
+}
+
+/**
  * Booking steps the goglampingsweden.se page counts in its own analytics, which
  * asks the visitor for consent. Posted as `{ type: "stayboost:event", ...event }`.
- * They carry no guest data: counts, and the operator's own name for an extra.
+ * They carry no guest data: counts, the booking total, and the operator's own
+ * name for an extra. `booking_paid` comes once per booking, after the guest
+ * page reports the Stripe payment as paid.
  */
 export type EmbedEvent =
   | { name: "tents_shown"; available: number }
   | { name: "extra_added"; extra: string }
-  | { name: "checkout_started"; extras: number };
+  | { name: "checkout_started"; extras: number }
+  | { name: "booking_paid"; extras: number; total: number };
 
 /** An extra counts as added when its quantity goes from none to some. */
 export function extraAddedEvent(name: string, before: number, after: number): EmbedEvent | null {

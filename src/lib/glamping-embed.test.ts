@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  backFromPayment,
   bookingLanguage,
   EMBED_MAX_HEIGHT,
   EMBED_MIN_HEIGHT,
@@ -11,6 +12,7 @@ import {
   isGlampingProperty,
   isHostedStripeCheckout,
   parseEmbedViewport,
+  siteTakesPaidReturn,
 } from "./glamping-embed";
 
 describe("Glamping embed contract", () => {
@@ -135,5 +137,13 @@ describe("Glamping embed contract", () => {
       name: "extra_added",
       extra: "x".repeat(40),
     });
+  });
+  it("takes the guest back to the site only when the site asks for it", () => {
+    expect(siteTakesPaidReturn("?lang=sv&embed=goglamping&returnTo=goglamping")).toBe(true);
+    expect(siteTakesPaidReturn("?lang=sv&embed=goglamping")).toBe(false);
+    expect(siteTakesPaidReturn("?returnTo=https://evil.example")).toBe(false);
+    expect(backFromPayment("?embed=goglamping&payment=paid")).toBe(true);
+    expect(backFromPayment("?embed=goglamping&payment=cancelled")).toBe(false);
+    expect(backFromPayment("")).toBe(false);
   });
 });
