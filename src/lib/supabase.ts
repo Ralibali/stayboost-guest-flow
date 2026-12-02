@@ -24,6 +24,7 @@ export const supabase: SupabaseClient | null = supabaseConfigured
 /* ---------- Typer (speglar migrationerna) ---------- */
 
 export type Property = {
+  booking_form?: Record<string, unknown>;
   id: string;
   owner_id: string;
   name: string;
@@ -126,6 +127,7 @@ export const icalExportUrl = (unit: Unit, destination?: "booking" | "airbnb") =>
   calendarExportUrl(SUPABASE_URL, unit.ical_feed_token, destination);
 
 export type Booking = {
+  form_answers?: Array<{ label: string; value: string }>;
   id: string;
   property_id: string;
   unit_id: string | null;

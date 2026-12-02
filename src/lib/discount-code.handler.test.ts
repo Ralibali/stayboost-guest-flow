@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../../supabase/functions/_shared/booking-form";
 import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -172,6 +173,8 @@ function fixture(
     expireCheckoutSession: vi.fn(),
     appBaseUrl,
     normalizeGuestPhone,
+    bookingForm,
+    readGuestFields,
     stockholmDay,
     collectPages,
     sanitizedHttpsUrl,
@@ -226,6 +229,8 @@ function fixture(
         guests: 2,
         guest_name: "Synthetic Guest",
         guest_email: "guest@example.test",
+        address: { street: "Testvägen 1", postal: "582 20", city: "Linköping", country: "Sverige" },
+        guest_phone: "+46701234567",
         termsAccepted: true,
         paymentMethod: "stripe",
         addons: [{ id: "pet", quantity: 1 }],

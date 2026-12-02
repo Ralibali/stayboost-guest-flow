@@ -1,3 +1,4 @@
+import { bookingForm } from "../../supabase/functions/_shared/booking-form";
 import { icalUnitFresh } from "../../supabase/functions/_shared/ical-freshness";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import { readFileSync } from "node:fs";
@@ -106,6 +107,7 @@ it("the actual booking GET publishes complete content only through its explicit 
     compilerOptions: { target: ScriptTarget.ES2022 },
   }).outputText;
   const bindings = {
+    bookingForm,
     stripeConfigForProperty,
     createClient: () => client,
     collectPages,

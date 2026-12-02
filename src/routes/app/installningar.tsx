@@ -1,3 +1,4 @@
+import { BookingFormSettings } from "@/components/app/BookingFormSettings";
 import { PartyPricing } from "@/components/app/PartyPricing";
 import { UnitContentEditor } from "@/components/app/UnitContentEditor";
 import { PropertyGuestInfoEditor } from "@/components/app/PropertyGuestInfoEditor";
@@ -188,6 +189,7 @@ function SettingsPage() {
         </div>
       )}
 
+      <BookingFormSettings key={property.id} property={property} onSaved={reload} />
       <BookingSettings
         key={`${property.id}-${property.booking_enabled}-${property.max_stay}-${property.contact_email}`}
         property={property}

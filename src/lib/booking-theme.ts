@@ -5,12 +5,27 @@ export const BOOKING_COLORS = {
   ink: "#17231D",
   muted: "#6D746E",
   line: "#DDD8CB",
-  forest: "#173D2E",
+  forest: "var(--booking-accent, #173D2E)",
   forestSoft: "#E9F0EC",
   brass: "#A37B34",
   danger: "#A33B2A",
   faint: "#B4B3AC",
 } as const;
+
+/** Keep white button labels and accent text on the pale booking background legible. */
+export function bookingAccent(hex: string): string {
+  let rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  const luminance = () =>
+    rgb.reduce((sum, value, i) => {
+      const s = value / 255;
+      return (
+        sum +
+        [0.2126, 0.7152, 0.0722][i] * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4)
+      );
+    }, 0);
+  while (luminance() > 0.145) rgb = rgb.map((value) => Math.floor(value * 0.95));
+  return "#" + rgb.map((value) => value.toString(16).padStart(2, "0")).join("");
+}
 
 /** Whole kronor in the guest's language, e.g. "1 495 kr", never broken before "kr". */
 export function formatKr(value: number, locale: string): string {

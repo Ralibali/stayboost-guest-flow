@@ -1,3 +1,4 @@
+import { bookingForm, readGuestFields } from "../../supabase/functions/_shared/booking-form";
 import { icalUnitFresh } from "../../supabase/functions/_shared/ical-freshness";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import { readFileSync } from "node:fs";
@@ -247,6 +248,8 @@ function engine(
       expireCheckoutSession,
       appBaseUrl,
       normalizeGuestPhone,
+      bookingForm,
+      readGuestFields,
       stockholmDay,
       ...discount,
       collectPages,
@@ -269,6 +272,13 @@ function engine(
           guest_name: "Test Guest",
           guest_email: "guest@example.test",
           guests: 2,
+          address: {
+            street: "Testvägen 1",
+            postal: "582 20",
+            city: "Linköping",
+            country: "Sverige",
+          },
+          guest_phone: "+46701234567",
           termsAccepted: true,
           paymentMethod: "stripe",
         }),
