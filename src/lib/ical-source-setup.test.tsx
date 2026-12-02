@@ -98,7 +98,7 @@ it("shows a paused configured source as a direct-booking block and starts it onl
   expect(container.textContent).toContain("Direktbokning är spärrad för: Tent");
   expect(mocks.update).not.toHaveBeenCalled();
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Starta källa"]')!.click(),
+    container.querySelector<HTMLButtonElement>('button[aria-label="Starta synkning"]')!.click(),
   );
   expect(mocks.update).toHaveBeenCalledWith({ paused: false });
   expect(mocks.invoke).not.toHaveBeenCalled();

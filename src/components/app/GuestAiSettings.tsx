@@ -1,4 +1,4 @@
-import { BookOpenText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { BookOpenText, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -116,9 +116,6 @@ export function GuestAiSettings({
     <section className="rounded-[24px] border border-[#2d684c]/15 bg-[#f2f8f4] p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]">
-            <Sparkles size={13} /> Guest AI · testläge
-          </div>
           <h2 className="mt-2 font-[Fraunces] text-2xl font-semibold">
             Svarsförslag för gästfrågor
           </h2>
@@ -223,11 +220,18 @@ export function GuestAiSettings({
                     </div>
                     <button
                       type="button"
-                      onClick={() => void removeItem(item.id)}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Ta bort faktauppgiften från underlaget för nya svarsförslag?",
+                          )
+                        )
+                          void removeItem(item.id);
+                      }}
                       className="shrink-0 p-1 text-[color:var(--ink)]/30 hover:text-red-600"
                       aria-label="Ta bort fakta"
                     >
-                      <Trash2 size={14} />
+                      Ta bort
                     </button>
                   </div>
                 </div>

@@ -1,3 +1,5 @@
+import { SirvoyArchive } from "@/components/app/SirvoyArchive";
+import { SirvoySourceRecords } from "@/components/app/SirvoySourceRecords";
 import { BookingFormSettings } from "@/components/app/BookingFormSettings";
 import { PartyPricing } from "@/components/app/PartyPricing";
 import { UnitContentEditor } from "@/components/app/UnitContentEditor";
@@ -17,18 +19,8 @@ import { StripeConnectCard } from "@/components/app/StripeConnectCard";
 import { AdminHistory } from "@/components/app/AdminHistory";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  ImagePlus,
-  MailOpen,
-  MessageSquare,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, Copy, Eye, EyeOff, ImagePlus, MailOpen, MessageSquare, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   icalExportUrl,
   supabase,
@@ -47,14 +39,24 @@ function SettingsPage() {
   const session = useSession();
   const { property, units, reload } = useProperty(session);
   const [form, setForm] = useState<Property | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<"property" | "chat" | null>(null);
+  const previous = useRef<Property | null>(null);
   const [newUnit, setNewUnit] = useState("");
   const [copiedFeed, setCopiedFeed] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
-    if (property) setForm(property);
+    if (!property) return;
+    const before = previous.current;
+    previous.current = property;
+    setForm((current) => {
+      if (!current || before?.id !== property.id) return property;
+      const edited = Object.entries(current).filter(
+        ([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof Property]),
+      );
+      return { ...property, ...Object.fromEntries(edited) };
+    });
   }, [property]);
 
   const loadChat = useCallback(async () => {
@@ -85,14 +87,23 @@ function SettingsPage() {
     (k: keyof Property) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
 
-  const save = async () => {
+  const save = async (section: "property" | "chat") => {
     if (!supabase) return;
     setActionError(null);
+    if (
+      section === "property" &&
+      ![form.checkin_time, form.checkout_time].every((v) =>
+        /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(v),
+      )
+    ) {
+      setActionError("Ange tider i 24-timmarsformat, till exempel 15:00.");
+      return;
+    }
     const id = form.id;
     const patch = propertySettingsPatch(form);
     const rawTermsUrl = (form.booking_terms_url ?? "").trim();
     const termsUrl = sanitizedHttpsUrl(rawTermsUrl);
-    if (rawTermsUrl && !termsUrl) {
+    if (section === "property" && rawTermsUrl && !termsUrl) {
       setActionError(
         "Ange en giltig https-länk till boendets bokningsvillkor, utan inloggningsuppgifter i länken.",
       );
@@ -100,17 +111,24 @@ function SettingsPage() {
     }
     patch.booking_terms_url = termsUrl;
     const receiptIssue = receiptDetailsIssue(form) ?? cancellationPolicyIssue(form);
-    if (receiptIssue) {
+    if (section === "property" && receiptIssue) {
       setActionError(receiptIssue);
       return;
     }
-    const { error } = await supabase.from("properties").update(patch).eq("id", id);
+    const { error } = await supabase
+      .from("properties")
+      .update(
+        Object.fromEntries(
+          Object.entries(patch).filter(([key]) => key.startsWith("chat_") === (section === "chat")),
+        ),
+      )
+      .eq("id", id);
     if (error) {
       setActionError(`Kunde inte spara anläggningen: ${error.message}`);
       return;
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    setSaved(section);
+    setTimeout(() => setSaved((current) => (current === section ? null : current)), 2000);
     reload();
   };
 
@@ -146,9 +164,9 @@ function SettingsPage() {
   const removeUnit = async (id: string, name: string) => {
     if (!supabase) return;
     if (
-      !window.confirm(
-        `Ta bort ${name}? Detta går endast om boendet aldrig har bokats. Dölj boendet om bokningshistorik ska bevaras.`,
-      )
+      window.prompt(
+        `Boendet tas bort permanent. Skriv boendets namn (${name}) för att fortsätta.`,
+      ) !== name
     )
       return;
     setActionError(null);
@@ -173,15 +191,42 @@ function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div>
-        <p className="eyebrow">Administration</p>
         <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Inställningar</h1>
         <p className="mt-1 text-[14px] text-[color:var(--ink)]/60">
           All information här används i bokningsmotorn, gästsidan och automatiska utskick.
         </p>
       </div>
 
-      <SubscriptionCard />
-      <StripeConnectCard propertyId={property.id} />
+      <nav
+        aria-label="Delar av inställningar"
+        className="settings-nav sticky top-[125px] z-20 flex gap-1 overflow-x-auto border-y border-line bg-[#f8f7f3] py-1 lg:top-[61px]"
+      >
+        {[
+          ["anlaggning", "Anläggning"],
+          ["boenden", "Boenden"],
+          ["bokningsformular", "Bokningsformulär"],
+          ["betalning", "Betalning"],
+          ["abonnemang", "Abonnemang"],
+          ["gastinfo", "Gästinfo"],
+          ["hemsida", "Hemsida"],
+          ["chatt", "Chatt"],
+          ["import", "Import"],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={"#" + id}
+            className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+      <div id="abonnemang">
+        <SubscriptionCard />
+      </div>
+      <div id="betalning">
+        <StripeConnectCard propertyId={property.id} />
+      </div>
 
       {actionError && (
         <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700">
@@ -195,7 +240,7 @@ function SettingsPage() {
         property={property}
         onSaved={reload}
       />
-      <section className="card-surface mt-6 space-y-4 p-6">
+      <section id="anlaggning" className="card-surface mt-6 space-y-4 p-6">
         <h2 className="text-[16px] font-bold">Anläggning</h2>
         <Field label="Namn">
           <input value={form.name} onChange={set("name")} className="inp" />
@@ -203,16 +248,22 @@ function SettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Incheckning från">
             <input
-              type="time"
-              value={form.checkin_time}
+              type="text"
+              aria-label="Incheckning från, timmar och minuter"
+              maxLength={5}
+              placeholder="15:00"
+              value={(form.checkin_time ?? "").slice(0, 5)}
               onChange={set("checkin_time")}
               className="inp"
             />
           </Field>
           <Field label="Utcheckning senast">
             <input
-              type="time"
-              value={form.checkout_time}
+              type="text"
+              aria-label="Utcheckning senast, timmar och minuter"
+              maxLength={5}
+              placeholder="11:00"
+              value={(form.checkout_time ?? "").slice(0, 5)}
               onChange={set("checkout_time")}
               className="inp"
             />
@@ -401,24 +452,28 @@ function SettingsPage() {
             }
           />
         )}
-        <button onClick={save} className="btn-primary !rounded-xl !px-5 !py-2.5 text-[14px]">
-          {saved ? "✓ Sparat" : "Spara anläggningen"}
+        <button
+          onClick={() => void save("property")}
+          className="btn-primary !rounded-xl !px-5 !py-2.5 text-[14px]"
+        >
+          {saved === "property" ? "Sparat" : "Spara anläggningen"}
         </button>
       </section>
 
-      <PropertyGuestInfoEditor
-        key={`guest-info:${session?.user.id}:${property.id}`}
-        property={property}
-        onSaved={(snapshot) =>
-          setForm((current) =>
-            current?.id === property.id && current.owner_id === property.owner_id
-              ? { ...current, ...snapshot }
-              : current,
-          )
-        }
-      />
-
-      <section className="card-surface mt-5 p-6">
+      <div id="gastinfo">
+        <PropertyGuestInfoEditor
+          key={`guest-info:${session?.user.id}:${property.id}`}
+          property={property}
+          onSaved={(snapshot) =>
+            setForm((current) =>
+              current?.id === property.id && current.owner_id === property.owner_id
+                ? { ...current, ...snapshot }
+                : current,
+            )
+          }
+        />
+      </div>
+      <section id="hemsida" className="card-surface mt-5 p-6">
         <h2 className="text-[16px] font-bold">Din bokningssida</h2>
         <p className="mt-1 text-[13px] text-[color:var(--ink)]/55">
           Gäster bokar direkt här utan kanalprovision. Dela länken eller bädda in formuläret på
@@ -450,7 +505,7 @@ function SettingsPage() {
       </section>
 
       {/* Chatt-widget */}
-      <div className="card-surface mt-5 p-6">
+      <div id="chatt" className="card-surface mt-5 p-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-[15px] font-bold">Chatt på din hemsida</h2>
@@ -461,6 +516,9 @@ function SettingsPage() {
           </div>
           <button
             onClick={() => setForm((f) => (f ? { ...f, chat_enabled: !f.chat_enabled } : f))}
+            role="switch"
+            aria-checked={form.chat_enabled}
+            aria-label="Visa chatt på hemsidan"
             title={form.chat_enabled ? "Aktiverad" : "Avstängd"}
             className={`relative h-6 w-11 shrink-0 rounded-full transition ${form.chat_enabled ? "bg-[color:var(--forest)]" : "bg-[color:var(--ink)]/20"}`}
           >
@@ -470,6 +528,9 @@ function SettingsPage() {
           </button>
         </div>
 
+        <button onClick={() => void save("chat")} className="btn-primary mt-3">
+          {saved === "chat" ? "Sparat" : "Spara chattinställningar"}
+        </button>
         {form.chat_enabled && (
           <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_240px]">
             {/* Inställningar */}
@@ -538,9 +599,6 @@ function SettingsPage() {
                   />
                 </div>
               </Field>
-              <button onClick={save} className="btn-primary !rounded-xl !px-5 !py-2.5 text-[14px]">
-                {saved ? "✓ Sparat" : "Spara chattinställningar"}
-              </button>
             </div>
 
             {/* Live-förhandsvisning */}
@@ -625,7 +683,7 @@ function SettingsPage() {
         )}
       </div>
 
-      <section className="mt-8">
+      <section id="boenden" className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow">Boenden</p>
@@ -692,10 +750,10 @@ function SettingsPage() {
                     </button>
                     <button
                       onClick={() => removeUnit(u.id, u.name)}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
                       aria-label={`Ta bort ${u.name}`}
                     >
-                      <Trash2 size={16} />
+                      Ta bort
                     </button>
                   </div>
 
@@ -860,6 +918,13 @@ function SettingsPage() {
       </section>
 
       <AdminHistory propertyId={property.id} />
+      <div id="import">
+        <details className="card-surface mt-6 p-4">
+          <summary className="cursor-pointer font-semibold">Importhistorik från Sirvoy</summary>{" "}
+          <SirvoySourceRecords propertyId={property.id} />
+          <SirvoyArchive propertyId={property.id} />
+        </details>
+      </div>
       <section className="card-surface mt-8 p-6">
         <h2 className="text-[16px] font-bold">Sirvoy-koppling</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--ink)]/55">

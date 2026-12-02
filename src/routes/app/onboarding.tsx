@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useContext, useRef, useState } from "react";
@@ -88,7 +89,7 @@ function OnboardingPage() {
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Incheckning från">
-            <input
+            <AdminDateInput
               type="time"
               value={form.checkin_time}
               onChange={set("checkin_time")}
@@ -96,7 +97,7 @@ function OnboardingPage() {
             />
           </Field>
           <Field label="Utcheckning senast">
-            <input
+            <AdminDateInput
               type="time"
               value={form.checkout_time}
               onChange={set("checkout_time")}

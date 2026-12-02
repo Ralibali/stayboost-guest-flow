@@ -148,9 +148,6 @@ function InboxPage() {
     <div className="space-y-6" data-private="true">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]">
-            <MessageSquareText size={13} /> StayBoost Inbox
-          </div>
           <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">Inkorg</h1>
           <p className="mt-1 text-[13px] text-[color:var(--ink)]/50">
             Webbchatt och manuellt registrerade gästfrågor med ansvarig, bokning och uppföljning.
@@ -211,12 +208,6 @@ function InboxPage() {
           </select>
         </label>
       </div>
-      <GuestAiSettings
-        propertyId={property.id}
-        enabled={property.guest_ai_enabled}
-        instructions={property.guest_ai_instructions}
-        onUpdated={reloadProperty}
-      />
 
       <label className="flex items-center gap-2 rounded-2xl border border-black/[0.07] bg-white px-4 py-3 shadow-sm">
         <Search size={16} className="shrink-0 text-[color:var(--ink)]/35" />
@@ -345,6 +336,17 @@ function InboxPage() {
           );
         })}
       </div>
+      <details className="border-t border-line pt-4">
+        <summary className="cursor-pointer py-3 font-semibold">
+          Inställningar för svarsförslag
+        </summary>{" "}
+        <GuestAiSettings
+          propertyId={property.id}
+          enabled={property.guest_ai_enabled}
+          instructions={property.guest_ai_instructions}
+          onUpdated={reloadProperty}
+        />
+      </details>
     </div>
   );
 }

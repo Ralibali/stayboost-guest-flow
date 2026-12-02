@@ -104,6 +104,7 @@ function AppLayout() {
         forgetBillingStatus();
         navigate({ to: "/app/login" });
       }}
+      email={session.user.email}
       propertyName={property?.name ?? null}
       propertySlug={property?.slug ?? null}
     >

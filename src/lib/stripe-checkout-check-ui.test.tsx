@@ -12,6 +12,10 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "confirm",
+    vi.fn(() => true),
+  );
   mocks.invoke.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
@@ -40,6 +44,9 @@ describe("explicit owner Stripe create-and-close check", () => {
     expect(container.textContent).toContain("inga meddelanden skickas");
     expect(container.textContent).toContain("Resultatet verifierar inte en genomförd betalning");
     expect(container.textContent).toContain("återbetalning eller signerad betalningsbekräftelse");
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await act(async () => container.querySelector("button")!.click());
+    expect(mocks.invoke).not.toHaveBeenCalled();
     await act(async () => container.querySelector("button")!.click());
     expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith("stripe-checkout-diagnostic", {
       body: { propertyId: "owned-property" },

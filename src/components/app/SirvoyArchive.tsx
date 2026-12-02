@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Archive, Download, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -195,7 +196,7 @@ export function SirvoyArchive({ propertyId }: { propertyId: string }) {
           </label>
           <label className="text-sm">
             Exportens period från (valfritt)
-            <input
+            <AdminDateInput
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
@@ -204,7 +205,7 @@ export function SirvoyArchive({ propertyId }: { propertyId: string }) {
           </label>
           <label className="text-sm">
             Till och med (valfritt)
-            <input
+            <AdminDateInput
               type="date"
               value={to}
               min={from || undefined}

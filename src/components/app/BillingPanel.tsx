@@ -33,6 +33,7 @@ export function BillingPanel() {
   return (
     <Link
       to="/app/installningar"
+      hash="abonnemang"
       className="mb-2 flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-3 text-white transition hover:bg-white/[0.1]"
     >
       <CreditCard size={15} className="mt-0.5 shrink-0 text-white/55" />

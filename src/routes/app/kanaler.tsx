@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Link2, RefreshCw } from "lucide-react";
+import { CheckCircle2, Link2, RefreshCw } from "lucide-react";
 import { supabase, useProperty, useSession, type Unit } from "@/lib/supabase";
 import {
   channelError,
@@ -165,7 +165,6 @@ function ChannelsPage() {
     <div className="mx-auto max-w-5xl space-y-6" data-private="true">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Distribution</p>
           <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Bokningskanaler</h1>
           <p className="mt-2 text-sm text-black/60">
             Hämta externa bokningar till kalendern eller anslut en fullständig kanalsynk.
@@ -191,21 +190,18 @@ function ChannelsPage() {
           Anslut kalendrar
         </Link>
       </section>
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
-        <p className="flex items-center gap-2 font-semibold">
-          <AlertTriangle size={17} />
-          Verifiera hela kedjan om du ansluter Channex
-        </p>
-        <p className="mt-2">
-          Anslut Booking.com och Airbnb hos Channex och bekräfta partnerbehörighet där. Varje
-          fysiskt tält ska ha ett eget rum med ett exemplar. Testa en bokning, ändring och avbokning
-          i testmiljön först. API-nycklar och webhook-hemligheter konfigureras på servern.
-        </p>
+      <section className="rounded-xl border border-line bg-white p-5 text-sm">
+        <h2 className="font-semibold">Sälj boenden via Booking.com och Airbnb</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5">
+          <li>Anslut de kanaler du vill sälja genom hos Channex.</li>
+          <li>Koppla varje boende här till rätt rum och prisplan hos Channex.</li>
+          <li>Testa att skapa, ändra och avboka en bokning innan du öppnar försäljningen.</li>
+        </ol>
         <p className="mt-2">
           Testmiljön skriver testbokningar i den valda anläggningens databas. Använd en separat
           testanläggning och testboenden.
         </p>
-      </div>
+      </section>
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
           {error}
@@ -272,8 +268,8 @@ function ChannelsPage() {
               <div>
                 <h3 className="font-semibold text-sm">Boenden och prisplaner</h3>
                 <p className="mt-1 text-xs text-black/55">
-                  Koppla varje tält till dess room type ID och rate plan ID från Channex. Pausa
-                  innan något ändras, verifiera därefter på nytt.
+                  Koppla varje tält till dess rums-ID och prisplans-ID från Channex. Pausa innan
+                  något ändras, verifiera därefter på nytt.
                 </p>
                 <div className="mt-3 space-y-3">
                   {units
@@ -422,7 +418,7 @@ function ChannelsPage() {
               </select>
             </label>
             <label className="text-sm">
-              Channex property ID
+              Anläggningens ID hos Channex
               <input
                 className={input}
                 required

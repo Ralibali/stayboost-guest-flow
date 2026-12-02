@@ -114,25 +114,25 @@ function CalendarPage() {
   if (!property) return null;
   return (
     <div className="mx-auto max-w-5xl space-y-5" data-private="true">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="sticky top-[125px] z-10 flex flex-wrap items-end justify-between gap-3 border-b border-line bg-[#f8f7f3] py-2 lg:top-[61px]">
         <div>
           <h1 className="font-[Fraunces] text-3xl font-semibold">Kalender</h1>
           <p className="mt-1 text-sm text-black/60">
             Öppna en bokning eller välj en ledig natt för att skapa en reservation.
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             onClick={() => setMonthOffset((offset) => offset - 1)}
-            className="grid h-10 w-10 place-items-center rounded-full border"
+            className="grid h-11 w-11 place-items-center rounded-full border"
             aria-label="Föregående månad"
           >
             <ChevronLeft size={16} />
           </button>
-          <span className="w-36 text-center text-sm font-semibold capitalize">{label}</span>
+          <span className="w-36 text-center text-sm font-semibold">{label}</span>
           <button
             onClick={() => setMonthOffset((offset) => offset + 1)}
-            className="grid h-10 w-10 place-items-center rounded-full border"
+            className="grid h-11 w-11 place-items-center rounded-full border"
             aria-label="Nästa månad"
           >
             <ChevronRight size={16} />
@@ -146,7 +146,7 @@ function CalendarPage() {
           <button
             onClick={() => void load()}
             disabled={loading}
-            className="grid h-10 w-10 place-items-center rounded-full border disabled:opacity-40"
+            className="grid h-11 w-11 place-items-center rounded-full border disabled:opacity-40"
             aria-label="Uppdatera kalender"
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
@@ -213,6 +213,13 @@ function UnitMonth({
   bookings: CalendarBooking[];
   conflicts: Set<string>;
 }) {
+  const [selectedDay, setSelectedDay] = useState("");
+  const dayBookings = bookings.filter(
+    (b) =>
+      selectedDay.startsWith(monthStart.slice(0, 7)) &&
+      b.checkin_date <= selectedDay &&
+      b.checkout_date > selectedDay,
+  );
   const [year, month] = monthStart.split("-").map(Number);
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const leadBlanks = (new Date(`${monthStart}T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -273,6 +280,20 @@ function UnitMonth({
                 {content}
               </div>
             );
+          if (conflict)
+            return (
+              <button
+                key={day}
+                type="button"
+                className={className}
+                style={style}
+                aria-expanded={selectedDay === day}
+                aria-label={`Bokningskrock ${day}, visa ${stays.length} bokningar`}
+                onClick={() => setSelectedDay(selectedDay === day ? "" : day)}
+              >
+                {content}
+              </button>
+            );
           return (
             <Link
               key={day}
@@ -297,6 +318,24 @@ function UnitMonth({
           );
         })}
       </div>
+      {dayBookings.length > 1 && (
+        <div className="mt-4 rounded-md border border-red-200 p-3" aria-live="polite">
+          <h3 className="font-semibold">Bokningskrock den {selectedDay}</h3>
+          <ul>
+            {dayBookings.map((b) => (
+              <li key={b.id}>
+                <Link
+                  to="/app/bokningar"
+                  search={{ booking: b.id }}
+                  className="inline-flex min-h-11 items-center gap-2 underline"
+                >
+                  {b.guest_name ?? "Öppna bokning"} · {b.checkin_date}–{b.checkout_date}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {bookings.length > 0 && (
         <div className="mt-4 grid gap-2 border-t pt-3 sm:grid-cols-2">
           {bookings.map((booking) => (

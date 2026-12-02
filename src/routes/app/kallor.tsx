@@ -1,7 +1,7 @@
 import { CalendarSourceCheck } from "@/components/app/CalendarSourceCheck";
 import { icalSourceFresh } from "../../../supabase/functions/_shared/ical-freshness";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Link2, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Link2, Pause, Play, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CHANNEL_LABELS,
@@ -188,8 +188,7 @@ function SourcesPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="eyebrow">Integrationer</p>
-      <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">iCal-källor</h1>
+      <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Kalenderkopplingar</h1>
       <p className="mt-1 text-[14px] text-[color:var(--ink)]/65">
         Lägg till kanalens exportkalender för varje boende. StayBoost hämtar aktiva kalendrar
         ungefär var femtonde minut. Nya kopplingar sparas pausade.
@@ -325,7 +324,7 @@ function SourcesPage() {
                     </div>
                     <div>
                       <dt className="inline font-semibold text-[color:var(--ink)]/50">
-                        Fel i följd:{" "}
+                        Misslyckade synkförsök sedan senaste lyckade hämtning:{" "}
                       </dt>
                       <dd className="inline">{failures}</dd>
                     </div>
@@ -361,7 +360,7 @@ function SourcesPage() {
                   <button
                     onClick={() => togglePause(source)}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--line)] px-3 py-1.5 text-[12px] font-semibold text-[color:var(--ink)]/70 hover:bg-[color:var(--bg)]"
-                    aria-label={source.paused ? "Starta källa" : "Pausa källa"}
+                    aria-label={source.paused ? "Starta synkning" : "Pausa synkning"}
                   >
                     {source.paused ? <Play size={13} /> : <Pause size={13} />}
                     {source.paused ? "Starta synkning" : "Pausa"}
@@ -371,7 +370,7 @@ function SourcesPage() {
                     className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
                     aria-label="Ta bort källa"
                   >
-                    <Trash2 size={16} />
+                    Ta bort
                   </button>
                 </div>
               </div>

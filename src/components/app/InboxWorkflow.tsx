@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -26,9 +27,9 @@ export function ManualInboxMessage({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="font-semibold text-sm text-[#2d684c]"
+        className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-sm font-semibold text-forest"
       >
-        {open ? "Stäng formuläret" : "+ Registrera externt meddelande"}
+        {open ? "Stäng formuläret" : "Registrera externt meddelande"}
       </button>
       <p className="mt-2 text-xs text-black/55">
         Webbchatten kommer in automatiskt. E-post, SMS och WhatsApp registreras manuellt här. Svar
@@ -232,7 +233,7 @@ export function InboxWorkflow({
         </label>
         <label className="text-xs">
           Följ upp
-          <input
+          <AdminDateInput
             type="date"
             value={due}
             onChange={(e) => setDue(e.target.value)}

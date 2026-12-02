@@ -1,6 +1,7 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { DiscountCodes } from "@/components/app/DiscountCodes";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Loader2, Pencil, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   RATE_RULE_LABELS,
@@ -88,7 +89,7 @@ function RateRulesPage() {
   const [editingImportedNote, setEditingImportedNote] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -140,7 +141,7 @@ function RateRulesPage() {
         prices.some((p) => !Number.isSafeInteger(p) || p < 0 || p > 1000000) ||
         draft.adult_prices.split(",").some((p) => !p.trim())
       )
-        return "Ange hela kronor, åtskilda med kommatecken, för 1 vuxen, 2 vuxna och så vidare.";
+        return "Ange hela kronor för varje antal vuxna i följd.";
       const required = units
         .filter((u) => u.party_pricing_enabled && (!draft.unit_id || u.id === draft.unit_id))
         .reduce((n, u) => Math.max(n, u.max_guests), 0);
@@ -244,7 +245,7 @@ function RateRulesPage() {
       setActionError(`Kunde inte ta bort regeln: ${error.message}`);
       return;
     }
-    setConfirmDelete(null);
+
     load();
   };
 
@@ -272,12 +273,19 @@ function RateRulesPage() {
 
   if (!property) return null;
 
+  const visibleRules = rules
+    .filter((r) =>
+      [r.name, unitName(r.unit_id), r.date_from, r.date_to]
+        .join(" ")
+        .toLocaleLowerCase("sv")
+        .includes(query.trim().toLocaleLowerCase("sv")),
+    )
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.date_from.localeCompare(b.date_from));
   return (
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Yield</p>
-          <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Prisregler</h1>
+          <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Priser &amp; datum</h1>
           <p className="mt-1 text-[14px] text-[color:var(--ink)]/60">
             Höj priset i högsäsong, stäng för försäljning under underhåll eller kräv 3 nätter över
             helger. Regler tillämpas per natt — högre prioritet vinner vid överlapp.
@@ -355,7 +363,7 @@ function RateRulesPage() {
 
             <label className="text-[13px] font-medium">
               Från
-              <input
+              <AdminDateInput
                 type="date"
                 value={draft.date_from}
                 onChange={(e) => setDraft({ ...draft, date_from: e.target.value })}
@@ -364,7 +372,7 @@ function RateRulesPage() {
             </label>
             <label className="text-[13px] font-medium">
               Till (inkl.)
-              <input
+              <AdminDateInput
                 type="date"
                 value={draft.date_to}
                 onChange={(e) => setDraft({ ...draft, date_to: e.target.value })}
@@ -386,19 +394,52 @@ function RateRulesPage() {
               </label>
             )}
             {draft.kind === "price_override" && (
-              <label className="text-[13px] font-medium sm:col-span-2">
-                Personpriser för perioden (valfritt)
-                <input
-                  value={draft.adult_prices}
-                  onChange={(e) => setDraft({ ...draft, adult_prices: e.target.value })}
-                  placeholder="995, 1995, 2895, 3495"
-                  className="inp mt-1"
-                />
-                <span className="mt-1 block text-xs font-normal text-ink/60">
-                  Kr/natt för 1 vuxen, 2 vuxna och så vidare. Används bara för boenden med
-                  personpriser. Barnpris läggs till separat.
-                </span>
-              </label>
+              <fieldset className="sm:col-span-2">
+                <legend className="mb-2 text-sm font-medium">
+                  Pris per natt efter antal vuxna (valfritt)
+                </legend>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {Array.from(
+                    {
+                      length: Math.min(
+                        20,
+                        Math.max(
+                          1,
+                          ...units
+                            .filter(
+                              (u) =>
+                                u.party_pricing_enabled &&
+                                (!draft.unit_id || u.id === draft.unit_id),
+                            )
+                            .map((u) => u.max_guests),
+                          draft.adult_prices.split(",").length,
+                        ),
+                      ),
+                    },
+                    (_, i) => (
+                      <label key={i} className="text-sm">
+                        {i + 1} {i === 0 ? "vuxen" : "vuxna"} (kr)
+                        <input
+                          type="number"
+                          min="0"
+                          max="1000000"
+                          step="1"
+                          className="inp mt-1"
+                          value={draft.adult_prices.split(",")[i]?.trim() ?? ""}
+                          onChange={(e) => {
+                            const parts = draft.adult_prices.split(",");
+                            parts[i] = e.target.value;
+                            setDraft({
+                              ...draft,
+                              adult_prices: parts.join(",").replace(/,+$/, ""),
+                            });
+                          }}
+                        />
+                      </label>
+                    ),
+                  )}
+                </div>
+              </fieldset>
             )}
             {draft.kind === "price_multiplier" && (
               <label className="text-[13px] font-medium">
@@ -439,7 +480,8 @@ function RateRulesPage() {
                 className="inp mt-1"
               />
               <span className="mt-1 block text-[11.5px] text-[color:var(--ink)]/50">
-                Högre siffra vinner vid överlapp. Standard: 0.
+                Om två regler gäller samma natt används regeln med högst prioritet. En helgregel med
+                prioritet 2 går före en sommarregel med prioritet 1.
               </span>
             </label>
 
@@ -491,6 +533,16 @@ function RateRulesPage() {
         </section>
       )}
 
+      <label className="mt-5 block text-sm font-semibold">
+        Sök prisregel
+        <input
+          type="search"
+          className="inp mt-1"
+          placeholder="Namn, boende eller år"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
       <div className="mt-6 divide-y divide-[color:var(--line)] overflow-hidden rounded-2xl border border-[color:var(--line)] bg-white">
         {loading && (
           <div className="flex items-center justify-center gap-2 px-4 py-10 text-[13px] text-[color:var(--ink)]/50">
@@ -502,7 +554,10 @@ function RateRulesPage() {
             Inga prisregler ännu.
           </div>
         )}
-        {rules.map((r) => (
+        {!loading && rules.length > 0 && visibleRules.length === 0 && (
+          <p className="p-4">Ingen prisregel matchar sökningen.</p>
+        )}
+        {visibleRules.map((r) => (
           <article
             key={r.id}
             className={`flex flex-wrap items-center gap-3 px-4 py-4 sm:flex-nowrap ${r.active ? "" : "opacity-50"}`}
@@ -551,28 +606,19 @@ function RateRulesPage() {
                 >
                   <Pencil size={15} />
                 </button>
-                {confirmDelete === r.id ? (
-                  <button
-                    onClick={() => remove(r)}
-                    className="rounded-full bg-red-600 px-3 py-1.5 text-[12px] font-bold text-white"
-                  >
-                    Bekräfta
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setConfirmDelete(r.id);
-                      setTimeout(
-                        () => setConfirmDelete((cur) => (cur === r.id ? null : cur)),
-                        3000,
-                      );
-                    }}
-                    title="Ta bort"
-                    className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ink)]/50 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
+                <button
+                  className="min-h-11 px-2 text-sm text-red-800"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Ta bort prisregeln ${r.name || unitName(r.unit_id)} för ${fmtDate(r.date_from)}–${fmtDate(r.date_to)}? Framtida prisberäkningar använder sedan övriga regler och ordinarie pris.`,
+                      )
+                    )
+                      void remove(r);
+                  }}
+                >
+                  Ta bort
+                </button>
               </div>
             )}
           </article>

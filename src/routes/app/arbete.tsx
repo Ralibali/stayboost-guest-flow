@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useProperty, useSession } from "@/lib/supabase";
@@ -17,6 +18,12 @@ function OperationsPage() {
   const propertyId = property?.id;
   const load = useCallback(async () => {
     if (!propertyId) return;
+    if (!from || !to || from > to) {
+      setRows([]);
+      setLoading(false);
+      setError("Välj ett slutdatum på eller efter startdatumet.");
+      return;
+    }
     const ticket = ++generation.current;
     setLoading(true);
     setError("");
@@ -53,13 +60,33 @@ function OperationsPage() {
         <p className="text-xs uppercase tracking-wider text-[#2d684c]">Drift</p>
         <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Städning & leveranser</h1>
         <p className="mt-2 text-sm text-black/60">
-          Planera ansvariga och följ arbetet per bokning. Utförda uppgifter har en arbetslogg.
+          Se vad som ska städas och levereras inför varje vistelse.
         </p>
       </header>
       <div className="flex flex-wrap items-end gap-3">
+        <div className="flex gap-2">
+          {[
+            [0, "Idag"],
+            [6, "Sju dagar"],
+            [13, "Två veckor"],
+          ].map(([days, label]) => (
+            <button
+              type="button"
+              key={days}
+              className="min-h-11 rounded-md border px-3 text-sm"
+              onClick={() => {
+                const start = localDay();
+                setFrom(start);
+                setTo(shiftDay(start, Number(days)));
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <label className="text-sm">
           Från
-          <input
+          <AdminDateInput
             type="date"
             className="block rounded-lg border bg-white px-3 py-2"
             value={from}
@@ -68,7 +95,7 @@ function OperationsPage() {
         </label>
         <label className="text-sm">
           Till
-          <input
+          <AdminDateInput
             type="date"
             className="block rounded-lg border bg-white px-3 py-2"
             min={from}

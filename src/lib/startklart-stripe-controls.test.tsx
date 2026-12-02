@@ -53,6 +53,10 @@ async function refresh() {
   await act(async () => buttons(" Uppdatera")[0]!.click());
 }
 beforeEach(() => {
+  vi.stubGlobal(
+    "confirm",
+    vi.fn(() => true),
+  );
   mocks.invoke.mockReset();
   mocks.session = { user: { id: "owner-a" } };
   mocks.property = { ...mocks.property, id: "property-a" };

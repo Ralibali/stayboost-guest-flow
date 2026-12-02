@@ -1,15 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   ArrowRight,
-  CalendarCheck,
   CheckCircle2,
   Clock3,
   DoorOpen,
   Mail,
   Phone,
   RefreshCw,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -127,11 +124,8 @@ function TodayPage() {
     <div className="space-y-6" data-private="true">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]">
-            <Sparkles size={13} /> Dagens drift
-          </div>
           <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">Idag</h1>
-          <p className="mt-1 text-[13px] capitalize text-[color:var(--ink)]/45">
+          <p className="mt-1 text-[13px] text-[color:var(--ink)]/45">
             {todayLong} · {property.name}
           </p>
         </div>
@@ -166,25 +160,21 @@ function TodayPage() {
           <>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <Stat
-                icon={CalendarCheck}
                 label="Ankomster idag"
                 value={board.arrivals.length}
                 sub={`${board.tomorrowArrivals.length} imorgon`}
               />
               <Stat
-                icon={DoorOpen}
                 label="Avresor idag"
                 value={board.departures.length}
                 sub="Att vända efter utcheckning"
               />
               <Stat
-                icon={Users}
                 label="Pågående vistelser"
                 value={board.inHouse.length}
                 sub="Enligt datum och ankomststatus"
               />
               <Stat
-                icon={AlertTriangle}
                 label="Kräver koll"
                 value={board.attention.length}
                 sub={
@@ -437,13 +427,11 @@ function BookingRow({
 }
 
 function Stat({
-  icon: Icon,
   label,
   value,
   sub,
   attention = false,
 }: {
-  icon: typeof CalendarCheck;
   label: string;
   value: number;
   sub: string;
@@ -456,7 +444,6 @@ function Stat({
       <div
         className={`flex items-center gap-2 ${attention ? "text-amber-700" : "text-[color:var(--ink)]/38"}`}
       >
-        <Icon size={15} />
         <span className="text-[9px] font-bold uppercase tracking-[0.14em]">{label}</span>
       </div>
       <p className="mt-3 font-[Fraunces] text-[28px] font-semibold leading-none">{value}</p>

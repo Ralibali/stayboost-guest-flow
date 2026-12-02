@@ -1,3 +1,5 @@
+import { MessageBodyEditor } from "@/components/app/MessageBodyEditor";
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Clock3, Save, Send, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -323,10 +325,9 @@ function TemplateWorkspace({ propertyId }: { propertyId: string }) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <p className="eyebrow">Gästresa · Automationer</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[Fraunces] text-3xl font-semibold">Automatiserad gästresa</h1>
+          <h1 className="font-[Fraunces] text-3xl font-semibold">Gästkommunikation</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[color:var(--ink)]/65">
             Redigera innehåll och planering för gästernas meddelanden. Förhandsvisningen använder
             exempeluppgifter och skickar ingenting.
@@ -410,21 +411,22 @@ function TemplateWorkspace({ propertyId }: { propertyId: string }) {
         </div>
       </section>
 
-      <div className="mt-5 flex flex-wrap gap-1.5">
-        {VARIABLES.map((variable) => (
-          <code
-            key={variable}
-            className="rounded-full bg-[color:var(--forest)]/8 px-2.5 py-1 text-[11px] font-semibold text-[color:var(--forest)]"
-          >
-            {`{{${variable}}}`}
-          </code>
-        ))}
-      </div>
-
-      <p className="mt-2 text-[12px] text-[color:var(--ink)]/60">
-        %bookinginfo% infogar bokningsuppgifter i e-post. Okända koder visas som granskningsfel.
-        Tider räknas i Europe/Stockholm, även vid sommar- och vintertid.
-      </p>
+      <details className="mt-5">
+        <summary className="cursor-pointer py-2 text-sm font-semibold">
+          Fält att använda i meddelanden
+        </summary>
+        <div className="flex flex-wrap gap-2">
+          {[...VARIABLES, "bokningsuppgifter"].map((variable) => (
+            <code
+              key={variable}
+              className="rounded border border-line px-2 py-1 text-xs"
+            >{`{{${variable}}}`}</code>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-ink/70">
+          Bokningsuppgifter kan användas i e-post. Förhandsvisningen visar hur fälten fylls i.
+        </p>
+      </details>
       {loading && (
         <p role="status" className="mt-5">
           Läser mallar…
@@ -666,7 +668,7 @@ export function MessageTemplateEditor({
             </label>
             <label className="block text-[12px] font-medium">
               Lokal tid (Europe/Stockholm)
-              <input
+              <AdminDateInput
                 className="inp mt-1"
                 type="time"
                 step={1}
@@ -708,16 +710,13 @@ export function MessageTemplateEditor({
                 />
               </label>
             )}
-            <label className="block text-[12px] font-medium">
-              {format === "html" ? "HTML-innehåll" : "Meddelande"} · {LANGUAGE_LABELS[lang]}
-              <textarea
-                className="inp mt-1 min-h-48 resize-y font-mono text-[13px]"
-                rows={8}
-                maxLength={100000}
-                value={current.body}
-                onChange={(e) => translate({ body: e.target.value })}
-              />
-            </label>
+            <MessageBodyEditor
+              key={template.id + lang + format}
+              body={current.body}
+              format={format}
+              language={LANGUAGE_LABELS[lang]}
+              onChange={(body) => translate({ body })}
+            />
             {!source && !translations[lang] && (
               <p className="text-[12px] text-[color:var(--ink)]/65">
                 Befintlig standardtext används när gästens språk saknar egen text.

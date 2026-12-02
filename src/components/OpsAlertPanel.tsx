@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type OperationalAlert, type OpsJobState } from "@/lib/supabase";
 
@@ -88,55 +88,42 @@ export function OpsAlertPanel({ propertyId }: { propertyId: string }) {
   if (!cronStale && !cronFailedAfterSuccess && alerts.length === 0) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[11px] font-semibold text-emerald-900">
-        <span className="inline-flex items-center gap-1.5">
-          <CheckCircle2 size={15} /> Driftstatus frisk
-        </span>
+        <span className="inline-flex items-center gap-1.5">Driften fungerar. </span>
         <span className="font-medium text-emerald-800/65">
-          Automatik senast OK {formatTime(cron?.last_succeeded_at ?? null)}
+          Senaste kontroll {formatTime(cron?.last_succeeded_at ?? null)}
         </span>
       </div>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-[24px] border border-red-200 bg-red-50/70">
-      <div className="flex flex-col gap-3 border-b border-red-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-red-700/65">
-            <ShieldAlert size={13} /> Driftlarm
-          </p>
-          <h2 className="mt-1 font-[Fraunces] text-[20px] font-semibold text-red-950">
-            {criticalCount || cronStale || cronFailedAfterSuccess
-              ? "Något kräver åtgärd"
-              : "Driften behöver koll"}
-          </h2>
-        </div>
-        <button
-          onClick={load}
-          className="inline-flex items-center gap-1.5 self-start rounded-full border border-red-200 bg-white/70 px-3 py-1.5 text-[10px] font-bold text-red-800"
-        >
-          <RefreshCw size={12} /> Kontrollera igen
-        </button>
-      </div>
-
+    <details className="rounded-lg border border-amber-300 bg-amber-50 text-amber-950">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+        {criticalCount > 0 ? `${criticalCount} kritiska driftlarm` : "Driften behöver kontrolleras"}
+        {alerts.length > 0 ? ` · ${alerts.length} öppna larm` : ""}
+        {cronStale || cronFailedAfterSuccess ? " · Automatiska uppdateringar" : ""}
+      </summary>
+      <button onClick={load} className="mx-4 min-h-11 text-sm underline">
+        Kontrollera igen
+      </button>
       <div className="divide-y divide-red-200/70">
         {cronStale || cronFailedAfterSuccess ? (
           <div className="flex items-start gap-3 px-5 py-4">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-700" />
             <div>
               <p className="text-[12px] font-bold text-red-950">
-                Bakgrundsautomatiken är inte frisk
+                Automatiska uppdateringar behöver kontrolleras
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-red-900/70">
                 {cronFailedAfterSuccess
-                  ? "Senaste cron-körningen misslyckades. Kontrollera det ägarspecifika driftlarmet nedan eller Edge Function-loggarna."
-                  : `Ingen lyckad cron-körning inom 12 minuter. Senast OK: ${formatTime(cron?.last_succeeded_at ?? null)}.`}
+                  ? "Den senaste automatiska uppdateringen misslyckades. Se varningarna nedan."
+                  : `Ingen automatisk uppdatering har lyckats på 12 minuter. Senast klar ${formatTime(cron?.last_succeeded_at ?? null)}.`}
               </p>
             </div>
           </div>
         ) : null}
 
-        {alerts.slice(0, 6).map((alert) => (
+        {alerts.map((alert) => (
           <Link
             key={alert.id}
             to={alertTarget(alert.code)}
@@ -165,6 +152,6 @@ export function OpsAlertPanel({ propertyId }: { propertyId: string }) {
           </Link>
         ))}
       </div>
-    </section>
+    </details>
   );
 }

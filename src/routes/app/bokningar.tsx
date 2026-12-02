@@ -1,3 +1,4 @@
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { BookingEditor } from "@/components/app/BookingEditor";
 import { ImportedPaymentPanel } from "@/components/app/ImportedPaymentPanel";
 import { RefundForm } from "@/components/app/RefundForm";
@@ -38,7 +39,6 @@ import {
   AlertTriangle,
   Ban,
   CalendarClock,
-  CalendarPlus,
   Check,
   ChevronDown,
   Copy,
@@ -53,7 +53,8 @@ import {
   SlidersHorizontal,
   Smartphone,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BookingLookup } from "@/components/app/AppShell";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   guestPageUrl,
   supabase,
@@ -131,6 +132,7 @@ type View = "upcoming" | "attention" | "history";
 
 function BookingsPage() {
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const session = useSession();
   const { property, units } = useProperty(session);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -210,7 +212,21 @@ function BookingsPage() {
     };
   }, [load]);
 
+  const lookup = useContext(BookingLookup);
   const today = propertyDay();
+  useEffect(() => {
+    if (!lookup.query || loading) return;
+    const next = { ...emptyFilters, search: lookup.query };
+    setFilters(next);
+    const matches = filterBookings(bookings, next);
+    setView(
+      matches.some((b) => b.status === "confirmed" && b.checkout_date >= today)
+        ? "upcoming"
+        : "history",
+    );
+    setHistoryLimit(80);
+    lookup.clear();
+  }, [lookup, loading, bookings, today]);
   const filtered = useMemo(() => filterBookings(bookings, filters), [bookings, filters]);
   const upcoming = useMemo(
     () => filtered.filter((b) => b.status === "confirmed" && b.checkout_date >= today),
@@ -258,6 +274,12 @@ function BookingsPage() {
     if (search.create) setModalOpen(true);
   }, [search.create, search.unitId, search.checkin, search.checkout]);
 
+  const closeNewBooking = () => {
+    setModalOpen(false);
+    if (search.create)
+      void navigate({ search: search.booking ? { booking: search.booking } : {}, replace: true });
+  };
+
   const paidUpcoming = upcoming
     .filter((b) => !isSirvoyCalendarBooking(b) && b.payment_status === "paid")
     .reduce((sum, b) => sum + (b.payment_amount ?? 0), 0);
@@ -281,7 +303,7 @@ function BookingsPage() {
     }
     if (
       !window.confirm(
-        `Avboka ${booking.guest_name ?? "bokningen"} ${svDate(booking.checkin_date)}–${svDate(booking.checkout_date)}?`,
+        `Avboka ${booking.guest_name ?? "bokningen"} ${svDate(booking.checkin_date)}–${svDate(booking.checkout_date)}? Bokningen avbokas och nätterna frigörs.`,
       )
     )
       return;
@@ -366,7 +388,7 @@ function BookingsPage() {
         <option value="expired">Utgången</option>
       </select>
       <span className="inline-flex items-center gap-2">
-        <input
+        <AdminDateInput
           type="date"
           value={filters.from}
           onChange={(e) => updateFilter("from", e.target.value)}
@@ -374,7 +396,7 @@ function BookingsPage() {
           aria-label="Från datum"
         />
         <span className="text-[12px] text-[color:var(--ink)]/35">till</span>
-        <input
+        <AdminDateInput
           type="date"
           value={filters.to}
           onChange={(e) => updateFilter("to", e.target.value)}
@@ -412,12 +434,6 @@ function BookingsPage() {
           >
             <Download size={15} /> <span className="hidden sm:inline">Exportera</span>
           </button>
-          <button
-            onClick={() => setModalOpen(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173c2b] px-4 text-[13px] font-bold text-white shadow-[0_8px_22px_rgba(23,60,43,0.18)] transition hover:-translate-y-0.5"
-          >
-            <CalendarPlus size={15} /> Ny bokning
-          </button>
         </div>
       </div>
 
@@ -437,7 +453,7 @@ function BookingsPage() {
         />
       </div>
 
-      <section className="rounded-[22px] border border-black/[0.07] bg-white p-3 shadow-[0_7px_26px_rgba(25,40,31,0.04)] sm:p-4">
+      <section className="lg:sticky lg:top-[61px] lg:z-20 rounded-[22px] border border-black/[0.07] bg-white p-3 shadow-[0_7px_26px_rgba(25,40,31,0.04)] sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="inline-flex w-full shrink-0 rounded-xl bg-[#f1f3ef] p-1 lg:w-auto">
             <ViewButton
@@ -569,7 +585,7 @@ function BookingsPage() {
           {bookingGroups(visible, today).map((group) => (
             <section key={group.key} aria-label={group.label}>
               <h2 className="mb-2 flex items-center gap-2 px-1 font-sans text-[12px] font-bold uppercase tracking-[0.12em] text-[color:var(--ink)]/45">
-                {group.label}
+                {group.label}{" "}
                 <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] tracking-normal">
                   {group.bookings.length}
                 </span>
@@ -589,9 +605,9 @@ function BookingsPage() {
           initialCheckout={search.checkout}
           units={units.filter((u) => u.active)}
           bookings={bookings}
-          onClose={() => setModalOpen(false)}
+          onClose={closeNewBooking}
           onCreated={() => {
-            setModalOpen(false);
+            closeNewBooking();
             load();
           }}
         />
@@ -1394,6 +1410,26 @@ function ManualBookingModal({
   const [checkout, setCheckout] = useState(initialCheckout ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty = Boolean(
+    name ||
+    email ||
+    phone ||
+    notes ||
+    chosenUnitId !== (initialUnitId ?? "") ||
+    guests !== Math.min(2, selectedUnit?.max_guests ?? 2) ||
+    checkin !== (initialCheckin ?? "") ||
+    checkout !== (initialCheckout ?? ""),
+  );
+  const closeDraft = () => {
+    if (
+      !busy &&
+      (!dirty ||
+        window.confirm(
+          "Stäng utan att spara den nya bokningen? Uppgifterna du har fyllt i försvinner.",
+        ))
+    )
+      onClose();
+  };
   const lock = useRef(false);
 
   const datesChosen = isCalendarDate(checkin) && isCalendarDate(checkout) && checkout > checkin;
@@ -1468,7 +1504,7 @@ function ManualBookingModal({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open) closeDraft();
       }}
     >
       <DialogContent
@@ -1546,7 +1582,7 @@ function ManualBookingModal({
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">
                 Incheckning
-                <input
+                <AdminDateInput
                   type="date"
                   required
                   value={checkin}
@@ -1556,7 +1592,7 @@ function ManualBookingModal({
               </label>
               <label className="text-sm">
                 Utcheckning
-                <input
+                <AdminDateInput
                   type="date"
                   required
                   min={checkin || undefined}
@@ -1624,7 +1660,7 @@ function ManualBookingModal({
             <button
               type="button"
               disabled={busy}
-              onClick={onClose}
+              onClick={closeDraft}
               className="flex-1 rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-40"
             >
               Avbryt

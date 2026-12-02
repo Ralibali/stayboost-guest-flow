@@ -1,7 +1,10 @@
+import { shiftPropertyDay } from "@/lib/property-dates";
+import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { useState } from "react";
 import { supabase, type Booking, type Unit } from "@/lib/supabase";
 import {
   bookingAdminError,
+  isCalendarDate,
   STAY_STATUS,
   validateBookingDraft,
   type BookingDraft,
@@ -32,6 +35,7 @@ export function BookingEditor({
     internal_notes: booking.internal_notes ?? "",
     stay_status: booking.stay_status ?? "expected",
   });
+  const [initial] = useState(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const external = ["ical", "sirvoy", "channex"].includes(booking.source);
@@ -104,7 +108,7 @@ export function BookingEditor({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
-          Gästens namn
+          Gästens namn (obligatoriskt)
           <input
             required
             minLength={2}
@@ -132,8 +136,8 @@ export function BookingEditor({
           </select>
         </label>
         <label className="text-sm">
-          Ankomst
-          <input
+          Ankomst (obligatoriskt)
+          <AdminDateInput
             type="date"
             required
             disabled={locked}
@@ -143,8 +147,8 @@ export function BookingEditor({
           />
         </label>
         <label className="text-sm">
-          Avresa
-          <input
+          Avresa (obligatoriskt)
+          <AdminDateInput
             type="date"
             required
             disabled={locked}
@@ -153,6 +157,25 @@ export function BookingEditor({
             className="inp mt-1"
           />
         </label>
+        {!locked && isCalendarDate(draft.checkout_date) && isCalendarDate(draft.checkin_date) && (
+          <div className="flex items-center gap-2 sm:col-span-2">
+            {[-1, 1].map((n) => (
+              <button
+                type="button"
+                key={n}
+                className="min-h-11 rounded-md border px-3 text-sm"
+                disabled={
+                  shiftPropertyDay(draft.checkout_date, n) <= draft.checkin_date ||
+                  shiftPropertyDay(draft.checkout_date, n) >
+                    shiftPropertyDay(draft.checkin_date, maxStay)
+                }
+                onClick={() => set("checkout_date", shiftPropertyDay(draft.checkout_date, n))}
+              >
+                {n < 0 ? "En natt kortare" : "En natt längre"}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="text-sm">
           E-post
           <input
@@ -238,7 +261,13 @@ export function BookingEditor({
         <button
           type="button"
           disabled={busy}
-          onClick={onClose}
+          onClick={() => {
+            if (
+              JSON.stringify(initial) === JSON.stringify(draft) ||
+              window.confirm("Kasta dina osparade ändringar och stäng bokningen?")
+            )
+              onClose();
+          }}
           className="rounded-xl border px-4 py-2.5"
         >
           Avbryt

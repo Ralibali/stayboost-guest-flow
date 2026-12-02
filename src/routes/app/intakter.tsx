@@ -1,16 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  ArrowUpRight,
-  Banknote,
-  BedDouble,
-  CalendarRange,
-  CircleDollarSign,
-  Gauge,
-  Percent,
-  RefreshCw,
-  Sparkles,
-  TrendingUp,
-} from "lucide-react";
+import { BedDouble, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -167,12 +156,7 @@ function RevenuePage() {
     <div className="space-y-6" data-private="true">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2d684c]">
-            <Sparkles size={13} /> Revenue intelligence
-          </div>
-          <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">
-            Intäkter & efterfrågan
-          </h1>
+          <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">Intäkter</h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-[color:var(--ink)]/50">
             Se vad som faktiskt driver bokningsvärde, beläggning och direktförsäljning för{" "}
             {property.name}.
@@ -209,26 +193,22 @@ function RevenuePage() {
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Metric
-          icon={Percent}
           label={`Beläggning · ${windowDays} d`}
           value={fmtPct(stats.occupancy)}
           sub={`${stats.activeUnits} aktiva boenden`}
         />
         <Metric
-          icon={Banknote}
           label="Känd bokningsintäkt"
           value={fmtKr(stats.knownRevenue)}
           sub="Fördelat per natt inom vald period"
         />
         <Metric
-          icon={Gauge}
-          label="Känd ADR"
+          label="Snittpris per bokad natt"
           value={fmtKr(stats.adr)}
           sub="Bokningsvärde per natt, inklusive avgifter"
         />
         <Metric
-          icon={TrendingUp}
-          label="Känd RevPAR"
+          label="Intäkt per tillgänglig natt"
           value={fmtKr(stats.revpar)}
           sub="Känd intäkt / tillgängliga nätter"
         />
@@ -249,78 +229,78 @@ function RevenuePage() {
               {stats.relevant.length} bokningar
             </span>
           </div>
-          <div className="mt-6 h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={stats.daily} margin={{ top: 5, right: 5, left: -18, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="occ" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2d684c" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#2d684c" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="rgba(20,40,30,.07)" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 10, fill: "#7a817c" }}
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={30}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 10, fill: "#7a817c" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => `${v}%`}
-                />
-                <Tooltip
-                  formatter={(value: number) => [`${Math.round(value)} %`, "Beläggning"]}
-                  contentStyle={{
-                    borderRadius: 14,
-                    border: "1px solid rgba(20,40,30,.1)",
-                    fontSize: 12,
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="occupancy"
-                  stroke="#2d684c"
-                  strokeWidth={2.2}
-                  fill="url(#occ)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {!loading && !stats.relevant.length ? (
+            <p className="my-8 text-sm text-ink/70">Inga bekräftade vistelser under perioden.</p>
+          ) : (
+            <div className="mt-6 h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={stats.daily} margin={{ top: 5, right: 5, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="occ" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#2d684c" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#2d684c" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="rgba(20,40,30,.07)" />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: "#7a817c" }}
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={30}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 10, fill: "#7a817c" }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <Tooltip
+                    formatter={(value: number) => [`${Math.round(value)} %`, "Beläggning"]}
+                    contentStyle={{
+                      borderRadius: 14,
+                      border: "1px solid rgba(20,40,30,.1)",
+                      fontSize: 12,
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="occupancy"
+                    stroke="#2d684c"
+                    strokeWidth={2.2}
+                    fill="url(#occ)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </section>
 
         <section className="rounded-[24px] border border-black/[0.07] bg-[#173c2b] p-5 text-white shadow-[0_12px_35px_rgba(16,37,27,0.12)] sm:p-6">
           <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/35">
-            Revenue pulse
+            Intäkter under perioden
           </p>
           <h2 className="mt-1 font-[Fraunces] text-[22px] font-semibold text-white">
             Vad sticker ut?
           </h2>
           <div className="mt-5 space-y-3">
             <Pulse
-              icon={ArrowUpRight}
               label="Direktbokningsandel"
               value={fmtPct(stats.directShare)}
               hint="Högre andel ger mer kontroll över kundresan."
             />
             <Pulse
-              icon={CircleDollarSign}
               label="Tillvalsintäkt"
               value={fmtKr(stats.addonRevenue)}
-              hint="Upsell på bokningar med registrerat belopp."
+              hint="Tillval på bokningar med registrerat belopp."
             />
             <Pulse
-              icon={CalendarRange}
               label="Genomsnittlig vistelse"
               value={`${stats.avgStay.toFixed(1).replace(".0", "")} nätter`}
               hint="Påverkar både drift och lönsamhet."
             />
             <Pulse
-              icon={Banknote}
               label="Väntande betalningar"
               value={fmtKr(stats.pendingValue)}
               hint="Pengar som ännu inte är avstämda."
@@ -351,7 +331,7 @@ function RevenuePage() {
               return (
                 <div key={row.source}>
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold">{label}</span>
+                    <span className="font-semibold">{label}</span>{" "}
                     <span className="font-bold">
                       {row.count} · {fmtPct(share)}
                     </span>
@@ -383,7 +363,7 @@ function RevenuePage() {
             </div>
           </div>
           <p className="mt-4 text-[12px] leading-relaxed text-[color:var(--ink)]/55">
-            Beläggningen räknas på alla bekräftade bokningar. ADR, RevPAR och intäkt bygger däremot
+            Beläggningen räknas på alla bekräftade bokningar. Snittpris och intäkt bygger däremot
             bara på bokningar där ett belopp finns registrerat i StayBoost. Externa bokningar utan
             belopp gör därför intäktssiffrorna försiktiga — aldrig konstgjort höga.
           </p>
@@ -394,22 +374,11 @@ function RevenuePage() {
   );
 }
 
-function Metric({
-  icon: Icon,
-  label,
-  value,
-  sub,
-}: {
-  icon: typeof Percent;
-  label: string;
-  value: string;
-  sub: string;
-}) {
+function Metric({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="rounded-[22px] border border-black/[0.07] bg-white p-4 shadow-[0_5px_18px_rgba(25,40,31,0.035)] sm:p-5">
       <div className="flex items-center gap-2 text-[color:var(--ink)]/38">
-        <Icon size={15} />
-        <span className="text-[9px] font-bold uppercase tracking-[0.14em]">{label}</span>
+        <span className="text-sm font-semibold text-ink/70">{label}</span>
       </div>
       <p className="mt-3 font-[Fraunces] text-[25px] font-semibold leading-none sm:text-[29px]">
         {value}
@@ -419,21 +388,10 @@ function Metric({
   );
 }
 
-function Pulse({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: typeof ArrowUpRight;
-  label: string;
-  value: string;
-  hint: string;
-}) {
+function Pulse({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
       <div className="flex items-center gap-2 text-white/45">
-        <Icon size={14} />
         <span className="text-[10px] font-bold uppercase tracking-[0.12em]">{label}</span>
       </div>
       <p className="mt-2 font-[Fraunces] text-[24px] font-semibold text-white">{value}</p>
