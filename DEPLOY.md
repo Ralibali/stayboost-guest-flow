@@ -116,8 +116,15 @@ Stripe Dashboard → **Developers → Webhooks → Add endpoint** (två stycken)
   `customer.subscription.updated`, `customer.subscription.deleted`
 - Signing secret → `SAAS_STRIPE_WEBHOOK_SECRET`
 
-Prisplan (449 kr/mån · 4 490 kr/år exkl. moms) och moms-rate skapas automatiskt
-i Stripe första gången någon startar checkout — inget att konfigurera manuellt.
+Priser (exkl. moms) och moms-rate skapas automatiskt i Stripe första gången någon
+startar checkout — inget att konfigurera manuellt:
+
+- Bokningssystem 199 kr/mån eller 1 990 kr/år. Nya kunder betalar 99 kr första
+  betalda månaden; jobbet `end-intro-prices` i `ops-cron` flyttar dem till
+  199 kr/mån från nästa förnyelse.
+- Allt i ett 499 kr/mån eller 4 990 kr/år.
+- Abonnemang tecknade på det tidigare priset (449 kr/mån · 4 490 kr/år) fortsätter
+  som förut.
 
 ## 7. Plattformsägare
 

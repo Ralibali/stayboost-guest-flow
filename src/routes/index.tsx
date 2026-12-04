@@ -517,6 +517,7 @@ const PLANS = [
     key: "upsell",
     eyebrow: "För dig som redan har bokningar",
     name: "Merförsäljning",
+    offer: null,
     price: "2 %",
     unit: "per transaktion",
     note: "Ingen månadsavgift. Sms ingår. Du betalar bara när gästen köper.",
@@ -533,8 +534,9 @@ const PLANS = [
     key: "booking",
     eyebrow: "För dig som vill samla bokningarna",
     name: "Bokningssystem",
-    price: "449",
+    price: "199",
     unit: "kr/mån",
+    offer: "Första månaden 99 kr",
     note: "Allt du behöver för att ta emot och sköta bokningar.",
     features: [
       "Komplett bokningsmotor — kalender, betalning & kampanjkoder",
@@ -549,6 +551,7 @@ const PLANS = [
     key: "all",
     eyebrow: "Vi rekommenderar",
     name: "Allt i ett",
+    offer: null,
     price: "499",
     unit: "kr/mån",
     note: "Bokning och merförsäljning tillsammans — ingen transaktionsavgift.",
@@ -621,6 +624,11 @@ function Pricing() {
                     </span>
                     <span className="text-[color:var(--ink)]/70">{p.unit}</span>
                   </div>
+                  {p.offer ? (
+                    <p className="mt-3 w-fit rounded-full bg-[color:var(--brass)]/15 px-3 py-1 text-xs font-bold text-[color:var(--ink)]">
+                      {p.offer}
+                    </p>
+                  ) : null}
                   <p className="mt-3 text-sm text-[color:var(--ink)]/65">{p.note}</p>
                   <ul className="mt-6 space-y-3 text-[0.95rem]">
                     {p.features.map((f) => (

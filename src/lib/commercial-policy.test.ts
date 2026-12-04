@@ -73,7 +73,8 @@ describe("StayBoost commercial policy", () => {
     expect(comparison).toMatch(
       /label:\s*"Kanalhanterare \(Booking\.com, Airbnb\)"[\s\S]*stayboost:\s*"nej"/,
     );
-    expect(homepage).toMatch(/449/);
+    expect(homepage).toMatch(/199/);
+    expect(homepage).toContain("Första månaden 99 kr");
     expect(homepage).toMatch(/499/);
     expect(homepage).toContain("2 %");
     expect(homepage).not.toMatch(/\b399\b|\b549\b/);

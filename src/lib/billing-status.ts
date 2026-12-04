@@ -4,7 +4,10 @@ import {
   PAYING_SUBSCRIPTION_STATUSES,
   trialDaysLeft,
 } from "../../supabase/functions/_shared/billing-access";
-import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
+import {
+  amountForPlan,
+  STAYBOOST_INTRO_MONTHLY_ORE,
+} from "../../supabase/functions/_shared/saas-stripe";
 
 export type PlanInterval = "month" | "year";
 export type BillingPlan = "booking" | "all";
@@ -22,6 +25,8 @@ export type BillingStatus = {
     unitAmount?: number | null;
     currency?: string;
   };
+  /** True for an owner who has never had a subscription: 99 kr for the first month. */
+  introAvailable?: boolean;
   trialEndsAt?: string | null;
   bookingPaused?: boolean;
 };
@@ -95,9 +100,27 @@ export const PLAN_NAMES: Record<BillingPlan, string> = {
   booking: "Bokningssystem",
 };
 
+function kronor(ore: number) {
+  return (ore / 100).toLocaleString("sv-SE");
+}
+
 export function priceLabel(plan: BillingPlan, interval: PlanInterval) {
-  const kronor = (amountForPlan(plan, interval) / 100).toLocaleString("sv-SE");
-  return `${kronor} kr/${interval === "year" ? "år" : "mån"}`;
+  return `${kronor(amountForPlan(plan, interval))} kr/${interval === "year" ? "år" : "mån"}`;
+}
+
+/** The offer on Bokningssystem for an owner who has never had a subscription. */
+export const INTRO_LABEL = `Första månaden ${kronor(STAYBOOST_INTRO_MONTHLY_ORE)} kr`;
+
+/** What the owner pays, from the subscription's own price; older prices stay as they are. */
+export function subscriptionPriceLabel(
+  subscription: NonNullable<BillingStatus["subscription"]>,
+): string | null {
+  const { plan, planInterval, unitAmount } = subscription;
+  if (!plan || !planInterval) return null;
+  if (unitAmount == null) return priceLabel(plan, planInterval);
+  if (planInterval === "month" && unitAmount === STAYBOOST_INTRO_MONTHLY_ORE)
+    return `${kronor(unitAmount)} kr första månaden, sedan ${priceLabel("booking", "month")}`;
+  return `${kronor(unitAmount)} kr/${planInterval === "year" ? "år" : "mån"}`;
 }
 
 export function statusLabel(status: string | null | undefined) {
