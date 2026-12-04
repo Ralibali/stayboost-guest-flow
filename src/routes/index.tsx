@@ -15,6 +15,7 @@ import {
   ANALYTICS_SURFACES,
   trackCtaClicked,
 } from "@/lib/analytics";
+import { formatInt, formatSek } from "@/lib/stats";
 import { canonicalUrl } from "@/lib/site-url";
 import { useStayBoostStats } from "@/hooks/useStayBoostStats";
 
@@ -563,6 +564,7 @@ const PLANS = [
 ] as const;
 
 function Pricing() {
+  const { stats } = useStayBoostStats();
   const [selected, setSelected] = useState<(typeof PLANS)[number]["key"]>("all");
   const selectedPlan = PLANS.find((plan) => plan.key === selected);
   return (
@@ -637,8 +639,14 @@ function Pricing() {
 
           <div className="mx-auto mt-10 w-fit max-w-full">
             <SignupCta location="pricing" plan={selectedPlan?.plan} />
-            <p className="mt-4 text-center text-xs text-[color:var(--ink)]/55">
-              Välj den del som passar verksamheten i dag och bygg vidare när behovet växer.
+            <p className="mt-4 max-w-prose text-sm text-[color:var(--ink)]/75">
+              Under 2026 sålde vår egen anläggning Bergs Slussar Glamping tillval för{" "}
+              {formatSek(stats.paidAddonRevenueSek)} i {formatInt(stats.paidAddonOrders)} betalda
+              tillvalsbeställningar.{" "}
+              <a href="#case-study" className="underline underline-offset-2">
+                Se fördelningen mellan tillvalen
+              </a>
+              .
             </p>
           </div>
         </FadeUp>

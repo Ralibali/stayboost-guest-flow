@@ -83,7 +83,12 @@ export function BookFounder() {
                 <span aria-hidden className="text-[color:var(--brass)]">
                   ✓
                 </span>
-                En tydlig uppskattning av möjlig merförsäljning
+                <span>
+                  Jämför dina tillval med{" "}
+                  <a href="#case-study" className="underline underline-offset-2">
+                    Bergs Slussar Glampings försäljning under 2026
+                  </a>
+                </span>
               </li>
               <li className="flex gap-3">
                 <span aria-hidden className="text-[color:var(--brass)]">
