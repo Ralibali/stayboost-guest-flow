@@ -440,6 +440,11 @@ type IntroSubscription = SaasStripeSubscription & {
   };
 };
 
+type StripeSearch<T> = StripeList<T> & { has_more?: boolean; next_page?: string | null };
+
+/** Pages of 20 read per run: room for 1 000 first-month subscriptions. */
+const INTRO_SEARCH_PAGES = 50;
+
 /**
  * A new customer's first paid month of Bokningssystem costs 99 kr. Once that
  * month has been invoiced, the next renewal moves to the regular price, with
@@ -447,17 +452,31 @@ type IntroSubscription = SaasStripeSubscription & {
  * never more than we promised.
  */
 export async function endIntroPrices(secretKey: string): Promise<{ switched: number }> {
-  const query = new URLSearchParams({
-    query: `metadata['intro']:'${STAYBOOST_INTRO}' AND status:'active'`,
-    limit: "20",
-  });
-  const found = await stripeRequest<StripeList<IntroSubscription>>({
-    secretKey,
-    path: `/v1/subscriptions/search?${query.toString()}`,
-    method: "GET",
-  });
+  // Read every page before changing anything. Subscriptions that must still
+  // wait stay in the results, so the first page alone can hide those due.
+  const found: IntroSubscription[] = [];
+  let page: string | null = null;
+  for (let pages = 0; pages < INTRO_SEARCH_PAGES; pages++) {
+    const query = new URLSearchParams({
+      query: `metadata['intro']:'${STAYBOOST_INTRO}' AND status:'active'`,
+      limit: "20",
+    });
+    if (page) query.set("page", page);
+    const result: StripeSearch<IntroSubscription> = await stripeRequest({
+      secretKey,
+      path: `/v1/subscriptions/search?${query.toString()}`,
+      method: "GET",
+    });
+    found.push(...(result.data ?? []));
+    if (!result.has_more || !result.next_page) break;
+    page = result.next_page;
+  }
   let switched = 0;
-  for (const subscription of found.data ?? []) {
+  const seen = new Set<string>();
+  for (const subscription of found) {
+    // Search can list a subscription twice while its index catches up.
+    if (seen.has(subscription.id)) continue;
+    seen.add(subscription.id);
     const item = subscription.items?.data?.[0];
     const price = item?.price;
     const product = stringId(price?.product);

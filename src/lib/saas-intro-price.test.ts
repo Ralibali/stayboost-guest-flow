@@ -194,3 +194,215 @@ describe("Bokningssystem at 199 kr/mån, 99 kr the first month", () => {
     );
   });
 });
+
+// A small stand-in for Stripe: subscription search in pages, invoices, and
+// subscription updates that honour idempotency keys as Stripe does.
+type FakeSubscription = {
+  id: string;
+  status: string;
+  created: number;
+  latest_invoice: string;
+  metadata: Record<string, string>;
+  items: {
+    data: Array<{
+      id: string;
+      price: {
+        unit_amount: number;
+        currency: string;
+        product: string;
+        recurring: { interval: string };
+      };
+    }>;
+  };
+};
+type Kind = "due" | "free_period" | "trialing" | "moved" | "other_product";
+
+function fakeStripe() {
+  const subscriptions: FakeSubscription[] = [];
+  const invoices = new Map<string, number>();
+  const changes: string[] = [];
+  const requests: Array<{ id: string; key: string }> = [];
+  const replies = new Map<string, unknown>();
+  // Stripe's search index can lag behind updates. A frozen index keeps
+  // returning what matched when it was frozen, as stored then or as now.
+  let frozen: FakeSubscription[] | null = null;
+  let staleObjects = false;
+  // While the index catches up, a result can show up again on the next page.
+  let repeatOnNextPage = false;
+  const matches = (subscription: FakeSubscription) =>
+    subscription.metadata.intro === "booking_99" && subscription.status === "active";
+  const add = (kind: Kind, count = 1) => {
+    for (let i = 0; i < count; i++) {
+      const n = subscriptions.length + 1;
+      const id = `sub_${kind}_${n}`;
+      const invoice = `in_${n}`;
+      invoices.set(invoice, kind === "due" ? 12_375 : 0);
+      subscriptions.push({
+        id,
+        status: kind === "trialing" ? "trialing" : "active",
+        created: 1_800_000_000 + n,
+        latest_invoice: invoice,
+        metadata: {
+          ...(kind === "other_product" ? {} : { product: "stayboost" }),
+          intro: "booking_99",
+        },
+        items: {
+          data: [
+            {
+              id: `si_${n}`,
+              price: {
+                unit_amount: kind === "moved" ? 19_900 : 9_900,
+                currency: "sek",
+                product: "prod_booking",
+                recurring: { interval: "month" },
+              },
+            },
+          ],
+        },
+      });
+    }
+  };
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname === "/v1/subscriptions/search") {
+      expect(url.searchParams.get("query")).toBe(
+        "metadata['intro']:'booking_99' AND status:'active'",
+      );
+      const limit = Number(url.searchParams.get("limit") ?? 10);
+      const start = Number(url.searchParams.get("page") ?? 0);
+      // Newest first, so new signups still in their free period come first.
+      const hits = (
+        frozen
+          ? frozen.map((old) =>
+              staleObjects ? old : subscriptions.find((now) => now.id === old.id)!,
+            )
+          : subscriptions.filter(matches)
+      ).sort((a, b) => b.created - a.created);
+      const end = start + limit;
+      const page = hits.slice(start, end);
+      if (repeatOnNextPage && start > 0) page.unshift(hits[start - 1]);
+      return Response.json({
+        object: "search_result",
+        data: structuredClone(page),
+        has_more: end < hits.length,
+        next_page: end < hits.length ? String(end) : null,
+      });
+    }
+    const invoice = url.pathname.match(/^\/v1\/invoices\/(.+)$/);
+    if (invoice) return Response.json({ id: invoice[1], total: invoices.get(invoice[1]) ?? 0 });
+    const update = url.pathname.match(/^\/v1\/subscriptions\/(.+)$/);
+    if (update && init?.method === "POST") {
+      const key = (init.headers as Record<string, string>)["Idempotency-Key"];
+      requests.push({ id: update[1], key });
+      if (key && replies.has(key)) return Response.json(replies.get(key));
+      const subscription = subscriptions.find((candidate) => candidate.id === update[1])!;
+      const body = new URLSearchParams(String(init.body));
+      subscription.items.data[0].price.unit_amount = Number(
+        body.get("items[0][price_data][unit_amount]"),
+      );
+      subscription.metadata.intro = body.get("metadata[intro]") ?? subscription.metadata.intro;
+      changes.push(subscription.id);
+      const reply = structuredClone(subscription);
+      if (key) replies.set(key, reply);
+      return Response.json(reply);
+    }
+    return Response.json({ error: { message: `unexpected ${url.pathname}` } }, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const price = (id: string) =>
+    subscriptions.find((subscription) => subscription.id === id)!.items.data[0].price.unit_amount;
+  return {
+    add,
+    subscriptions,
+    changes,
+    requests,
+    price,
+    ids: (kind: Kind) =>
+      subscriptions.filter((s) => s.id.startsWith(`sub_${kind}_`)).map((s) => s.id),
+    repeatOnNextPage: () => (repeatOnNextPage = true),
+    freezeIndex: (asStored = false) => {
+      frozen = structuredClone(subscriptions.filter(matches));
+      staleObjects = asStored;
+    },
+    /** The trial or free period has ended and the 99 kr month is invoiced. */
+    invoiceFirstMonth: (id: string) => {
+      const subscription = subscriptions.find((candidate) => candidate.id === id)!;
+      subscription.status = "active";
+      subscription.latest_invoice = `${subscription.latest_invoice}_99`;
+      invoices.set(subscription.latest_invoice, 12_375);
+    },
+  };
+}
+
+describe("end-intro-prices with more than 20 subscriptions", () => {
+  it("moves every invoiced 99 kr subscription in one run, also on the next result page", async () => {
+    const stripe = fakeStripe();
+    stripe.add("due", 25);
+    expect(await endIntroPrices("sk_test_platform")).toEqual({ switched: 25 });
+    expect(stripe.ids("due").map(stripe.price)).toEqual(Array(25).fill(19_900));
+    expect(new Set(stripe.changes).size).toBe(25);
+  });
+
+  it("reaches due subscriptions behind a full first page of ones that must wait", async () => {
+    const stripe = fakeStripe();
+    stripe.add("due", 3);
+    stripe.add("moved", 2);
+    stripe.add("other_product", 2);
+    // The newest 18: late signups still in their free period before the 99 kr month.
+    stripe.add("free_period", 18);
+    for (let run = 0; run < 2; run++) await endIntroPrices("sk_test_platform");
+    expect(stripe.ids("due").map(stripe.price)).toEqual([19_900, 19_900, 19_900]);
+    expect(stripe.ids("free_period").map(stripe.price)).toEqual(Array(18).fill(9_900));
+    expect(stripe.changes.sort()).toEqual(stripe.ids("due").sort());
+  });
+
+  it("waits out a running trial and the free period, then moves once the 99 kr month is invoiced", async () => {
+    const stripe = fakeStripe();
+    stripe.add("due", 21);
+    stripe.add("trialing", 1);
+    stripe.add("free_period", 1);
+    const [trialing] = stripe.ids("trialing");
+    const [freePeriod] = stripe.ids("free_period");
+    await endIntroPrices("sk_test_platform");
+    expect([stripe.price(trialing), stripe.price(freePeriod)]).toEqual([9_900, 9_900]);
+    expect(stripe.changes).not.toContain(trialing);
+    expect(stripe.changes).not.toContain(freePeriod);
+    stripe.invoiceFirstMonth(trialing);
+    stripe.invoiceFirstMonth(freePeriod);
+    await endIntroPrices("sk_test_platform");
+    expect([stripe.price(trialing), stripe.price(freePeriod)]).toEqual([19_900, 19_900]);
+    expect(stripe.changes.filter((id) => id === trialing || id === freePeriod)).toHaveLength(2);
+  });
+
+  it("changes no subscription twice when it runs again, even while search still lists them", async () => {
+    const stripe = fakeStripe();
+    stripe.add("due", 24);
+    stripe.freezeIndex();
+    await endIntroPrices("sk_test_platform");
+    const firstRun = stripe.requests.length;
+    expect(await endIntroPrices("sk_test_platform")).toEqual({ switched: 0 });
+    expect(stripe.requests).toHaveLength(firstRun);
+    expect(new Set(stripe.changes).size).toBe(stripe.changes.length);
+  });
+
+  it("changes and counts a subscription once when search lists it on two pages", async () => {
+    const stripe = fakeStripe();
+    stripe.add("due", 21);
+    stripe.repeatOnNextPage();
+    expect(await endIntroPrices("sk_test_platform")).toEqual({ switched: 21 });
+    expect(stripe.requests).toHaveLength(21);
+  });
+
+  it("repeats a change only with the same idempotency key, so Stripe changes nothing twice", async () => {
+    // Should search return the subscriptions as they were before the first run.
+    const stripe = fakeStripe();
+    stripe.add("due", 24);
+    stripe.freezeIndex(true);
+    await endIntroPrices("sk_test_platform");
+    const first = new Map(stripe.requests.map(({ id, key }) => [id, key]));
+    const firstRun = stripe.requests.length;
+    await endIntroPrices("sk_test_platform");
+    for (const { id, key } of stripe.requests.slice(firstRun)) expect(key).toBe(first.get(id));
+    expect(new Set(stripe.changes).size).toBe(stripe.changes.length);
+  });
+});
