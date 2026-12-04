@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { SignupCta } from "./SignupCta";
 import { useStayBoostStats } from "@/hooks/useStayBoostStats";
 import {
   computeDerived,
@@ -169,10 +170,11 @@ export function CaseStudy() {
         </motion.div>
 
         <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[color:var(--ink)]/55">
-          Resultaten kommer från den faktiska driften på Bergs Slussar Glamping under 2026. Ingen
-          information om enskilda gäster, medarbetare eller betalningar visas. Utfallet gäller den
-          här anläggningen och är inte ett löfte om samma resultat för andra boenden.
+          Underlaget för 2026 är en bokningsexport från Sirvoy och anläggningens registrerade
+          tillvalsbeställningar i StayBoost. Summan avser sålda tillval, däribland frukost och
+          sen utcheckning. Boendepriset redovisas separat.
         </p>
+        <SignupCta location="case-study" className="mt-5" />
       </div>
     </section>
   );
