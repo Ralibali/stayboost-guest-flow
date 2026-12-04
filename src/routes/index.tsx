@@ -645,7 +645,8 @@ function Pricing() {
               tillvalsbeställningar.{" "}
               <a href="#case-study" className="underline underline-offset-2">
                 Se fördelningen mellan tillvalen
-              </a>.
+              </a>
+              .
             </p>
           </div>
         </FadeUp>

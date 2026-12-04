@@ -171,8 +171,8 @@ export function CaseStudy() {
 
         <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[color:var(--ink)]/55">
           Underlaget för 2026 är en bokningsexport från Sirvoy och anläggningens registrerade
-          tillvalsbeställningar i StayBoost. Summan avser sålda tillval, däribland frukost och
-          sen utcheckning. Boendepriset redovisas separat.
+          tillvalsbeställningar i StayBoost. Summan avser sålda tillval, däribland frukost och sen
+          utcheckning. Boendepriset redovisas separat.
         </p>
         <SignupCta location="case-study" className="mt-5" />
       </div>
