@@ -1,4 +1,4 @@
-project_id = "stayboost-guest-flow"
+project_id = "zzgbsbzgncktcipngvmp"
 
 # Gästsidan är publik — guest_token i länken är nyckeln, ingen JWT krävs.
 [functions.guest-page]
