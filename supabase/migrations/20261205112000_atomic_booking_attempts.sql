@@ -1,7 +1,7 @@
 -- Count and reserve one public booking attempt inside the same transaction.
 create index if not exists booking_attempts_created_idx on public.booking_attempts(created_at);
 
-create function public.consume_booking_attempt(p_ip_hash text)
+create or replace function public.consume_booking_attempt(p_ip_hash text)
 returns boolean language plpgsql security invoker set search_path = '' as $$
 declare
   current_time_utc timestamptz;
