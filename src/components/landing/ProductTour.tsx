@@ -54,11 +54,13 @@ export function ProductTour() {
                 key={to}
                 to={to}
                 className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-                onClick={() => trackCtaClicked({
-                  surface: ANALYTICS_SURFACES.LANDING,
-                  cta: ANALYTICS_CTAS.DEMO,
-                  location,
-                })}
+                onClick={() =>
+                  trackCtaClicked({
+                    surface: ANALYTICS_SURFACES.LANDING,
+                    cta: ANALYTICS_CTAS.DEMO,
+                    location,
+                  })
+                }
               >
                 {label}
               </Link>
