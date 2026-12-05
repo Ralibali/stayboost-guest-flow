@@ -9,6 +9,7 @@ import { StayOptions } from "../components/booking/StayOptions";
 import { StepCard } from "../components/booking/StepCard";
 import { CheckoutForm } from "../routes/boka/$slug";
 import { getStrings, LOCALES } from "./boka-i18n";
+import { flowStrings } from "./booking-flow-i18n";
 import type { EngineUnit } from "./booking-offer";
 import { policyTermLines } from "./cancellation-text";
 import { formatKr, formatRange } from "./booking-theme";
@@ -205,7 +206,7 @@ describe("the booking page's steps", () => {
           offers={stayOffers(planner, two, "2027-06-10", "2027-06-12")}
           nights={2}
           guestsText="2 gäster"
-          chosenId={null}
+          chosenId="a"
           lang="sv"
           locale={LOCALES.sv}
           onChoose={choose}
@@ -217,6 +218,8 @@ describe("the booking page's steps", () => {
     expect(text).toContain("2 nätter · 2 gäster");
     expect(text).toContain("2 300 kr");
     expect(text).toContain("inkl. städning");
+    expect(button("Läs mer om boendet")).toBeDefined();
+    expect(text).toContain(flowStrings("sv").chosen);
     expect(text).toContain("Fullbokat de här datumen");
     expect(text).toContain("Ledigt 12–14 juni · 2 000 kr");
     await act(async () => button("Välj: Tält a")!.click());

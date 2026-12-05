@@ -92,36 +92,38 @@ export function StayOptions({
                 boxShadow: chosen ? `0 0 0 1px ${C.forest}` : undefined,
               }}
             >
-              <div className="grid @xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                <div
-                  className="relative aspect-[16/10] overflow-hidden @xl:aspect-auto @xl:min-h-[240px]"
-                  style={{ background: C.page }}
-                >
-                  {cover ? (
+              <div
+                className={
+                  cover ? "grid @xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : undefined
+                }
+              >
+                {cover && (
+                  <div
+                    className="relative aspect-[16/10] overflow-hidden @xl:aspect-auto @xl:min-h-[240px]"
+                    style={{ background: C.page }}
+                  >
                     <img
                       src={cover.url}
                       alt={cover.altText || unit.name}
                       loading="lazy"
                       className="absolute inset-0 h-full w-full object-cover"
                     />
-                  ) : (
-                    <div className="grid h-full place-items-center" style={{ color: C.muted }}>
-                      <BedDouble size={28} />
-                    </div>
-                  )}
-                  {chosen ? (
-                    <span
-                      className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-white"
-                      style={{ background: C.forest }}
-                    >
-                      <Check size={12} strokeWidth={3} /> {f.chosen}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex flex-col p-4 sm:p-5">
-                  <h3 className="font-[Fraunces] text-[21px] font-semibold leading-snug">
-                    {unit.name}
-                  </h3>
+                  </div>
+                )}
+                <div className="flex min-w-0 flex-col p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 className="break-words font-[Fraunces] text-[21px] font-semibold leading-snug">
+                      {unit.name}
+                    </h3>
+                    {chosen && (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-white"
+                        style={{ background: C.forest }}
+                      >
+                        <Check size={12} strokeWidth={3} aria-hidden="true" /> {f.chosen}
+                      </span>
+                    )}
+                  </div>
                   <div
                     className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold"
                     style={{ color: C.muted }}
@@ -158,7 +160,7 @@ export function StayOptions({
                     </div>
                   ) : null}
                   <div
-                    className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t pt-4 @xl:mt-auto"
+                    className={`mt-4 flex flex-wrap items-end justify-between gap-3 border-t pt-4 ${cover ? "@xl:mt-auto" : ""}`}
                     style={{ borderColor: C.line }}
                   >
                     <div>
@@ -209,19 +211,14 @@ export function StayOptions({
                   className="flex gap-3 rounded-[20px] border p-3"
                   style={{ borderColor: C.line, background: C.paper }}
                 >
-                  <div
-                    className="h-16 w-16 shrink-0 overflow-hidden rounded-xl"
-                    style={{ background: C.page }}
-                  >
-                    {cover ? (
-                      <img
-                        src={cover.url}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover opacity-75 grayscale-[40%]"
-                      />
-                    ) : null}
-                  </div>
+                  {cover && (
+                    <img
+                      src={cover.url}
+                      alt=""
+                      loading="lazy"
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover opacity-75 grayscale-[40%]"
+                    />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-bold">{unit.name}</p>
                     <p className="text-[13px]" style={{ color: C.muted }}>

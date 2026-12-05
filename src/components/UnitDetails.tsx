@@ -13,7 +13,8 @@ import { unitAmenityLabel, unitDisplayImages } from "../../supabase/functions/_s
 
 const labels = {
   sv: {
-    details: "Se alla bilder och läs mer",
+    photosAndDetails: "Se alla bilder och läs mer",
+    details: "Läs mer om boendet",
     gallery: "Bilder på boendet",
     previous: "Föregående bild",
     next: "Nästa bild",
@@ -22,7 +23,8 @@ const labels = {
     of: "av",
   },
   en: {
-    details: "See all photos and details",
+    photosAndDetails: "See all photos and details",
+    details: "View accommodation details",
     gallery: "Accommodation photos",
     previous: "Previous photo",
     next: "Next photo",
@@ -31,7 +33,8 @@ const labels = {
     of: "of",
   },
   de: {
-    details: "Alle Bilder und Details ansehen",
+    photosAndDetails: "Alle Bilder und Details ansehen",
+    details: "Details zur Unterkunft ansehen",
     gallery: "Bilder der Unterkunft",
     previous: "Vorheriges Bild",
     next: "Nächstes Bild",
@@ -40,7 +43,8 @@ const labels = {
     of: "von",
   },
   da: {
-    details: "Se alle billeder og læs mere",
+    photosAndDetails: "Se alle billeder og læs mere",
+    details: "Læs mere om overnatningsstedet",
     gallery: "Billeder af overnatningsstedet",
     previous: "Forrige billede",
     next: "Næste billede",
@@ -49,7 +53,8 @@ const labels = {
     of: "af",
   },
   no: {
-    details: "Se alle bilder og les mer",
+    photosAndDetails: "Se alle bilder og les mer",
+    details: "Les mer om overnattingsstedet",
     gallery: "Bilder av overnattingsstedet",
     previous: "Forrige bilde",
     next: "Neste bilde",
@@ -73,7 +78,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
           type="button"
           className="w-full border-t px-4 py-3 text-left text-[12px] font-semibold text-[#2F5948] underline underline-offset-4"
         >
-          {text.details}
+          {image ? text.photosAndDetails : text.details}
         </button>
       </DialogTrigger>
       <DialogContent

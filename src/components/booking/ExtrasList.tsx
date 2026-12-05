@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Minus, Plus, Sparkles } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { getStrings, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
 import type { EngineAddon } from "@/lib/booking-offer";
@@ -60,14 +60,7 @@ export function ExtrasList({
                 loading="lazy"
                 className="h-16 w-16 shrink-0 rounded-2xl object-cover sm:h-20 sm:w-20"
               />
-            ) : (
-              <div
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl sm:h-20 sm:w-20"
-                style={{ background: C.page, color: C.muted }}
-              >
-                <Sparkles size={20} />
-              </div>
-            )}
+            ) : null}
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="min-w-0">
