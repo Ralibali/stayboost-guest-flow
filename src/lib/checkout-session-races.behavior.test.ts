@@ -66,6 +66,10 @@ function database(initialBooking: Row | null = null) {
     monthly_mult: Array(12).fill(100),
   };
   const client = {
+    rpc: async (name: string) => {
+      expect(name).toBe("consume_booking_attempt");
+      return { data: true, error: null };
+    },
     auth: { getUser: async () => ({ data: { user: { id: "owner" } }, error: null }) },
     from(table: string) {
       let operation = "select";

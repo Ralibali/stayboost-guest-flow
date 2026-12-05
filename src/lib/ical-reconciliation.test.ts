@@ -134,7 +134,7 @@ describe("BP-2 iCal disappearance reconciliation", () => {
   });
 
   it("validates redirects before following them and rejects non-calendar 200 responses", () => {
-    expect(sync).toContain('redirect: "manual"');
+    expect(sync).toContain("requestPublicCalendar(currentUrl");
     expect(sync).toContain("safeFeedUrl(nextUrl)");
     expect(sync).toContain("assertCalendarDocument(rawCalendar)");
     expect(sync).toContain("svaret är inte en giltig iCal-kalender");

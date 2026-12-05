@@ -80,6 +80,10 @@ function engine(connections: ChannelFreshness[] | null, channelError: unknown = 
     checkout_time: "11:00",
   };
   const client = {
+    rpc: async (name: string) => {
+      expect(name).toBe("consume_booking_attempt");
+      return { data: true, error: null };
+    },
     from(table: string) {
       const read = { table, fields: "", filters: [] as [string, unknown][] };
       reads.push(read);

@@ -179,7 +179,7 @@ function runtime(
     "isBlockEvent",
     "classifyDisappearancePolicy",
     "nextMissingObservation",
-    "fetch",
+    "requestPublicCalendar",
     code,
   )(
     {

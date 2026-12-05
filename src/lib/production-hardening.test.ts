@@ -36,7 +36,7 @@ describe("produktionshärdning", () => {
     expect(bookingEngine).toContain("guestsRaw > unit.max_guests");
     expect(bookingEngine).toContain('error: "capacity_exceeded"');
     expect(bookingEngine).toContain('error: "terms_required"');
-    expect(bookingEngine).toContain("booking_attempts");
+    expect(bookingEngine).toContain("consume_booking_attempt");
     expect(bookingEngine).toContain("payment_expires_at");
   });
 

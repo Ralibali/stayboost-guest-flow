@@ -1,3 +1,4 @@
+import { requestPublicCalendar } from "../_shared/calendar-transport.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronAuthorized } from "../_shared/cron-auth.ts";
 import { guestNameFrom, isBlockEvent, parseIcs } from "../_shared/ics.ts";
@@ -39,7 +40,7 @@ function safeFeedUrl(value: string) {
   try {
     const url = new URL(value);
     return (
-      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.protocol === "https:" &&
       !url.username &&
       !url.password &&
       !isPrivateHostname(url.hostname)
@@ -59,12 +60,13 @@ async function fetchFeed(
     if (!safeFeedUrl(currentUrl)) throw new Error("otillåten kalender-URL");
 
     const headers: Record<string, string> = { "User-Agent": "StayBoost-iCal/1.0" };
-    if (options.etag) headers["If-None-Match"] = options.etag;
-    if (options.lastModified) headers["If-Modified-Since"] = options.lastModified;
+    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.etag)
+      headers["If-None-Match"] = options.etag;
+    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.lastModified)
+      headers["If-Modified-Since"] = options.lastModified;
 
-    const response = await fetch(currentUrl, {
+    const response = await requestPublicCalendar(currentUrl, {
       signal: options.signal,
-      redirect: "manual",
       headers,
     });
 

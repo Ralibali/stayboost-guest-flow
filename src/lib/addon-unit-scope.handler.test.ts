@@ -83,6 +83,10 @@ function fixture(
   };
   const state = { failAddons: false };
   const client = {
+    rpc: async (name: string) => {
+      expect(name).toBe("consume_booking_attempt");
+      return { data: true, error: null };
+    },
     from(table: string) {
       let operation = "select",
         patch: Row | Row[] = {};

@@ -64,6 +64,10 @@ function fixture(feeds: Row[] = []) {
   const reads: Array<{ table: string; fields: string; filters: Row; range: number[] }> = [];
   const state = { failFrom: null as number | null, insertError: null as string | null };
   const client = {
+    rpc: async (name: string) => {
+      expect(name).toBe("consume_booking_attempt");
+      return { data: true, error: null };
+    },
     from(table: string) {
       const read = { table, fields: "", filters: {} as Row, range: [0, Infinity] };
       reads.push(read);
