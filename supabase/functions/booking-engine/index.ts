@@ -396,18 +396,11 @@ Deno.serve(async (req) => {
     const salt =
       Deno.env.get("RATE_LIMIT_SALT") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "stayboost";
     const ipHash = await sha256(`${salt}:${ip}`);
-    const windowStart = new Date(Date.now() - 15 * 60_000).toISOString();
-    const { count } = await admin
-      .from("booking_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("ip_hash", ipHash)
-      .gte("created_at", windowStart);
-    if ((count ?? 0) >= 12) return json({ error: "rate_limited" }, 429);
-    await admin.from("booking_attempts").insert({ ip_hash: ipHash });
-    await admin
-      .from("booking_attempts")
-      .delete()
-      .lt("created_at", new Date(Date.now() - 86400000).toISOString());
+    const { data: allowed, error: limitError } = await admin.rpc("consume_booking_attempt", {
+      p_ip_hash: ipHash,
+    });
+    if (limitError || typeof allowed !== "boolean") return json({ error: "booking_temporarily_unavailable" }, 503);
+    if (!allowed) return json({ error: "rate_limited" }, 429);
 
     // A guest checks a code before booking. Counted as an attempt above, so
     // codes cannot be guessed at speed. Prices are computed by the caller with

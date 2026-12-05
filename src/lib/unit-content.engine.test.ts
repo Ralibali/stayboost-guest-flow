@@ -63,6 +63,10 @@ it("the actual booking GET publishes complete content only through its explicit 
     ],
   };
   const client = {
+    rpc: async (name: string) => {
+      expect(name).toBe("consume_booking_attempt");
+      return { data: true, error: null };
+    },
     from(table: string) {
       const result = () => ({ data: rows[table] ?? [], error: null });
       const query = {
