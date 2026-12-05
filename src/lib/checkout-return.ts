@@ -95,24 +95,36 @@ export function clearCheckoutReturn(store: CheckoutReturnStore | null): void {
   }
 }
 
-/** The payment status on the guest page, or null when the page cannot tell. */
+/**
+ * The payment status on the guest page, or null when the page cannot tell.
+ * Gives up after `timeoutMs`, so a slow answer never keeps the frame waiting
+ * until the site gives up on it.
+ */
 export async function guestPaymentStatus(
   endpoint: string,
   token: string,
   signal?: AbortSignal,
+  timeoutMs = 8000,
 ): Promise<string | null> {
+  const request = new AbortController();
+  const stop = () => request.abort();
+  const timer = setTimeout(stop, timeoutMs);
+  signal?.addEventListener("abort", stop, { once: true });
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
-      signal,
+      signal: request.signal,
     });
     if (!response.ok) return null;
     const result = (await response.json()) as { payment?: { status?: unknown } | null } | null;
     return typeof result?.payment?.status === "string" ? result.payment.status : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
 }
 

@@ -113,6 +113,26 @@ describe("checkout return", () => {
       guestPaymentStatus("https://x.test/guest-page", booking.token),
     ).resolves.toBeNull();
   });
+
+  it("gives up on a guest page that does not answer", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) =>
+              init.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+            ),
+        ),
+      );
+      const answer = guestPaymentStatus("https://x.test/guest-page", booking.token);
+      await vi.advanceTimersByTimeAsync(8000);
+      await expect(answer).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("following a guest back from Stripe", () => {
