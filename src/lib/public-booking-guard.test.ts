@@ -10,10 +10,20 @@ it("admits twelve attempts in the same window and isolates customer counters", a
       create role anon; create role authenticated; create role service_role;
       create table public.booking_attempts(id bigint generated always as identity primary key, ip_hash text not null, created_at timestamptz not null default now());
     `);
-    const sql = readFileSync(new URL("../../supabase/migrations/20261205112000_atomic_booking_attempts.sql", import.meta.url), "utf8");
+    const sql = readFileSync(
+      new URL(
+        "../../supabase/migrations/20261205112000_atomic_booking_attempts.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
     await db.exec(sql);
     const consume = async (hash: string) =>
-      (await db.query<{ allowed: boolean }>("select consume_booking_attempt($1) as allowed", [hash])).rows[0].allowed;
+      (
+        await db.query<{ allowed: boolean }>("select consume_booking_attempt($1) as allowed", [
+          hash,
+        ])
+      ).rows[0].allowed;
     const first = "a".repeat(64);
     for (let index = 0; index < 12; index++) expect(await consume(first)).toBe(true);
     expect(await consume(first)).toBe(false);

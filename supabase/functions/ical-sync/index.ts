@@ -60,8 +60,10 @@ async function fetchFeed(
     if (!safeFeedUrl(currentUrl)) throw new Error("otillåten kalender-URL");
 
     const headers: Record<string, string> = { "User-Agent": "StayBoost-iCal/1.0" };
-    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.etag) headers["If-None-Match"] = options.etag;
-    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.lastModified) headers["If-Modified-Since"] = options.lastModified;
+    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.etag)
+      headers["If-None-Match"] = options.etag;
+    if (new URL(currentUrl).origin === new URL(initialUrl).origin && options.lastModified)
+      headers["If-Modified-Since"] = options.lastModified;
 
     const response = await requestPublicCalendar(currentUrl, {
       signal: options.signal,

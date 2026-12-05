@@ -399,7 +399,8 @@ Deno.serve(async (req) => {
     const { data: allowed, error: limitError } = await admin.rpc("consume_booking_attempt", {
       p_ip_hash: ipHash,
     });
-    if (limitError || typeof allowed !== "boolean") return json({ error: "booking_temporarily_unavailable" }, 503);
+    if (limitError || typeof allowed !== "boolean")
+      return json({ error: "booking_temporarily_unavailable" }, 503);
     if (!allowed) return json({ error: "rate_limited" }, 429);
 
     // A guest checks a code before booking. Counted as an attempt above, so
