@@ -1,40 +1,34 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Link } from "@tanstack/react-router";
+import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
+
+const DEMO_TASKS = [
+  { to: "/produkten/boka", label: "Prova att boka som gäst", location: "tour_bokning" },
+  { to: "/produkten/stad", label: "Öppna städlistan", location: "tour_stad" },
+  { to: "/produkten/rapporter", label: "Läs intäktsrapporten", location: "tour_rapport" },
+] as const;
 
 type TabKey = "gast" | "personal" | "du";
 
 const TABS: { key: TabKey; label: string; sub: string }[] = [
-  { key: "gast", label: "Gästen", sub: "Ser sin vistelse" },
-  { key: "personal", label: "Personalen", sub: "Vet vad som gäller" },
-  { key: "du", label: "Du", sub: "En knapp — allt uppdateras" },
+  { key: "gast", label: "Gästen", sub: "Bokning och incheckning" },
+  { key: "personal", label: "Personalen", sub: "Städning och tillval" },
+  { key: "du", label: "Ägaren", sub: "Bokningar och drift" },
 ];
 
 export function ProductTour() {
   const [tab, setTab] = useState<TabKey>("gast");
-  const [auto, setAuto] = useState(true);
-  const [hovered, setHovered] = useState(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const reduce = useReducedMotion();
-
-  const nextTab = (t: TabKey): TabKey =>
-    TABS[(TABS.findIndex((x) => x.key === t) + 1) % TABS.length].key;
-
-  const pick = (key: TabKey) => {
-    setAuto(false);
-    setTab(key);
-  };
-
   const onKey = (e: React.KeyboardEvent) => {
     const idx = TABS.findIndex((t) => t.key === tab);
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
       e.preventDefault();
-      setAuto(false);
       const next = TABS[(idx + 1) % TABS.length];
       setTab(next.key);
       tabRefs.current[next.key]?.focus();
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
       e.preventDefault();
-      setAuto(false);
       const prev = TABS[(idx - 1 + TABS.length) % TABS.length];
       setTab(prev.key);
       tabRefs.current[prev.key]?.focus();
@@ -48,15 +42,28 @@ export function ProductTour() {
     >
       <div className="mx-auto max-w-[1120px] px-6">
         <div className="max-w-2xl">
-          <p className="eyebrow">Så här ser det ut</p>
-          <h2 className="mt-3" style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
-            Ett system. Tre vyer.{" "}
-            <em className="italic text-[color:var(--brass)]">Noll dubbelarbete.</em>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
+            Prova StayBoost för gäster, personal och ägare
           </h2>
           <p className="mt-5 text-[color:var(--ink)]/75">
-            Gästen, personalen och du ser samma sanning — uppdaterad i samma sekund som något
-            händer.
+            Välj en uppgift i demon. Du provar med exempeldata och behöver inget konto.
           </p>
+          <nav aria-label="Uppgifter i produktdemon" className="mt-3 flex flex-wrap gap-x-6">
+            {DEMO_TASKS.map(({ to, label, location }) => (
+              <Link
+                key={to}
+                to={to}
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                onClick={() => trackCtaClicked({
+                  surface: ANALYTICS_SURFACES.LANDING,
+                  cta: ANALYTICS_CTAS.DEMO,
+                  location,
+                })}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
         </div>
 
         {/* Tabs */}
@@ -64,8 +71,6 @@ export function ProductTour() {
           role="tablist"
           aria-label="Vyer i StayBoost"
           onKeyDown={onKey}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
           className="mt-10 grid grid-cols-3 gap-2 rounded-2xl border border-[color:var(--line)] bg-white p-2 md:inline-grid md:auto-cols-max md:grid-flow-col"
         >
           {TABS.map((t) => {
@@ -76,10 +81,12 @@ export function ProductTour() {
                 ref={(el) => {
                   tabRefs.current[t.key] = el;
                 }}
+                id={`tour-tab-${t.key}`}
+                aria-controls="tour-panel"
                 role="tab"
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
-                onClick={() => pick(t.key)}
+                onClick={() => setTab(t.key)}
                 className={`relative overflow-hidden rounded-xl px-2.5 py-2.5 text-left transition sm:px-5 sm:py-3 ${
                   active
                     ? "bg-[color:var(--forest)] text-white shadow-sm"
@@ -96,22 +103,12 @@ export function ProductTour() {
                 >
                   {t.sub}
                 </div>
-                {active && auto && !reduce && (
-                  <span
-                    key={tab}
-                    aria-hidden
-                    onAnimationEnd={() => setTab(nextTab)}
-                    className={`tour-progress absolute inset-x-2.5 bottom-1 h-0.5 rounded bg-[color:var(--brass)] sm:inset-x-4 ${
-                      hovered ? "tour-progress-paused" : ""
-                    }`}
-                  />
-                )}
               </button>
             );
           })}
         </div>
 
-        <div role="tabpanel" className="mt-10">
+        <div id="tour-panel" role="tabpanel" aria-labelledby={`tour-tab-${tab}`} className="mt-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
