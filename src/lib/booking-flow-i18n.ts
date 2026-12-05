@@ -28,6 +28,11 @@ const FLOW = {
     hintUnavailable: "Inte ledigt hela vistelsen",
     hintFull: "Fullbokat",
     hintClosed: "Kan inte bokas",
+    continueWith: (name: string) => `Fortsätt med ${name}`,
+    otherStays: "Visa andra boenden",
+    unavailableForSelection: (name: string) =>
+      `${name} är inte tillgängligt för dessa datum och gäster.`,
+    calendarAll: "Kalendern visar alla boenden.",
     showStays: "Visa lediga boenden",
     noStayForParty: (guests: string) =>
       `Inget boende för ${guests} är ledigt de valda datumen. Välj andra datum eller ändra antalet gäster.`,
@@ -86,6 +91,10 @@ const FLOW = {
     hintUnavailable: "Not available for the whole stay",
     hintFull: "Fully booked",
     hintClosed: "Not bookable",
+    continueWith: (name: string) => `Continue with ${name}`,
+    otherStays: "See other accommodation",
+    unavailableForSelection: (name: string) => `${name} is unavailable for these dates and guests.`,
+    calendarAll: "The calendar shows all accommodation.",
     showStays: "Show available accommodation",
     noStayForParty: (guests: string) =>
       `No accommodation for ${guests} is available on these dates. Choose other dates or change the number of guests.`,
@@ -144,6 +153,11 @@ const FLOW = {
     hintUnavailable: "Nicht für den ganzen Aufenthalt frei",
     hintFull: "Ausgebucht",
     hintClosed: "Nicht buchbar",
+    continueWith: (name: string) => `Weiter mit ${name}`,
+    otherStays: "Andere Unterkünfte ansehen",
+    unavailableForSelection: (name: string) =>
+      `${name} ist für diese Daten und Gäste nicht verfügbar.`,
+    calendarAll: "Der Kalender zeigt alle Unterkünfte.",
     showStays: "Freie Unterkünfte anzeigen",
     noStayForParty: (guests: string) =>
       `Für ${guests} ist an diesen Daten keine Unterkunft frei. Wählen Sie andere Daten oder ändern Sie die Gästezahl.`,
@@ -202,6 +216,11 @@ const FLOW = {
     hintUnavailable: "Ikke ledigt hele opholdet",
     hintFull: "Fuldt booket",
     hintClosed: "Kan ikke bookes",
+    continueWith: (name: string) => `Fortsæt med ${name}`,
+    otherStays: "Vis andre overnatninger",
+    unavailableForSelection: (name: string) =>
+      `${name} er ikke tilgængelig for disse datoer og gæster.`,
+    calendarAll: "Kalenderen viser alle overnatninger.",
     showStays: "Vis ledige overnatninger",
     noStayForParty: (guests: string) =>
       `Ingen overnatning til ${guests} er ledig på de valgte datoer. Vælg andre datoer, eller ændr antallet af gæster.`,
@@ -260,6 +279,11 @@ const FLOW = {
     hintUnavailable: "Ikke ledig hele oppholdet",
     hintFull: "Fullbooket",
     hintClosed: "Kan ikke bestilles",
+    continueWith: (name: string) => `Fortsett med ${name}`,
+    otherStays: "Vis andre overnattinger",
+    unavailableForSelection: (name: string) =>
+      `${name} er ikke tilgjengelig for disse datoene og gjestene.`,
+    calendarAll: "Kalenderen viser alle overnattinger.",
     showStays: "Vis ledige overnattinger",
     noStayForParty: (guests: string) =>
       `Ingen overnatting for ${guests} er ledig på de valgte datoene. Velg andre datoer, eller endre antall gjester.`,

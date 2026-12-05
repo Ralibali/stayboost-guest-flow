@@ -54,7 +54,7 @@ export function BookingBar({
             type="button"
             onClick={onAction}
             disabled={busy}
-            className="flex min-h-12 shrink-0 items-center gap-2 rounded-full px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:opacity-50"
+            className="flex min-h-12 max-w-[65%] items-center break-words gap-2 rounded-full px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:opacity-50"
             style={{ background: C.forest }}
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : null}
