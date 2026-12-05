@@ -1,9 +1,10 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, Menu, X } from "lucide-react";
-import { createContext, useState, type ReactNode } from "react";
+import { ExternalLink, Menu, Search, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { createContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { BillingPanel } from "@/components/app/BillingPanel";
 import { PlatformOwnerPanel } from "@/components/app/PlatformOwnerPanel";
-import { Button } from "@/components/ui/button";
+import "./customer-workspace.css";
 
 const NAV = [
   { to: "/app", label: "Översikt", group: "Drift" },
@@ -22,7 +23,6 @@ const NAV = [
   { to: "/app/kanaler", label: "Bokningskanaler", group: "System" },
   { to: "/app/installningar", label: "Inställningar", group: "System" },
 ] as const;
-
 const GROUPS = ["Drift", "Försäljning", "Gästresa", "System"] as const;
 const MOBILE_NAV = NAV.filter((item) =>
   ["/app", "/app/idag", "/app/bokningar", "/app/kalender"].includes(item.to),
@@ -50,248 +50,267 @@ export function AppShell({
   const [lookup, setLookup] = useState("");
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-
+  const menuOpener = useRef<HTMLButtonElement | null>(null);
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const openMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    menuOpener.current = event.currentTarget;
+    setMenuOpen(true);
+  };
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    setLookup("");
+    if (searchInput.current) searchInput.current.value = "";
+  }, [propertySlug]);
   const isActive = (to: (typeof NAV)[number]["to"]) =>
     to === "/app" ? pathname === "/app" || pathname === "/app/" : pathname.startsWith(to);
+  const navigation = (mobile = false) =>
+    GROUPS.map((group) => (
+      <div key={group} className="workspace-nav-group">
+        <p className="workspace-nav-label">{group}</p>
+        <div className="space-y-0.5">
+          {NAV.filter((item) => item.group === group).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === "/app" }}
+              aria-current={isActive(item.to) ? "page" : undefined}
+              onClick={mobile ? () => setMenuOpen(false) : undefined}
+              className="workspace-nav-link"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </div>
+    ));
 
   return (
-    <div className="stayboost-admin min-h-screen bg-[#f8f7f3] text-[color:var(--ink)] lg:grid lg:grid-cols-[258px_minmax(0,1fr)]">
-      <aside className="hidden min-h-screen border-r border-black/[0.07] bg-[#10251b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <div className="px-5 pb-5 pt-6">
-          <Link to="/app" className="flex items-center gap-2.5">
-            <span className="font-display text-[28px] tracking-tight">StayBoost</span>
+    <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
+      <div className="stayboost-admin workspace-layout min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+        <a href="#customer-content" className="workspace-skip-link">
+          Till sidans innehåll
+        </a>
+        <aside className="workspace-sidebar hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+          <Link to="/app" className="workspace-wordmark">
+            StayBoost<span aria-hidden="true">.</span>
           </Link>
-        </div>
-
-        {propertyName && (
-          <div className="mx-4 mb-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">
-              Anläggning
-            </p>
-            <p className="mt-1.5 truncate text-[13px] font-semibold text-white/90">
-              {propertyName}
-            </p>
-            {propertySlug && (
-              <a
-                href={`/boka/${propertySlug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-[11px] font-semibold text-white/75 transition hover:bg-white/15 hover:text-white"
-              >
-                Öppna bokningssidan <ExternalLink size={13} />
-              </a>
-            )}
-          </div>
-        )}
-
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          {GROUPS.map((group) => (
-            <div key={group} className="mb-5">
-              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-white/70">
-                {group}
-              </p>
-              <div className="space-y-1">
-                {NAV.filter((item) => item.group === group).map((item) => {
-                  const active = isActive(item.to);
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      activeOptions={{ exact: item.to === "/app" }}
-                      className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${active ? "bg-white text-[#173c2b] shadow-sm" : "text-white/65 hover:bg-white/[0.07] hover:text-white"}`}
-                    >
-                      <span className="flex-1">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
+          {propertyName && (
+            <div className="workspace-property">
+              <p className="break-words text-sm font-semibold">{propertyName}</p>
+              {propertySlug && (
+                <a
+                  href={`/boka/${propertySlug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex min-h-9 items-center gap-2 text-xs font-medium text-ink/70 hover:text-ink"
+                >
+                  Öppna bokningssidan <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
             </div>
-          ))}
-        </nav>
+          )}
+          <nav className="workspace-navigation flex-1 overflow-y-auto" aria-label="Sidnavigation">
+            {navigation()}
+          </nav>
+          <div className="workspace-account">
+            {propertyName && (
+              <Link
+                to="/app/installningar"
+                hash="bokningsformular"
+                className="workspace-secondary mb-3 w-full !px-2 !text-xs"
+              >
+                Redigera bokningsformulär
+              </Link>
+            )}
+            <BillingPanel />
+            {email && <p className="truncate px-2 text-xs text-ink/65">{email}</p>}
+            <button
+              type="button"
+              onClick={onLogout}
+              className="mt-1 min-h-11 w-full rounded-md px-2 text-left text-sm text-ink/70 hover:bg-black/5 hover:text-ink"
+            >
+              Logga ut
+            </button>
+          </div>
+        </aside>
 
-        <div className="border-t border-white/10 p-3">
-          <BillingPanel />
-          {email && <p className="truncate px-3 text-xs text-white/75">{email}</p>}
-          <button
-            onClick={onLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] font-medium text-white/75 transition hover:bg-white/[0.07] hover:text-white"
-          >
-            Logga ut
-          </button>
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        <header className="sticky top-0 z-40 border-b border-line bg-card/95 backdrop-blur-xl lg:hidden">
-          <div className="flex h-16 items-center gap-3 px-4">
-            <Link to="/app" className="flex min-w-0 items-center gap-2.5">
-              <span className="min-w-0">
-                <span className="block font-display text-[18px] font-semibold leading-none text-forest">
-                  StayBoost
+        <div className="min-w-0">
+          <header className="workspace-mobile-header sticky top-0 z-40 lg:hidden">
+            <div className="flex h-16 items-center gap-3 px-4">
+              <Link to="/app" className="min-w-0">
+                <span className="block text-xl font-bold tracking-tight">
+                  StayBoost<span className="text-[#657800]">.</span>
                 </span>
-                {propertyName ? (
-                  <span className="mt-1 block max-w-[220px] truncate text-[10px] font-medium text-ink/70">
+                {propertyName && (
+                  <span className="block max-w-[240px] truncate text-xs text-ink/65">
                     {propertyName}
                   </span>
-                ) : null}
-              </span>
-            </Link>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={menuOpen ? "Stäng meny" : "Öppna meny"}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-              className="ml-auto h-11 w-11 text-forest"
+                )}
+              </Link>
+              <button
+                type="button"
+                aria-label="Öppna meny"
+                aria-expanded={menuOpen}
+                aria-haspopup="dialog"
+                aria-controls="customer-navigation"
+                onClick={openMenu}
+                className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-white"
+              >
+                <Menu size={21} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" />
+            <Dialog.Content
+              id="customer-navigation"
+              aria-describedby={undefined}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                menuOpener.current?.focus();
+              }}
+              className="stayboost-admin workspace-menu fixed inset-x-0 top-0 z-50 max-h-[calc(100dvh-20px)] overflow-y-auto rounded-b-xl bg-white"
             >
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </Button>
-          </div>
-        </header>
-
-        {menuOpen ? (
-          <div
-            className="fixed inset-0 z-50 bg-forest/35 backdrop-blur-sm lg:hidden"
-            role="presentation"
-          >
-            <div className="absolute inset-x-0 top-0 max-h-[calc(100dvh-72px)] overflow-y-auto rounded-b-lg bg-card shadow-2xl">
-              <div className="flex h-16 items-center border-b border-line px-4">
-                <p className="font-display text-xl font-semibold text-forest">Meny</p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Stäng meny"
-                  onClick={() => setMenuOpen(false)}
-                  className="ml-auto h-11 w-11 text-forest"
-                >
-                  <X size={20} />
-                </Button>
+              <div className="flex min-h-16 items-center justify-between border-b border-line px-5">
+                <Dialog.Title className="!font-sans !text-lg !font-semibold">Meny</Dialog.Title>
+                <Dialog.Close asChild>
+                  <button
+                    type="button"
+                    aria-label="Stäng meny"
+                    className="grid h-11 w-11 place-items-center rounded-lg hover:bg-black/5"
+                  >
+                    <X size={21} aria-hidden="true" />
+                  </button>
+                </Dialog.Close>
               </div>
-
-              {propertyName ? (
-                <div className="border-b border-line bg-bg/55 px-4 py-3">
-                  <p className="text-[10px] font-semibold uppercase text-ink/40">Anläggning</p>
-                  <div className="mt-1 flex items-center justify-between gap-3">
-                    <p className="truncate text-sm font-semibold text-ink">{propertyName}</p>
-                    {propertySlug ? (
-                      <a
-                        href={`/boka/${propertySlug}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-forest"
-                      >
-                        Bokningssida <ExternalLink size={13} />
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <nav className="grid grid-cols-2 gap-px bg-line p-px" aria-label="Alla sidor">
-                {NAV.map((item) => {
-                  const active = isActive(item.to);
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      activeOptions={{ exact: item.to === "/app" }}
-                      onClick={() => setMenuOpen(false)}
-                      className={`flex min-h-11 items-center gap-3 bg-card px-4 py-3 text-xs font-semibold ${active ? "text-forest" : "text-ink/60"}`}
+              {propertyName && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <p className="min-w-0 break-words text-sm font-semibold">{propertyName}</p>
+                  {propertySlug && (
+                    <a
+                      href={`/boka/${propertySlug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4"
                     >
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
+                      Bokningssida <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              )}
+              <nav
+                className="workspace-navigation grid grid-cols-2 gap-x-3 px-3 py-5"
+                aria-label="Alla sidor"
+              >
+                {navigation(true)}
               </nav>
-              <div className="border-t border-line p-3">
-                {email && <p className="truncate px-3 text-xs text-ink/70">{email}</p>}
-                <Button
+              <div className="border-t border-line px-5 py-3">
+                {email && <p className="break-all text-xs text-ink/65">{email}</p>}
+                <button
                   type="button"
-                  variant="ghost"
                   onClick={onLogout}
-                  className="h-11 w-full justify-start text-ink/55"
+                  className="min-h-11 w-full text-left text-sm font-medium"
                 >
                   Logga ut
-                </Button>
+                </button>
               </div>
-            </div>
-          </div>
-        ) : null}
+            </Dialog.Content>
+          </Dialog.Portal>
 
-        <nav
-          className="demo-safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card/95 px-1 pt-1.5 backdrop-blur-xl lg:hidden"
-          aria-label="Huvudnavigation"
-        >
-          {MOBILE_NAV.map((item) => {
-            const active = isActive(item.to);
-            return (
+          <nav
+            className="demo-safe-bottom workspace-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white px-1 pt-1.5 lg:hidden"
+            aria-label="Huvudnavigation"
+          >
+            {MOBILE_NAV.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 activeOptions={{ exact: item.to === "/app" }}
-                className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-md text-[12px] font-semibold ${active ? "bg-forest/8 text-forest" : "text-ink/70"}`}
+                aria-current={isActive(item.to) ? "page" : undefined}
+                className="workspace-bottom-link"
               >
-                <span>{item.label}</span>
+                {item.label}
               </Link>
-            );
-          })}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label="Öppna alla sidor"
-            onClick={() => setMenuOpen(true)}
-            className="flex h-auto min-h-12 flex-col items-center justify-center gap-1 rounded-md px-1 text-[12px] font-semibold text-ink/70"
-          >
-            <Menu size={18} />
-            <span>Mer</span>
-          </Button>
-        </nav>
+            ))}
+            <button
+              type="button"
+              aria-label="Öppna alla sidor"
+              aria-expanded={menuOpen}
+              aria-controls="customer-navigation"
+              aria-haspopup="dialog"
+              onClick={openMenu}
+              className="workspace-bottom-link"
+            >
+              Mer
+            </button>
+          </nav>
 
-        {propertyName && (
-          <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-4 py-2 sm:px-8 lg:top-0">
-            <form
-              role="search"
-              className="flex min-w-0 flex-1 items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const query = String(
-                  new FormData(event.currentTarget).get("bookingQuery") ?? "",
-                ).trim();
-                if (!query) return;
-                setLookup(query);
-                void navigate({ to: "/app/bokningar", search: {} });
-              }}
-            >
-              <input
-                name="bookingQuery"
-                type="search"
-                required
-                aria-label="Sök på gäst, bokningsnummer eller boende"
-                placeholder="Gäst, bokningsnr eller boende"
-                className="h-11 min-w-0 w-60 rounded-md border border-line px-3 text-sm"
-              />
-              <button type="submit" className="h-11 text-sm font-semibold">
-                Sök
-              </button>
-            </form>
-            <Link
-              to="/app/bokningar"
-              search={{ create: true }}
-              className="inline-flex min-h-11 items-center rounded-md bg-forest px-3 text-sm font-semibold text-white"
-            >
-              Ny bokning
-            </Link>
-          </div>
-        )}
-        <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-5 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
-          {pathname.startsWith("/app/installningar") ? <PlatformOwnerPanel /> : null}
-          <BookingLookup.Provider value={{ query: lookup, clear: () => setLookup("") }}>
-            {children}
-          </BookingLookup.Provider>
-        </main>
+          {propertyName && (
+            <div className="workspace-toolbar sticky top-16 z-30 flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-7 lg:top-0">
+              <form
+                role="search"
+                aria-label="Sök bokningar"
+                className="flex min-w-0 flex-1 items-center gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const query = String(
+                    new FormData(event.currentTarget).get("bookingQuery") ?? "",
+                  ).trim();
+                  if (!query) return;
+                  setLookup(query);
+                  void navigate({ to: "/app/bokningar", search: {} });
+                }}
+              >
+                <div className="relative min-w-0 max-w-lg flex-1">
+                  <Search
+                    size={16}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/55"
+                  />
+                  <input
+                    ref={searchInput}
+                    name="bookingQuery"
+                    maxLength={200}
+                    type="search"
+                    required
+                    aria-label="Sök på gäst, bokningsnummer eller boende"
+                    placeholder="Gäst, bokningsnr eller boende"
+                    className="h-11 w-full min-w-0 rounded-md border border-line bg-white pl-9 pr-3 text-sm"
+                  />
+                </div>
+                <button type="submit" className="min-h-11 px-1 text-sm font-medium sm:px-3">
+                  Sök
+                </button>
+              </form>
+              <div className="hidden xl:block">
+                <Link to="/app/installningar" hash="boenden" className="workspace-secondary">
+                  Boenden & priser
+                </Link>
+              </div>
+              <Link
+                to="/app/bokningar"
+                search={{ create: true }}
+                className="workspace-primary shrink-0 !px-3 sm:!px-5"
+              >
+                Ny bokning
+              </Link>
+            </div>
+          )}
+          <main
+            id="customer-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-7 sm:py-8 lg:px-8 xl:px-10"
+          >
+            {pathname.startsWith("/app/installningar") ? <PlatformOwnerPanel /> : null}
+            <BookingLookup.Provider value={{ query: lookup, clear: () => setLookup("") }}>
+              {children}
+            </BookingLookup.Provider>
+          </main>
+        </div>
       </div>
-    </div>
+    </Dialog.Root>
   );
 }

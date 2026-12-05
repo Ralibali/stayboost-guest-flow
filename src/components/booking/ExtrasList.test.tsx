@@ -24,13 +24,13 @@ const lateCheckout: EngineAddon = {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function Extras() {
+function Extras({ addon = lateCheckout, nights = 2 }: { addon?: EngineAddon; nights?: number }) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   return (
     <ExtrasList
-      addons={[lateCheckout]}
+      addons={[addon]}
       quantities={quantities}
-      nights={2}
+      nights={nights}
       lang="sv"
       locale="sv-SE"
       onChange={(id, quantity) => setQuantities((current) => ({ ...current, [id]: quantity }))}
@@ -69,4 +69,54 @@ it("keeps focus on the extra when it is added and removed", async () => {
 
   await press("Minska: Sen utcheckning");
   expect(document.activeElement).toBe(button("Lägg till: Sen utcheckning"));
+});
+
+it("shows the whole-stay price before a nightly extra is selected and updates it with quantity", async () => {
+  await act(async () =>
+    root.render(
+      <Extras
+        addon={{
+          ...lateCheckout,
+          name: "Husdjur",
+          price: 125,
+          priceType: "per_night",
+          maxQuantity: 2,
+        }}
+        nights={3}
+      />,
+    ),
+  );
+  const text = () => container.textContent!.replace(/\s+/g, " ");
+  expect(text()).toContain("375 kr");
+  expect(text()).toContain("Totalt · 3 nätter");
+  expect(text()).toContain("125 kr per natt");
+  expect(button("Minska: Husdjur")).toBeUndefined();
+  await press("Lägg till: Husdjur");
+  expect(text()).toContain("375 kr");
+  await press("Öka: Husdjur");
+  expect(text()).toContain("750 kr");
+  expect(button("Öka: Husdjur")!.disabled).toBe(true);
+  await press("Minska: Husdjur");
+  await press("Minska: Husdjur");
+  expect(text()).toContain("375 kr");
+  expect(button("Lägg till: Husdjur")).toBeDefined();
+});
+
+it("does not offer a quantity above an unavailable extra's limit", async () => {
+  const change = vi.fn();
+  await act(async () =>
+    root.render(
+      <ExtrasList
+        addons={[{ ...lateCheckout, maxQuantity: 0 }]}
+        quantities={{}}
+        nights={2}
+        lang="sv"
+        locale="sv-SE"
+        onChange={change}
+      />,
+    ),
+  );
+  await press("Lägg till: Sen utcheckning");
+  expect(button("Lägg till: Sen utcheckning")!.disabled).toBe(true);
+  expect(change).not.toHaveBeenCalled();
 });

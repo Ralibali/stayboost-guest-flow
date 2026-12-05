@@ -1,157 +1,113 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { SignupCta } from "@/components/landing/SignupCta";
+import { useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { calculateDirectBookingScenario } from "@/lib/direct-booking-scenario";
+import { amountForPlan } from "../../../supabase/functions/_shared/saas-stripe";
 
-function useCountUp(target: number, duration = 600) {
-  const [value, setValue] = useState(target);
-  const prev = useRef(target);
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    if (reduced) {
-      setValue(target);
-      prev.current = target;
-      return;
-    }
-    const from = prev.current;
-    const to = target;
-    const start = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(Math.round(from + (to - from) * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else prev.current = to;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration, reduced]);
-
-  return value;
-}
-
-function formatKr(n: number) {
-  return n.toLocaleString("sv-SE").replace(/,/g, " ");
-}
+const kr = (value: number) => value.toLocaleString("sv-SE", { maximumFractionDigits: 0 });
 
 export function RevenueCalculator() {
-  const [bookings, setBookings] = useState(30);
-
-  // bookings × 0.20 × 200 kr → round to nearest 100
-  const raw = bookings * 0.2 * 200;
-  const perMonth = Math.round(raw / 100) * 100;
-  const perYear = perMonth * 12;
-
-  const displayedMonth = useCountUp(perMonth);
-  const displayedYear = useCountUp(perYear);
-
-  const onSlide = (val: number) => {
-    setBookings(val);
-  };
-
+  const [bookings, setBookings] = useState(8);
+  const [bookingValue, setBookingValue] = useState(2500);
+  const [commissionPercent, setCommissionPercent] = useState(15);
+  const result = calculateDirectBookingScenario({
+    bookings,
+    bookingValue,
+    commissionPercent,
+    monthlyFee: amountForPlan("booking", "month") / 100,
+  });
   return (
-    <section className="bg-[color:var(--forest)] py-20 text-[color:var(--bg)] md:py-32">
-      <div className="mx-auto max-w-[1120px] px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="eyebrow">Räkna själv</p>
-          <h2 className="mt-3 text-white" style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
-            Hur mycket kan dina tillval sälja?
+    <section className="sales-section sales-calculator" aria-labelledby="calculator-heading">
+      <div className="sales-container">
+        <div className="sales-section-heading">
+          <p className="sales-kicker">Räkna med dina egna siffror</p>
+          <h2 id="calculator-heading">
+            Vad kan egna
+            <br />
+            bokningar betyda?
           </h2>
+          <p>
+            Flyttar du bokningar från en kanal med provision till din egen hemsida förändras
+            kostnaden. Prova ditt eget scenario.
+          </p>
         </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto mt-12 max-w-xl rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur md:p-10"
-        >
-          <label className="block">
-            <span className="text-sm text-white/70">Hur många bokningar har du per månad?</span>
-            <div className="mt-4 flex items-baseline gap-3">
-              <span
-                className="font-[Fraunces] font-semibold text-[color:var(--brass)]"
-                style={{ fontSize: "3.5rem", lineHeight: 1 }}
-              >
-                {bookings}
+        <div className="sales-calculator-grid">
+          <div className="sales-calculator-controls">
+            <label className="sales-range-field" htmlFor="calc-bookings">
+              <span>
+                Bokningar som flyttas till din hemsida per månad <strong>{bookings} st</strong>
               </span>
-              <span className="text-sm text-white/60">bokningar/mån</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={200}
-              step={1}
-              value={bookings}
-              onChange={(e) => onSlide(Number(e.target.value))}
-              className="brass-slider mt-4 w-full"
-              aria-label="Bokningar per månad"
-            />
-            <div className="mt-1 flex justify-between text-xs text-white/50">
-              <span>5</span>
-              <span>200</span>
-            </div>
-          </label>
-
-          <div className="mt-8 border-t border-white/10 pt-6">
-            <p
-              className="font-[Fraunces] text-white"
-              style={{ fontSize: "clamp(1.5rem, 3vw, 2.25rem)", lineHeight: 1.2 }}
-            >
-              +<span className="text-[color:var(--brass)]">{formatKr(displayedMonth)} kr</span>/mån
-              <span className="ml-2 text-base font-normal text-white/70">i merförsäljning</span>
-            </p>
-            <p className="mt-3 text-white/80">
-              Det motsvarar{" "}
-              <strong className="text-white">{formatKr(displayedYear)} kr per år</strong> i
-              uppskattad merförsäljning.
-            </p>
-            <p className="mt-3 text-white/80">
-              Med automatiska meddelanden och samlade beställningar kan du dessutom minska det
-              manuella arbetet kring varje vistelse.
-            </p>
-            <p className="mt-4 text-[0.8rem] leading-relaxed text-white/50">
-              Exemplet räknar med att 20 procent av bokningarna leder till tillval för i genomsnitt
-              200 kronor. Det är ett räkneexempel, inte en garanti.
-            </p>
+              <input
+                id="calc-bookings"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={bookings}
+                onChange={(event) => setBookings(Number(event.target.value))}
+              />
+              <small>0–100 bokningar</small>
+            </label>
+            <label className="sales-range-field" htmlFor="calc-value">
+              <span>
+                Värde per bokning, exkl. moms <strong>{kr(bookingValue)} kr</strong>
+              </span>
+              <input
+                id="calc-value"
+                type="range"
+                min="500"
+                max="15000"
+                step="100"
+                value={bookingValue}
+                onChange={(event) => setBookingValue(Number(event.target.value))}
+                aria-valuetext={`${kr(bookingValue)} kronor exklusive moms`}
+              />
+              <small>500–15 000 kr</small>
+            </label>
+            <label className="sales-range-field" htmlFor="calc-commission">
+              <span>
+                Provision till bokningskanalen <strong>{commissionPercent} %</strong>
+              </span>
+              <input
+                id="calc-commission"
+                type="range"
+                min="0"
+                max="30"
+                step="1"
+                value={commissionPercent}
+                onChange={(event) => setCommissionPercent(Number(event.target.value))}
+                aria-valuetext={`${commissionPercent} procent`}
+              />
+              <small>Ange din faktiska provision</small>
+            </label>
           </div>
-        </motion.div>
-
-        <div className="mx-auto mt-8 max-w-md">
-          <SignupCta location="calculator" variant="dark" />
+          <div className="sales-calculator-result" aria-live="polite" aria-atomic="true">
+            <p>I ditt räkneexempel, per månad</p>
+            <strong>
+              {kr(result.differenceBeforeOtherCosts)} <span>kr</span>
+            </strong>
+            <p>Skillnad före övriga kostnader</p>
+            <dl>
+              <div>
+                <dt>Undviken kanalprovision</dt>
+                <dd>{kr(result.avoidedCommission)} kr</dd>
+              </div>
+              <div>
+                <dt>StayBoost Bokningssystem</dt>
+                <dd>−{kr(result.monthlyFee)} kr</dd>
+              </div>
+            </dl>
+            <a href="#pris">
+              Se vad som ingår <ArrowRight size={17} aria-hidden="true" />
+            </a>
+          </div>
         </div>
+        <p className="sales-calculator-disclaimer">
+          Ett räkneexempel, ingen prognos eller garanti. Det förutsätter att angivet antal bokningar
+          flyttas till din egen hemsida. Alla belopp är exklusive moms. Betalavgifter,
+          marknadsföring och andra kostnader ingår inte. Använd samma beräkningsgrund som i ditt
+          kanalavtal.
+        </p>
       </div>
-
-      <style>{`
-        .brass-slider {
-          -webkit-appearance: none;
-          appearance: none;
-          height: 4px;
-          background: rgba(255,255,255,0.15);
-          border-radius: 999px;
-          outline: none;
-        }
-        .brass-slider::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          appearance: none;
-          width: 24px;
-          height: 24px;
-          border-radius: 999px;
-          background: var(--brass);
-          border: 3px solid #fff;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-          cursor: pointer;
-        }
-        .brass-slider::-moz-range-thumb {
-          width: 24px;
-          height: 24px;
-          border-radius: 999px;
-          background: var(--brass);
-          border: 3px solid #fff;
-          cursor: pointer;
-        }
-      `}</style>
     </section>
   );
 }

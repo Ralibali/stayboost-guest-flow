@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, FileUp, Loader2, RefreshCw } from "lucide-react";
 import { supabase, useProperty, useSession } from "@/lib/supabase";
 import { prepareSirvoyImport } from "@/lib/sirvoy-cutover";
@@ -29,9 +29,14 @@ function LaunchPage() {
   const [connections, setConnections] = useState<LaunchReadiness | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [calendarRefresh, setCalendarRefresh] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const readinessRequest = useRef(0);
   const propertyId = property?.id;
+  const ownerId = session?.user.id;
   const refresh = useCallback(async () => {
-    if (!supabase || !propertyId) return;
+    if (!supabase || !propertyId || !ownerId) return;
+    const request = ++readinessRequest.current;
+    setChecking(true);
     setConnectionError(null);
     try {
       const { data, error: loadError } = await supabase.functions.invoke("booking-import", {
@@ -41,19 +46,35 @@ function LaunchPage() {
         throw new Error(
           "Startkontrollen kunde inte hämtas. Kontrollera att senaste versionen är publicerad.",
         );
-      setConnections(data);
+      if (request === readinessRequest.current) setConnections(data);
     } catch (e) {
-      setConnections(null);
-      setConnectionError((e as Error).message);
+      if (request === readinessRequest.current) {
+        setConnections(null);
+        setConnectionError((e as Error).message);
+      }
+    } finally {
+      if (request === readinessRequest.current) setChecking(false);
     }
-  }, [propertyId]);
+  }, [propertyId, ownerId]);
   useEffect(() => {
+    setConnections(null);
     void refresh();
+    return () => {
+      readinessRequest.current += 1;
+    };
   }, [refresh]);
   // A place's own Stripe account (Stripe Connect) also takes card payments.
-  const [cardsConnected, setCardsConnected] = useState(false);
+  const [cardReadiness, setCardReadiness] = useState<{
+    propertyId: string;
+    ownerId: string;
+    connected: boolean;
+  } | null>(null);
+  const cardsConnected =
+    cardReadiness?.propertyId === propertyId &&
+    cardReadiness?.ownerId === ownerId &&
+    cardReadiness?.connected === true;
   useEffect(() => {
-    if (!supabase || !propertyId) return;
+    if (!supabase || !propertyId || !ownerId) return;
     let alive = true;
     void (async () => {
       try {
@@ -62,15 +83,16 @@ function LaunchPage() {
           .select("charges_enabled")
           .eq("property_id", propertyId)
           .maybeSingle();
-        if (alive) setCardsConnected(data?.charges_enabled === true);
+        if (alive)
+          setCardReadiness({ propertyId, ownerId, connected: data?.charges_enabled === true });
       } catch {
-        if (alive) setCardsConnected(false);
+        if (alive) setCardReadiness({ propertyId, ownerId, connected: false });
       }
     })();
     return () => {
       alive = false;
     };
-  }, [propertyId]);
+  }, [propertyId, ownerId, calendarRefresh]);
   const preview = useMemo(() => {
     if (!content) return null;
     try {
@@ -144,6 +166,8 @@ function LaunchPage() {
   const checks = [
     {
       label: "Aktiva boenden har kapacitet och pris",
+      action: "Fyll i boenden och priser",
+      hash: "boenden",
       ok:
         units.some((u) => u.active) &&
         units.filter((u) => u.active).every((u) => u.max_guests > 0 && u.base_price > 0),
@@ -151,16 +175,22 @@ function LaunchPage() {
     },
     {
       label: "Kontaktuppgifter för gäster",
+      action: "Fyll i kontaktuppgifter",
+      hash: !property.contact_email ? "bokningsinstallningar" : "anlaggning",
       ok: Boolean(property.contact_email && property.contact_phone),
       href: "/app/installningar" as const,
     },
     {
       label: "Boendets egna bokningsvillkor",
+      action: "Lägg till bokningsvillkor",
+      hash: "anlaggning",
       ok: Boolean(sanitizedHttpsUrl(property.booking_terms_url)),
       href: "/app/installningar" as const,
     },
     {
       label: "Bokningsbetalning ansluten",
+      action: "Anslut betalning",
+      hash: "betalning",
       ok: Boolean(
         property.swish_number ||
         cardsConnected ||
@@ -170,34 +200,83 @@ function LaunchPage() {
     },
     {
       label: "Bekräftelsemejl konfigurerat",
+      action: "Kontrollera gästmeddelanden",
+      hash: undefined,
       ok: connections?.emailConfigured === true,
       href: "/app/mallar" as const,
     },
     {
       label: smsReadiness.label,
+      action: "Kontrollera SMS-mallar",
+      hash: undefined,
       ok: smsReadiness.ok,
       href: "/app/mallar" as const,
     },
     {
       label: "Bokningssidan är öppen",
+      action: "Öppna bokningsinställningar",
+      hash: "bokningsinstallningar",
       ok: property.booking_enabled,
       href: "/app/installningar" as const,
     },
   ];
+  const completed = checks.filter((check) => check.ok).length;
+  const nextCheck = checks.find((check) => !check.ok);
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
         <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Kom igång</h1>
         <p className="mt-2 text-sm text-ink/65">
-          Stäm av boenden, bokningar och anslutningar innan hemsidans bokningsknapp byts.
+          Gör bokningssidan redo, steg för steg. Kontrollerna nedan hjälper dig se vad som återstår.
         </p>
       </header>
+      <section
+        className="rounded-2xl bg-[color:var(--forest)] p-5 text-white sm:p-7"
+        aria-label="Nästa steg"
+      >
+        <p className="text-xs font-semibold uppercase tracking-wider text-white/65">
+          {completed} av {checks.length} grundkontroller klara
+        </p>
+        <h2 className="mt-2 font-[Fraunces] text-2xl font-semibold text-white">
+          {nextCheck ? nextCheck.label : "Dags att prova bokningen"}
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/75">
+          {nextCheck
+            ? "Fortsätt där du är. Sparade uppgifter finns kvar när du kommer tillbaka."
+            : "Inställningarna är klara. Kontrollera kalendern nedan och genomför en provbokning innan du länkar från hemsidan."}
+        </p>
+        {nextCheck ? (
+          <Link
+            to={nextCheck.href}
+            hash={nextCheck.hash}
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[color:var(--forest)]"
+          >
+            {nextCheck.action}{" "}
+            <span aria-hidden="true" className="ml-2">
+              →
+            </span>
+          </Link>
+        ) : (
+          <Link
+            to="/boka/$slug"
+            params={{ slug: property.slug }}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[color:var(--forest)]"
+          >
+            Öppna bokningssidan{" "}
+            <span aria-hidden="true" className="ml-2">
+              ↗
+            </span>
+          </Link>
+        )}
+      </section>
       <section className="card-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold">Startkontroll</h2>
             <p className="text-sm text-ink/70">
-              {checks.filter((c) => c.ok).length} av {checks.length} grundkontroller klara
+              Se varje kontroll och ändra dina inställningar här.
             </p>
           </div>
           <button
@@ -206,9 +285,11 @@ function LaunchPage() {
               setCalendarRefresh((value) => value + 1);
               void refresh();
             }}
-            className="inline-flex items-center gap-2 text-sm text-forest"
+            disabled={checking}
+            aria-busy={checking}
+            className="inline-flex min-h-11 items-center gap-2 text-sm text-forest disabled:opacity-50"
           >
-            <RefreshCw size={16} /> Uppdatera
+            <RefreshCw size={16} className={checking ? "animate-spin" : undefined} /> Uppdatera
           </button>
         </div>
         <p className="mt-2 text-sm text-ink/60">
@@ -240,8 +321,13 @@ function LaunchPage() {
                   {c.ok ? "Kontrollerat" : "Återstår"}
                 </span>
               </span>
-              <Link to={c.href} className="text-sm font-semibold text-forest">
-                Öppna
+              <Link
+                to={c.href}
+                hash={c.hash}
+                aria-label={`${c.ok ? "Ändra" : "Öppna"}: ${c.label}`}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-forest"
+              >
+                {c.ok ? "Ändra" : "Öppna"}
               </Link>
             </li>
           ))}

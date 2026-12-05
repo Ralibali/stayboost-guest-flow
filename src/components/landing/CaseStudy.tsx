@@ -1,7 +1,7 @@
-import { motion } from "framer-motion";
 import { SignupCta } from "./SignupCta";
 import { useStayBoostStats } from "@/hooks/useStayBoostStats";
 import {
+  SIRVOY_EXPORT_STATS,
   computeDerived,
   formatInt,
   formatPercent,
@@ -62,7 +62,7 @@ export function CaseStudy() {
     >
       <div className="mx-auto max-w-[1120px] px-6">
         <div className="max-w-3xl">
-          <p className="eyebrow">Bevisat i skarp drift</p>
+          <p className="eyebrow">Från vår egen anläggning</p>
           <h2
             id="case-study-heading"
             className="mt-3"
@@ -73,13 +73,13 @@ export function CaseStudy() {
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <StatusPill />
             <p className="text-xs text-[color:var(--ink)]/55">
-              Senast sammanställd {formatUpdatedAt(updatedAt)}
+              Avstämning i StayBoost den{" "}
+              <time dateTime={updatedAt}>{formatUpdatedAt(updatedAt)}</time>
             </p>
           </div>
           <p className="mt-5 max-w-2xl text-[color:var(--ink)]/75">
-            StayBoost används varje dag på vår egen anläggning, Bergs Slussar Glamping vid Göta
-            kanal. Här är resultaten för 2026. De visar vad som hänt hos oss och är ingen garanti
-            för andra boenden.
+            Siffrorna kommer från bokningar, incheckningar och betalda tillval som registrerats i
+            StayBoost för 2026 på vår egen anläggning, Bergs Slussar Glamping vid Göta kanal.
           </p>
         </div>
 
@@ -91,13 +91,7 @@ export function CaseStudy() {
         </div>
 
         {/* Addon breakdown */}
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5 }}
-          className="mt-10 grid gap-6 rounded-3xl border border-[color:var(--line)] bg-white p-8 md:grid-cols-[1fr_1.2fr] md:p-10"
-        >
+        <div className="mt-10 grid gap-6 rounded-3xl border border-[color:var(--line)] bg-white p-8 md:grid-cols-[1fr_1.2fr] md:p-10">
           <div>
             <p className="eyebrow">Merförsäljning</p>
             <h3 className="mt-3 tabular-nums" style={{ fontSize: "clamp(1.5rem, 2.5vw, 2rem)" }}>
@@ -110,21 +104,10 @@ export function CaseStudy() {
               </strong>
               .
             </p>
-            <ul className="mt-5 space-y-2 text-sm text-[color:var(--ink)]/75">
-              <li>
-                <strong className="text-[color:var(--ink)] tabular-nums">
-                  ≈ {formatPercent(derived.breakfastShareOfAddons)}
-                </strong>{" "}
-                av merförsäljningen kom från frukost på Bergs.
-              </li>
-              <li>
-                <strong className="text-[color:var(--ink)] tabular-nums">
-                  ≈ {formatPercent(derived.addonShareOfBookings)}
-                </strong>{" "}
-                av bokningarna ledde till en tillvalsbeställning ({formatInt(stats.paidAddonOrders)}{" "}
-                av {formatInt(stats.bookings2026)} bokningar).
-              </li>
-            </ul>
+            <p className="mt-5 text-sm text-[color:var(--ink)]/75">
+              Frukost stod för cirka {formatPercent(derived.breakfastShareOfAddons)} av
+              tillvalsintäkten i StayBoost under perioden.
+            </p>
           </div>
 
           <div>
@@ -150,11 +133,8 @@ export function CaseStudy() {
                       className="mt-2 h-2 overflow-hidden rounded-full bg-[color:var(--line)]"
                       role="presentation"
                     >
-                      <motion.div
-                        initial={{ width: 0 }}
-                        whileInView={{ width: `${pct}%` }}
-                        viewport={{ once: true, margin: "-40px" }}
-                        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                      <div
+                        style={{ width: `${pct}%` }}
                         className="h-full rounded-full bg-[color:var(--brass)]"
                       />
                     </div>
@@ -167,13 +147,20 @@ export function CaseStudy() {
               avrundade till hela kronor.
             </p>
           </div>
-        </motion.div>
+        </div>
 
-        <p className="mt-10 max-w-3xl text-xs leading-relaxed text-[color:var(--ink)]/55">
-          Underlaget för 2026 är en bokningsexport från Sirvoy och anläggningens registrerade
-          tillvalsbeställningar i StayBoost. Summan avser sålda tillval, däribland frukost och sen
-          utcheckning. Boendepriset redovisas separat.
-        </p>
+        <details className="mt-10 max-w-3xl text-sm leading-relaxed text-[color:var(--ink)]/75">
+          <summary className="cursor-pointer font-semibold">Underlag från Sirvoy</summary>
+          <p className="mt-2">
+            Anläggningens bokningsexport från Sirvoy den{" "}
+            <time dateTime={SIRVOY_EXPORT_STATS.updatedAt}>
+              {formatUpdatedAt(SIRVOY_EXPORT_STATS.updatedAt)}
+            </time>{" "}
+            redovisar {formatInt(SIRVOY_EXPORT_STATS.bookings2026)} bokningar och{" "}
+            {formatSek(SIRVOY_EXPORT_STATS.paidAddonRevenueSek)} i tillval för 2026. En bokning kan
+            förekomma i båda systemen, så exporten redovisas separat.
+          </p>
+        </details>
         <SignupCta location="case-study" className="mt-5" />
       </div>
     </section>

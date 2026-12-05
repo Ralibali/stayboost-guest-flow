@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
+import { ANALYTICS_CTAS, trackCtaClicked } from "@/lib/analytics";
+
 export function EditorialLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[color:var(--bg)] text-[color:var(--ink)]">
       <header className="border-b border-[color:var(--line)]">
         <nav
           aria-label="Huvudmeny"
-          className="max-w-5xl mx-auto flex flex-wrap gap-6 items-center px-5 py-5"
+          className="max-w-5xl mx-auto flex flex-wrap gap-x-6 gap-y-4 items-center px-5 py-5 text-sm"
         >
           <a href="/" className="font-semibold text-xl">
             StayBoost
@@ -16,14 +18,64 @@ export function EditorialLayout({ children }: { children: ReactNode }) {
           <a className="underline" href="/produkten">
             Produktdemo
           </a>
+          <a className="underline" href="/#pris">
+            Priser
+          </a>
+          <a
+            className="btn-primary sm:ml-auto"
+            href="/app/login?mode=up"
+            onClick={() =>
+              trackCtaClicked({
+                surface: "blogg",
+                cta: ANALYTICS_CTAS.PROVA_GRATIS,
+                location: "blog_header",
+              })
+            }
+          >
+            Prova gratis
+          </a>
         </nav>
       </header>
       <main className="max-w-3xl mx-auto px-5 py-12">{children}</main>
-      <footer className="border-t border-[color:var(--line)] p-6 text-sm text-center">
-        StayBoost · Aurora Media AB ·{" "}
-        <a href="/integritetspolicy" className="underline">
-          Integritetspolicy
-        </a>
+      <aside className="border-t border-[color:var(--line)] bg-white/60 px-5 py-12">
+        <div className="mx-auto flex max-w-3xl flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div className="max-w-md">
+            <h2 className="font-[Fraunces] text-2xl">Låt gästen boka på din hemsida.</h2>
+            <p className="mt-3 text-sm leading-6 text-ink/70">
+              Samla bokningar, tillval och gästinformation i StayBoost. Prova gratis i 30 dagar utan
+              kort.
+            </p>
+          </div>
+          <a
+            href="/app/login?mode=up"
+            className="btn-primary shrink-0"
+            onClick={() =>
+              trackCtaClicked({
+                surface: "blogg",
+                cta: ANALYTICS_CTAS.PROVA_GRATIS,
+                location: "blog_footer",
+              })
+            }
+          >
+            Prova gratis
+          </a>
+        </div>
+      </aside>
+      <footer className="border-t border-[color:var(--line)] p-6 text-sm">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5">
+          <span>StayBoost · Aurora Media AB</span>
+          <nav aria-label="Sidfot" className="flex flex-wrap gap-5">
+            <a href="/integritetspolicy" className="underline">
+              Integritetspolicy
+            </a>
+            <a href="/villkor" className="underline">
+              Villkor
+            </a>
+            <a href="/app/login" className="underline">
+              Logga in
+            </a>
+          </nav>
+        </div>
       </footer>
     </div>
   );

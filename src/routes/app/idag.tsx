@@ -9,9 +9,9 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { guestPageUrl, supabase, useProperty, useSession, type Booking } from "@/lib/supabase";
-import { fetchAllRows } from "@/lib/operator-bookings";
+import { bookingContactGaps, fetchAllRows } from "@/lib/operator-bookings";
 import { propertyDay, propertyDateLabel, shiftPropertyDay } from "@/lib/property-dates";
 import { STAY_STATUS } from "@/lib/booking-admin";
 import { ContactActions } from "@/components/app/ContactActions";
@@ -31,6 +31,7 @@ type OpsBooking = Booking & {
   } | null;
 };
 
+const EMPTY_BOOKINGS: OpsBooking[] = [];
 const fmtKr = (n: number) => `${Math.round(n).toLocaleString("sv-SE")} kr`;
 const dateLabel = (value: string) =>
   propertyDateLabel(value, {
@@ -42,14 +43,27 @@ const dateLabel = (value: string) =>
 function TodayPage() {
   const session = useSession();
   const { property } = useProperty(session);
-  const [bookings, setBookings] = useState<OpsBooking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const propertyId = property?.id;
+  const ownerId = session?.user.id;
+  const scope = `${ownerId}:${propertyId}`;
+  const request = useRef(0);
+  const [snapshot, setSnapshot] = useState<{
+    scope: string;
+    status: "loading" | "ready" | "error";
+    bookings: OpsBooking[];
+    error: string | null;
+  } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const current = snapshot?.scope === scope ? snapshot : null;
+  const bookings = current?.bookings ?? EMPTY_BOOKINGS;
+  const loading = !current || current.status === "loading";
+  const error = current?.error;
 
   const load = useCallback(async () => {
-    if (!supabase || !property) return;
-    setLoading(true);
-    setError(null);
+    if (!supabase || !propertyId || !ownerId) return;
+    const generation = ++request.current;
+    setActionError(null);
+    setSnapshot({ scope, status: "loading", bookings: [], error: null });
     const client = supabase;
     const today = propertyDay();
     try {
@@ -59,7 +73,7 @@ function TodayPage() {
           .select("*, unit:units(name,max_guests,door_code,checkin_instructions)", {
             count: "exact",
           })
-          .eq("property_id", property.id)
+          .eq("property_id", propertyId)
           .eq("status", "confirmed")
           .gte("checkout_date", shiftPropertyDay(today, -1))
           .lte("checkin_date", shiftPropertyDay(today, 3))
@@ -67,16 +81,24 @@ function TodayPage() {
           .order("id")
           .range(from, to),
       );
-      setBookings(data);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Bokningar kunde inte hämtas.");
-    } finally {
-      setLoading(false);
+      if (generation === request.current)
+        setSnapshot({ scope, status: "ready", bookings: data, error: null });
+    } catch {
+      if (generation === request.current)
+        setSnapshot({
+          scope,
+          status: "error",
+          bookings: [],
+          error: "Dagens bokningar kunde inte hämtas. Försök igen.",
+        });
     }
-  }, [property]);
+  }, [propertyId, ownerId, scope]);
 
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      request.current += 1;
+    };
   }, [load]);
 
   const board = useMemo(() => {
@@ -92,11 +114,13 @@ function TodayPage() {
         b.stay_status !== "checked_out" &&
         b.stay_status !== "no_show",
     );
-    const attention = bookings.filter(
-      (b) =>
+    const attention = bookings.filter((b) => {
+      const missing = bookingContactGaps(b, property?.booking_form);
+      return (
         (b.checkin_date === today || b.checkin_date === tomorrow) &&
-        (b.payment_status === "pending" || !b.guest_email || !b.guest_phone),
-    );
+        (b.payment_status === "pending" || missing.email || missing.phone)
+      );
+    });
     const pendingValue = attention
       .filter((b) => b.payment_status === "pending")
       .reduce((sum, b) => sum + (b.payment_amount ?? 0), 0);
@@ -110,7 +134,7 @@ function TodayPage() {
       attention,
       pendingValue,
     };
-  }, [bookings]);
+  }, [bookings, property?.booking_form]);
 
   if (!property) return null;
 
@@ -122,43 +146,62 @@ function TodayPage() {
 
   return (
     <div className="space-y-6" data-private="true">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 className="mt-2 font-[Fraunces] text-[34px] font-semibold leading-tight">Idag</h1>
-          <p className="mt-1 text-[13px] text-[color:var(--ink)]/45">
+          <h1 className="font-display text-[32px] font-medium leading-tight sm:text-[38px]">
+            Idag
+          </h1>
+          <p className="mt-2 text-sm text-ink/65">
             {todayLong} · {property.name}
           </p>
         </div>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-2 self-start rounded-xl border border-black/[0.07] bg-white px-4 py-2.5 text-[11px] font-bold text-[color:var(--ink)]/55 hover:text-[color:var(--ink)] disabled:opacity-40"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Uppdatera
-        </button>
-      </div>
-
-      <Link
-        to="/app/arbete"
-        className="inline-flex rounded-xl border border-black/10 bg-white px-4 py-3 text-sm font-semibold"
-      >
-        Öppna städning och tillvalsleveranser →
-      </Link>
-
-      {error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
-          Kunde inte läsa driftläget: {error}
+        <div className="flex flex-wrap gap-2">
+          <Link to="/app/arbete" className="workspace-primary workspace-primary-dark">
+            Städning & leveranser
+          </Link>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="workspace-secondary"
+          >
+            <RefreshCw
+              size={15}
+              aria-hidden="true"
+              className={loading ? "animate-spin" : undefined}
+            />{" "}
+            Uppdatera
+          </button>
         </div>
-      ) : null}
-
+      </header>
+      {actionError && current?.status === "ready" && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+          {actionError}
+        </p>
+      )}
+      {error && (
+        <section
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800"
+        >
+          <p>{error}</p>
+          <button
+            type="button"
+            className="mt-2 min-h-11 font-semibold underline"
+            onClick={() => void load()}
+          >
+            Försök igen
+          </button>
+        </section>
+      )}
       {loading ? (
-        <p role="status" className="rounded-xl border bg-white p-5 text-sm">
+        <p role="status" className="workspace-card p-7 text-sm text-ink/65">
           Hämtar dagens bokningar…
         </p>
       ) : (
         !error && (
           <>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="workspace-kpi-grid">
               <Stat
                 label="Ankomster idag"
                 value={board.arrivals.length}
@@ -167,7 +210,7 @@ function TodayPage() {
               <Stat
                 label="Avresor idag"
                 value={board.departures.length}
-                sub="Att vända efter utcheckning"
+                sub="Utcheckningar och städning"
               />
               <Stat
                 label="Pågående vistelser"
@@ -175,122 +218,97 @@ function TodayPage() {
                 sub="Enligt datum och ankomststatus"
               />
               <Stat
-                label="Kräver koll"
+                label="Behöver åtgärdas"
                 value={board.attention.length}
                 sub={
-                  board.pendingValue ? `${fmtKr(board.pendingValue)} väntar` : "Kontakt/betalning"
+                  board.pendingValue
+                    ? `${fmtKr(board.pendingValue)} väntar på betalning`
+                    : "Ankomster idag och imorgon"
                 }
                 attention={board.attention.length > 0}
               />
             </div>
-
             {board.attention.length > 0 ? (
-              <section className="rounded-[24px] border border-amber-200 bg-amber-50 p-5 sm:p-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-700/60">
-                      Prioriterat
-                    </p>
-                    <h2 className="mt-1 font-[Fraunces] text-[21px] font-semibold text-amber-950">
-                      Det här bör lösas först
-                    </h2>
-                  </div>
-                  <span className="rounded-full bg-white/70 px-3 py-1 text-[10px] font-bold text-amber-800">
-                    {board.attention.length} saker
-                  </span>
-                </div>
-                <div className="mt-4 grid gap-2 md:grid-cols-2">
-                  {board.attention.map((b) => (
-                    <Link
-                      key={b.id}
-                      to="/app/bokningar"
-                      search={{ booking: b.id }}
-                      className="rounded-2xl border border-amber-200 bg-white/75 p-4 transition hover:bg-white"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-[13px] font-bold">{b.guest_name ?? "Okänd gäst"}</p>
-                        <span className="text-[10px] font-bold text-amber-700">
-                          {dateLabel(b.checkin_date)}
+              <section aria-labelledby="today-attention">
+                <h2 id="today-attention" className="mb-3 !font-sans !text-sm !font-semibold">
+                  Börja här
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {board.attention.map((booking) => {
+                    const missing = bookingContactGaps(booking, property.booking_form);
+                    return (
+                      <Link
+                        key={booking.id}
+                        to="/app/bokningar"
+                        search={{ booking: booking.id }}
+                        className="rounded-xl border border-line bg-white p-4 hover:border-ink/40"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold">{booking.guest_name || "Bokning"}</p>
+                          <span className="text-xs text-ink/65">
+                            {dateLabel(booking.checkin_date)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-ink/65">
+                          {booking.unit?.name ?? "Boende saknas"}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {booking.payment_status === "pending" && (
+                            <Tag
+                              text={
+                                booking.payment_amount
+                                  ? `${fmtKr(booking.payment_amount)} väntar på betalning`
+                                  : "Betalning väntar"
+                              }
+                            />
+                          )}
+                          {missing.email && <Tag text="Saknar e-post" />}
+                          {missing.phone && <Tag text="Saknar mobil" />}
+                        </div>
+                        <span className="mt-4 inline-flex min-h-8 items-center gap-2 text-xs font-semibold">
+                          Öppna bokningen <ArrowRight size={13} aria-hidden="true" />
                         </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-amber-950/55">
-                        {b.unit?.name ?? "Ingen enhet"}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {b.payment_status === "pending" ? (
-                          <Tag
-                            text={`Betalning ${b.payment_amount ? fmtKr(b.payment_amount) : "väntar"}`}
-                          />
-                        ) : null}
-                        {!b.guest_email ? <Tag text="Saknar e-post" /> : null}
-                        {!b.guest_phone ? <Tag text="Saknar mobil" /> : null}
-                      </div>
-                    </Link>
-                  ))}
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
             ) : (
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-[12px] font-semibold text-emerald-900">
-                <CheckCircle2 size={17} /> Inga betalnings- eller kontaktproblem för dagens och
-                morgondagens ankomster.
-              </div>
+              <p className="text-sm text-ink/65">
+                Inga väntande betalningar eller saknade obligatoriska kontaktuppgifter för ankomster
+                idag och imorgon.
+              </p>
             )}
-
-            <div className="grid gap-5 xl:grid-cols-2">
+            <div className="grid items-start gap-5 xl:grid-cols-2">
               <StayList
                 title="Ankommer idag"
-                subtitle="Gäster som ska checka in"
                 bookings={board.arrivals}
                 empty="Inga ankomster idag."
                 today={board.today}
                 propertyName={property.name}
                 onChanged={load}
-                onError={setError}
+                onError={setActionError}
               />
               <StayList
                 title="Åker idag"
-                subtitle="Utcheckningar och vändningar"
                 bookings={board.departures}
                 empty="Inga avresor idag."
                 departure
                 today={board.today}
                 propertyName={property.name}
                 onChanged={load}
-                onError={setError}
+                onError={setActionError}
               />
             </div>
-
-            <section className="overflow-hidden rounded-[24px] border border-black/[0.07] bg-white shadow-[0_8px_28px_rgba(25,40,31,0.04)]">
-              <div className="flex items-center justify-between border-b border-black/[0.06] px-5 py-4 sm:px-6">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[color:var(--ink)]/35">
-                    Förbered
-                  </p>
-                  <h2 className="mt-1 font-[Fraunces] text-[20px] font-semibold">
-                    Morgondagens ankomster
-                  </h2>
-                </div>
-                <span className="text-[11px] font-bold text-[color:var(--ink)]/40">
-                  {board.tomorrowArrivals.length} gäster
-                </span>
-              </div>
-              <div className="divide-y divide-black/[0.055]">
-                {board.tomorrowArrivals.length ? (
-                  board.tomorrowArrivals.map((b) => (
-                    <BookingRow
-                      key={b.id}
-                      booking={b}
-                      today={board.today}
-                      propertyName={property.name}
-                      onChanged={load}
-                      onError={setError}
-                    />
-                  ))
-                ) : (
-                  <Empty text="Inga ankomster imorgon." />
-                )}
-              </div>
-            </section>
+            <StayList
+              title="Morgondagens ankomster"
+              bookings={board.tomorrowArrivals}
+              empty="Inga ankomster imorgon."
+              today={board.today}
+              propertyName={property.name}
+              onChanged={load}
+              onError={setActionError}
+            />
           </>
         )
       )}
@@ -307,33 +325,34 @@ type RowActions = {
 
 function StayList({
   title,
-  subtitle,
   bookings,
   empty,
   departure = false,
   ...actions
 }: {
   title: string;
-  subtitle: string;
   bookings: OpsBooking[];
   empty: string;
   departure?: boolean;
 } & RowActions) {
   return (
-    <section className="overflow-hidden rounded-[24px] border border-black/[0.07] bg-white shadow-[0_8px_28px_rgba(25,40,31,0.04)]">
-      <div className="border-b border-black/[0.06] px-5 py-4 sm:px-6">
-        <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[color:var(--ink)]/35">
-          {subtitle}
-        </p>
-        <h2 className="mt-1 font-[Fraunces] text-[20px] font-semibold">{title}</h2>
+    <section className="workspace-card workspace-day-card">
+      <div className="workspace-card-heading">
+        <h2>{title}</h2>
+        <span className="text-xs text-ink/65">{bookings.length} bokningar</span>
       </div>
-      <div className="divide-y divide-black/[0.055]">
+      <div className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
         {bookings.length ? (
-          bookings.map((b) => (
-            <BookingRow key={b.id} booking={b} departure={departure} {...actions} />
+          bookings.map((booking) => (
+            <BookingRow key={booking.id} booking={booking} departure={departure} {...actions} />
           ))
         ) : (
-          <Empty text={empty} />
+          <div className="workspace-empty rounded-xl bg-white">
+            <p>{empty}</p>
+            <Link to="/app/kalender" className="workspace-quiet-link mt-2">
+              Visa kalendern <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </div>
     </section>
@@ -341,91 +360,68 @@ function StayList({
 }
 
 function BookingRow({
-  booking: b,
+  booking,
   departure = false,
   today,
   propertyName,
   onChanged,
   onError,
-}: {
-  booking: OpsBooking;
-  departure?: boolean;
-} & RowActions) {
+}: { booking: OpsBooking; departure?: boolean } & RowActions) {
   return (
-    <div className="px-5 py-4 sm:px-6">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#edf3ef] text-[#2d684c]">
-          <Users size={16} />
-        </span>
+    <article className="rounded-xl border border-line bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/app/bokningar"
-              search={{ booking: b.id }}
-              className="text-[13px] font-bold hover:underline"
-            >
-              {b.guest_name ?? "Okänd gäst"}
-            </Link>
-            <span className="rounded-full bg-[#edf3ef] px-2 py-0.5 text-[9px] font-semibold text-[#2d684c]">
-              {STAY_STATUS[b.stay_status ?? "expected"]}
-            </span>
-            {b.payment_status === "pending" ? (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">
-                Betalning väntar
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-0.5 text-[11px] text-[color:var(--ink)]/45">
-            {b.unit?.name ?? "Ingen enhet"} · {partyText(b)} ·{" "}
-            {departure ? `ut ${dateLabel(b.checkout_date)}` : `in ${dateLabel(b.checkin_date)}`}
+          <Link
+            to="/app/bokningar"
+            search={{ booking: booking.id }}
+            className="text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            {booking.guest_name || "Bokning"}
+          </Link>
+          <p className="mt-1 text-xs leading-relaxed text-ink/65">
+            {booking.unit?.name ?? "Boende saknas"} · {partyText(booking)}
           </p>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-[color:var(--ink)]/40">
-            {b.guest_phone ? (
-              <span className="inline-flex items-center gap-1">
-                <Phone size={11} /> {b.guest_phone}
-              </span>
-            ) : null}
-            {b.guest_email ? (
-              <span className="inline-flex items-center gap-1">
-                <Mail size={11} /> {b.guest_email}
-              </span>
-            ) : null}
-            {!departure && b.unit?.door_code ? (
-              <span className="inline-flex items-center gap-1">
-                <DoorOpen size={11} /> Kod finns
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <StayStatusControl
-              booking={b}
-              today={today}
-              compact
-              onChanged={onChanged}
-              onError={onError}
-            />
-            <ContactActions
-              phone={b.guest_phone}
-              email={b.guest_email}
-              emailSubject={`Din bokning hos ${propertyName}`}
-              compact
-            />
-          </div>
+          <p className="mt-1 text-xs text-ink/65">
+            {departure
+              ? `Avresa ${dateLabel(booking.checkout_date)}`
+              : `Ankomst ${dateLabel(booking.checkin_date)}`}
+          </p>
         </div>
+        <span className="workspace-status">{STAY_STATUS[booking.stay_status ?? "expected"]}</span>
+      </div>
+      {booking.payment_status === "pending" && (
+        <p className="mt-3">
+          <span className="workspace-status workspace-status-pending">Betalning väntar</span>
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <StayStatusControl
+          booking={booking}
+          today={today}
+          compact
+          onChanged={onChanged}
+          onError={onError}
+        />
+        {(booking.guest_phone || booking.guest_email) && (
+          <ContactActions
+            phone={booking.guest_phone}
+            email={booking.guest_email}
+            emailSubject={`Din bokning hos ${propertyName}`}
+          />
+        )}
         <a
-          href={guestPageUrl(b.guest_token)}
+          href={guestPageUrl(booking.guest_token)}
           target="_blank"
           rel="noreferrer"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/[0.07] text-[color:var(--ink)]/35 hover:text-[#2d684c]"
-          title="Öppna gästsidan"
+          className="workspace-quiet-link ml-auto"
+          aria-label={`Öppna gästsidan för ${booking.guest_name || "bokningen"}`}
         >
-          <ArrowRight size={14} />
+          Gästsida <ArrowRight size={13} aria-hidden="true" />
         </a>
       </div>
-    </div>
+    </article>
   );
 }
-
 function Stat({
   label,
   value,
@@ -438,32 +434,13 @@ function Stat({
   attention?: boolean;
 }) {
   return (
-    <div
-      className={`rounded-[22px] border p-4 sm:p-5 ${attention ? "border-amber-200 bg-amber-50" : "border-black/[0.07] bg-white"}`}
-    >
-      <div
-        className={`flex items-center gap-2 ${attention ? "text-amber-700" : "text-[color:var(--ink)]/38"}`}
-      >
-        <span className="text-[9px] font-bold uppercase tracking-[0.14em]">{label}</span>
-      </div>
-      <p className="mt-3 font-[Fraunces] text-[28px] font-semibold leading-none">{value}</p>
-      <p className="mt-2 text-[10px] text-[color:var(--ink)]/38">{sub}</p>
+    <div className={`workspace-kpi ${attention ? "!bg-[#fff8e6]" : ""}`}>
+      <p>{label}</p>
+      <strong className="workspace-number">{value}</strong>
+      <p className="mt-3">{sub}</p>
     </div>
   );
 }
-
 function Tag({ text }: { text: string }) {
-  return (
-    <span className="rounded-full bg-amber-100 px-2 py-1 text-[9px] font-bold text-amber-800">
-      {text}
-    </span>
-  );
-}
-function Empty({ text }: { text: string }) {
-  return (
-    <div className="px-5 py-10 text-center">
-      <Clock3 className="mx-auto text-[color:var(--ink)]/15" size={23} />
-      <p className="mt-2 text-[12px] font-medium text-[color:var(--ink)]/35">{text}</p>
-    </div>
-  );
+  return <span className="workspace-status workspace-status-pending">{text}</span>;
 }

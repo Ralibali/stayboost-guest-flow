@@ -1,13 +1,13 @@
 /** Colours of the public booking page. */
 export const BOOKING_COLORS = {
-  page: "#F3F0E8",
-  paper: "#FCFBF7",
-  ink: "#17231D",
-  muted: "#6D746E",
-  line: "#DDD8CB",
+  page: "var(--booking-page, #F3F0E8)",
+  paper: "var(--booking-paper, #FCFBF7)",
+  ink: "var(--booking-ink, #17231D)",
+  muted: "var(--booking-muted, #6D746E)",
+  line: "var(--booking-line, #DDD8CB)",
   forest: "var(--booking-accent, #173D2E)",
-  forestSoft: "#E9F0EC",
-  brass: "#A37B34",
+  forestSoft: "var(--booking-accent-soft, #E9F0EC)",
+  brass: "var(--booking-accent, #A37B34)",
   danger: "#A33B2A",
   faint: "#B4B3AC",
 } as const;

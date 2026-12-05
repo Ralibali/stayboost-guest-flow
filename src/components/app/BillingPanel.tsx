@@ -34,18 +34,18 @@ export function BillingPanel() {
     <Link
       to="/app/installningar"
       hash="abonnemang"
-      className="mb-2 flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-3 text-white transition hover:bg-white/[0.1]"
+      className="mb-2 flex items-start gap-2.5 rounded-xl border border-line bg-bg/70 p-3 text-ink transition hover:bg-bg"
     >
-      <CreditCard size={15} className="mt-0.5 shrink-0 text-white/55" />
+      <CreditCard size={15} className="mt-0.5 shrink-0 text-ink/65" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11px] font-bold">{plan}</span>
         <span
-          className={`mt-0.5 block text-[10px] font-semibold ${attention ? "text-red-200" : "text-white/55"}`}
+          className={`mt-0.5 block text-[10px] font-semibold ${attention ? "text-red-700" : "text-ink/65"}`}
         >
           {line}
         </span>
         {situation.kind === "paying" ? null : (
-          <span className="mt-2 block text-[10px] font-bold text-white/80 underline underline-offset-2">
+          <span className="mt-2 block text-[10px] font-bold text-ink/80 underline underline-offset-2">
             {situation.kind === "past_due" ? "Byt kort" : live ? "Hantera" : "Välj plan"}
           </span>
         )}

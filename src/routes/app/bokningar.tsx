@@ -31,7 +31,12 @@ import {
   validateBookingDraft,
 } from "@/lib/booking-admin";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { bookingConflicts, bookingsNeedingAttention, fetchAllRows } from "@/lib/operator-bookings";
+import {
+  bookingContactGaps,
+  bookingConflicts,
+  bookingsNeedingAttention,
+  fetchAllRows,
+} from "@/lib/operator-bookings";
 import { PROPERTY_TIME_ZONE, propertyDay, propertyDateLabel } from "@/lib/property-dates";
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
@@ -244,8 +249,8 @@ function BookingsPage() {
   const conflictIds = useMemo(() => bookingConflicts(bookings), [bookings]);
 
   const attention = useMemo(
-    () => bookingsNeedingAttention(filtered, today, conflictIds),
-    [filtered, today, conflictIds],
+    () => bookingsNeedingAttention(filtered, today, conflictIds, property?.booking_form),
+    [filtered, today, conflictIds, property?.booking_form],
   );
   // A link to one booking (from the glamping site's admin, an e-mail or the
   // Today page) opens it once. Later reloads, e.g. after a check-in, leave
@@ -329,6 +334,7 @@ function BookingsPage() {
     <BookingCard
       key={booking.id}
       booking={booking}
+      contactGaps={bookingContactGaps(booking, property.booking_form)}
       sourceValues={sourceValues[booking.id]}
       units={units}
       maxStay={property.max_stay ?? 30}
@@ -684,6 +690,7 @@ function EmptyState({ text }: { text: string }) {
 
 function BookingCard({
   booking: b,
+  contactGaps,
   sourceValues,
   units,
   maxStay,
@@ -700,6 +707,7 @@ function BookingCard({
   onError,
 }: {
   booking: Booking;
+  contactGaps: { email: boolean; phone: boolean };
   sourceValues?: SirvoyCalendarValues;
   units: Unit[];
   maxStay: number;
@@ -790,7 +798,7 @@ function BookingCard({
     }
   };
 
-  const needsContact = !b.guest_email || !b.guest_phone;
+  const needsContact = contactGaps.email || contactGaps.phone;
   const payment = paymentSummary(b);
   const breakdown = b.source === "direct" ? priceBreakdown(b.quote_snapshot) : null;
   const moment = stayMoment(b, today);

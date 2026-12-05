@@ -53,7 +53,7 @@ export function StayStatusControl({
       type="button"
       onClick={() => set(step.status)}
       disabled={busy !== null}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c2b] px-4 text-[13px] font-bold text-white shadow-[0_8px_22px_rgba(23,60,43,0.18)] transition hover:opacity-90 disabled:opacity-60"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-forest px-4 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
     >
       {busy === step.status ? (
         <Loader2 size={15} className="animate-spin" />

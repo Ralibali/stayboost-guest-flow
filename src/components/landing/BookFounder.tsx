@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
@@ -25,11 +25,19 @@ const MAIL_BODY = [
 
 export function BookFounder() {
   const [booked, setBooked] = useState(false);
+  const bookingFrame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    // Cal.com postar events till parent-fönstret. Vi lyssnar brett och
-    // matchar på det som ser ut som en lyckad bokning.
+    if (!BOOKING_URL) return;
+    let expectedOrigin: string;
+    try {
+      expectedOrigin = new URL(BOOKING_URL).origin;
+    } catch {
+      return;
+    }
+    // Only the configured booking frame may report a completed booking.
     function onMessage(ev: MessageEvent) {
+      if (ev.origin !== expectedOrigin || ev.source !== bookingFrame.current?.contentWindow) return;
       const data = ev.data;
       if (!data) return;
 
@@ -38,11 +46,12 @@ export function BookFounder() {
       const raw = typeof data === "string" ? data : typeof data?.type === "string" ? data.type : "";
       const t = String(raw).toLowerCase();
 
-      const isSuccess =
-        t.includes("bookingsuccessful") ||
-        t.includes("booking_successful") ||
-        t.includes("booking-successful") ||
-        t === "cal:bookingsuccessful";
+      const isSuccess = [
+        "bookingsuccessful",
+        "booking_successful",
+        "booking-successful",
+        "cal:bookingsuccessful",
+      ].includes(t);
 
       if (isSuccess) {
         setBooked(true);
@@ -60,7 +69,7 @@ export function BookFounder() {
       <div className="mx-auto max-w-[1120px] px-5 sm:px-6">
         <div className="grid gap-10 md:grid-cols-[42fr_58fr] md:items-start md:gap-14">
           <div>
-            <p className="eyebrow">20 minuter, inget säljsnack</p>
+            <p className="eyebrow">En genomgång av ditt boende</p>
             <h2
               className="mt-3 tracking-tight"
               style={{ fontSize: "clamp(1.85rem, 4.5vw, 2.75rem)", lineHeight: 1.1 }}
@@ -68,16 +77,15 @@ export function BookFounder() {
               Boka en kostnadsfri demo.
             </h2>
             <p className="mt-4 text-[color:var(--ink)]/75 sm:mt-5">
-              Berätta hur din drift ser ut i dag — vi visar var{" "}
-              <span className="font-semibold text-[color:var(--ink)]">StayBoost</span> hade satt in
-              stöten hos dig. Om det inte passar säger vi det. Enkelt så.
+              Berätta hur du tar emot bokningar i dag. Vi går igenom hur StayBoost kan passa din
+              verksamhet och vad som behöver vara klart innan du börjar.
             </p>
             <ul className="mt-6 space-y-2.5 text-[0.95rem] text-[color:var(--ink)]/80">
               <li className="flex gap-3">
                 <span aria-hidden className="text-[color:var(--brass)]">
                   ✓
                 </span>
-                Skärmdelning av ditt faktiska bokningsflöde
+                Gå igenom boenden, priser och tillval
               </li>
               <li className="flex gap-3">
                 <span aria-hidden className="text-[color:var(--brass)]">
@@ -94,7 +102,7 @@ export function BookFounder() {
                 <span aria-hidden className="text-[color:var(--brass)]">
                   ✓
                 </span>
-                Inga påträngande uppföljningar om du tackar nej
+                Planera vad du behöver testa före bytet
               </li>
             </ul>
             <p className="mt-6 text-[0.85rem] text-[color:var(--ink)]/55">
@@ -148,6 +156,7 @@ export function BookFounder() {
                 style={{ height: "min(680px, 78vh)" }}
               >
                 <iframe
+                  ref={bookingFrame}
                   title="Boka en kostnadsfri demo"
                   src={BOOKING_URL}
                   className="h-full w-full"
@@ -159,8 +168,8 @@ export function BookFounder() {
               <div className="rounded-2xl border border-[color:var(--line)] bg-white p-6 sm:p-8">
                 <h3 className="font-[Fraunces] text-2xl tracking-tight">Hör av dig direkt</h3>
                 <p className="mt-3 text-[color:var(--ink)]/75">
-                  Skriv en rad om din anläggning så återkommer jag med två tider som passar dig.
-                  Svar samma dag på vardagar.
+                  Skriv en rad om din anläggning och när du kan prata, så hittar vi en tid för en
+                  genomgång.
                 </p>
                 <a
                   href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Boka 20 min – StayBoost")}&body=${encodeURIComponent(MAIL_BODY)}`}

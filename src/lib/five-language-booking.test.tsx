@@ -187,9 +187,14 @@ describe("five-language public booking", () => {
       );
       expect(guests).toContain(chooseAge);
       expect(guests).toContain(flowStrings(lang).childAge(1));
-      expect(renderToStaticMarkup(<UnitDetails unit={localized} lang={lang} />)).toContain(
-        galleryLabel,
-      );
+      expect(
+        renderToStaticMarkup(
+          <UnitDetails
+            unit={{ ...localized, imageUrl: "https://example.test/tent.jpg" }}
+            lang={lang}
+          />,
+        ),
+      ).toContain(galleryLabel);
       const checkout = renderToStaticMarkup(
         <CheckoutForm
           unit={localized}

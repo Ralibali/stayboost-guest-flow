@@ -40,7 +40,11 @@ export function BookingSettings({
     if (!failure && data) onSaved();
   };
   return (
-    <form onSubmit={save} className="card-surface mt-6 space-y-4 p-6">
+    <form
+      id="bokningsinstallningar"
+      onSubmit={save}
+      className="card-surface mt-6 scroll-mt-24 space-y-4 p-6"
+    >
       <h2 className="font-semibold">Bokningsinställningar</h2>
       <label className="flex items-start gap-3 text-sm">
         <input

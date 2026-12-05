@@ -39,7 +39,7 @@ function OnboardingPage() {
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const valid = form.name.trim().length > 1 && units.some((u) => u.name.trim().length > 0);
+  const valid = form.name.trim().length > 1 && units.every((u) => u.name.trim().length > 0);
 
   const submit = async () => {
     if (!supabase || !reload || !valid || submitting.current) return;
@@ -69,191 +69,247 @@ function OnboardingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <form
+      className="mx-auto max-w-2xl"
+      aria-busy={busy}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <ol
+        className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-[color:var(--ink)]/55"
+        aria-label="Dina första steg"
+      >
+        <li>Konto skapat</li>
+        <li aria-current="step" className="text-[color:var(--forest)]">
+          2. Din anläggning
+        </li>
+        <li>3. Gör klart för bokning</li>
+      </ol>
       <p className="eyebrow">Välkommen till StayBoost</p>
       <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Berätta om din anläggning</h1>
       <p className="mt-2 text-[15px] text-[color:var(--ink)]/65">
-        Börja med grunderna. Bokningsformuläret är pausat tills du har kontrollerat priser och
-        tillgänglighet och öppnar det under Inställningar.
+        Börja med namn och boenden. På nästa sida får du en lista över vad som behöver vara klart
+        innan gäster kan boka.
       </p>
 
-      <section className="card-surface mt-8 space-y-5 p-6">
-        <Field label="Anläggningens namn *">
-          <input
-            maxLength={250}
-            value={form.name}
-            onChange={set("name")}
-            placeholder="Bergs Slussar Glamping"
-            className="inp"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Incheckning från">
-            <AdminDateInput
-              type="time"
-              value={form.checkin_time}
-              onChange={set("checkin_time")}
+      <fieldset disabled={busy} className="min-w-0">
+        <section className="card-surface mt-7 space-y-5 p-5 sm:p-6">
+          <Field label="Anläggningens namn *">
+            <input
+              required
+              minLength={2}
+              maxLength={250}
+              autoComplete="organization"
+              value={form.name}
+              onChange={set("name")}
+              placeholder="Bergs Slussar Glamping"
               className="inp"
             />
           </Field>
-          <Field label="Utcheckning senast">
-            <AdminDateInput
-              type="time"
-              value={form.checkout_time}
-              onChange={set("checkout_time")}
-              className="inp"
-            />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Nätverksnamn (wifi)">
-            <input value={form.wifi_name} onChange={set("wifi_name")} className="inp" />
-          </Field>
-          <Field label="Lösenord (wifi)">
-            <input value={form.wifi_password} onChange={set("wifi_password")} className="inp" />
-          </Field>
-        </div>
-        <Field label="Vägbeskrivning">
-          <textarea
-            value={form.directions}
-            onChange={set("directions")}
-            rows={2}
-            className="inp resize-none"
-          />
-        </Field>
-        <Field label="Husregler">
-          <textarea
-            value={form.house_rules}
-            onChange={set("house_rules")}
-            rows={2}
-            className="inp resize-none"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Kontakttelefon">
-            <input value={form.contact_phone} onChange={set("contact_phone")} className="inp" />
-          </Field>
-          <Field label="Recensionslänk">
-            <input value={form.review_url} onChange={set("review_url")} className="inp" />
-          </Field>
-        </div>
-      </section>
-
-      <section className="card-surface mt-5 p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[17px] font-bold">Boenden</h2>
-            <p className="text-[13px] text-[color:var(--ink)]/55">
-              Ange rätt maxantal gäster för varje tält, rum eller stuga.
-            </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Incheckning från">
+              <AdminDateInput
+                type="time"
+                value={form.checkin_time}
+                onChange={set("checkin_time")}
+                className="inp"
+              />
+            </Field>
+            <Field label="Utcheckning senast">
+              <AdminDateInput
+                type="time"
+                value={form.checkout_time}
+                onChange={set("checkout_time")}
+                className="inp"
+              />
+            </Field>
           </div>
-          <button
-            onClick={() => setUnits((current) => [...current, emptyUnit()])}
-            className="btn-ghost !rounded-xl !px-3 !py-2 text-[13px]"
-          >
-            <Plus size={15} /> Lägg till
-          </button>
-        </div>
-        <div className="mt-4 space-y-4">
-          {units.map((unit, index) => (
-            <div key={index} className="rounded-2xl border border-[color:var(--line)] p-4">
-              <div className="flex items-start gap-2.5">
-                <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[1fr_130px]">
-                  <Field label={`Boende ${index + 1} *`}>
-                    <input
-                      maxLength={250}
-                      value={unit.name}
-                      onChange={(e) =>
-                        setUnits((current) =>
-                          current.map((x, i) => (i === index ? { ...x, name: e.target.value } : x)),
-                        )
-                      }
-                      placeholder="Sjöbrisretreatet"
-                      className="inp"
-                    />
-                  </Field>
-                  <Field label="Max gäster *">
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={unit.max_guests}
-                      onChange={(e) =>
-                        setUnits((current) =>
-                          current.map((x, i) =>
-                            i === index
-                              ? {
-                                  ...x,
-                                  max_guests: Math.min(
-                                    20,
-                                    Math.max(1, Number(e.target.value) || 1),
-                                  ),
-                                }
-                              : x,
-                          ),
-                        )
-                      }
-                      className="inp"
-                    />
-                  </Field>
-                </div>
-                {units.length > 1 && (
-                  <button
-                    onClick={() => setUnits((current) => current.filter((_, i) => i !== index))}
-                    className="mt-5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
-                    aria-label="Ta bort boende"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Kort beskrivning">
-                  <input
-                    value={unit.description}
-                    onChange={(e) =>
-                      setUnits((current) =>
-                        current.map((x, i) =>
-                          i === index ? { ...x, description: e.target.value } : x,
-                        ),
-                      )
-                    }
-                    placeholder="Glampingtält med utsikt över kanalen"
-                    className="inp"
-                  />
-                </Field>
-                <Field label="Portkod">
-                  <input
-                    value={unit.door_code}
-                    onChange={(e) =>
-                      setUnits((current) =>
-                        current.map((x, i) =>
-                          i === index ? { ...x, door_code: e.target.value } : x,
-                        ),
-                      )
-                    }
-                    className="inp"
-                  />
-                </Field>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+        </section>
 
+        <section className="card-surface mt-5 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[17px] font-bold">Boenden</h2>
+              <p className="text-[13px] text-[color:var(--ink)]/55">
+                Lägg till minst ett rum, tält eller en stuga. Du kan fylla på senare.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUnits((current) => [...current, emptyUnit()])}
+              className="btn-ghost !rounded-xl !px-3 !py-2 text-[13px]"
+            >
+              <Plus size={15} /> Lägg till
+            </button>
+          </div>
+          <div className="mt-4 space-y-4">
+            {units.map((unit, index) => (
+              <div key={index} className="rounded-2xl border border-[color:var(--line)] p-4">
+                <div className="flex items-start gap-2.5">
+                  <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[1fr_130px]">
+                    <Field label={`Boende ${index + 1} *`}>
+                      <input
+                        required
+                        maxLength={250}
+                        value={unit.name}
+                        onChange={(e) =>
+                          setUnits((current) =>
+                            current.map((x, i) =>
+                              i === index ? { ...x, name: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        placeholder="Sjöbrisretreatet"
+                        className="inp"
+                      />
+                    </Field>
+                    <Field label="Max gäster *">
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={unit.max_guests}
+                        onChange={(e) =>
+                          setUnits((current) =>
+                            current.map((x, i) =>
+                              i === index
+                                ? {
+                                    ...x,
+                                    max_guests: Math.min(
+                                      20,
+                                      Math.max(1, Number(e.target.value) || 1),
+                                    ),
+                                  }
+                                : x,
+                            ),
+                          )
+                        }
+                        className="inp"
+                      />
+                    </Field>
+                  </div>
+                  {units.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setUnits((current) => current.filter((_, i) => i !== index))}
+                      className="mt-5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Ta bort boende ${index + 1}`}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                <details className="mt-4 border-t border-[color:var(--line)] pt-3">
+                  <summary className="cursor-pointer text-sm font-medium text-[color:var(--ink)]/65">
+                    Beskrivning och portkod (valfritt)
+                  </summary>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Field label="Kort beskrivning">
+                      <input
+                        value={unit.description}
+                        onChange={(e) =>
+                          setUnits((current) =>
+                            current.map((x, i) =>
+                              i === index ? { ...x, description: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        placeholder="Glampingtält med utsikt över kanalen"
+                        className="inp"
+                      />
+                    </Field>
+                    <Field label="Portkod">
+                      <input
+                        value={unit.door_code}
+                        onChange={(e) =>
+                          setUnits((current) =>
+                            current.map((x, i) =>
+                              i === index ? { ...x, door_code: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        className="inp"
+                      />
+                    </Field>
+                  </div>
+                </details>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <details className="card-surface mt-5 p-5 sm:p-6">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Gästinformation (valfritt)
+          </summary>
+          <div className="mt-5 space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nätverksnamn (wifi)">
+                <input value={form.wifi_name} onChange={set("wifi_name")} className="inp" />
+              </Field>
+              <Field label="Lösenord (wifi)">
+                <input value={form.wifi_password} onChange={set("wifi_password")} className="inp" />
+              </Field>
+            </div>
+            <Field label="Vägbeskrivning">
+              <textarea
+                value={form.directions}
+                onChange={set("directions")}
+                rows={2}
+                className="inp resize-none"
+              />
+            </Field>
+            <Field label="Husregler">
+              <textarea
+                value={form.house_rules}
+                onChange={set("house_rules")}
+                rows={2}
+                className="inp resize-none"
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Kontakttelefon">
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  value={form.contact_phone}
+                  onChange={set("contact_phone")}
+                  className="inp"
+                />
+              </Field>
+              <Field label="Recensionslänk">
+                <input
+                  type="url"
+                  inputMode="url"
+                  value={form.review_url}
+                  onChange={set("review_url")}
+                  className="inp"
+                />
+              </Field>
+            </div>
+          </div>
+        </details>
+      </fieldset>
+
+      <p className="mt-5 text-sm leading-relaxed text-[color:var(--ink)]/65">
+        Bokningssidan är pausad från start. Du öppnar den själv när priser, tillgänglighet och
+        betalning är klara.
+      </p>
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">
           {error}
         </p>
       )}
       <button
-        onClick={submit}
+        type="submit"
         disabled={!valid || busy}
         className="btn-primary mt-6 w-full justify-center !rounded-xl !py-3.5 text-[15px] disabled:opacity-40"
       >
         {busy ? "Sparar…" : "Skapa anläggning →"}
       </button>
-    </div>
+    </form>
   );
 }
 

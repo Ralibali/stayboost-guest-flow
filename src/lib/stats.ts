@@ -79,10 +79,7 @@ export const SIRVOY_EXPORT_STATS: StayBoostStats = {
   updatedAt: "2026-09-03T09:49:27.000Z",
 };
 
-/**
- * Ögonblicksbild av StayBoosts egen drift (Göta kanal-admin) — används när
- * live-endpointen inte svarar, så totalerna aldrig kollapsar till bara exporten.
- */
+/** Daterad avstämning från StayBoost på Bergs Slussar Glamping. */
 export const STAYBOOST_LIVE_SNAPSHOT: StayBoostStats = {
   bookings2026: 156,
   uniqueGuests: 140,
@@ -118,63 +115,6 @@ export const STAYBOOST_LIVE_SNAPSHOT: StayBoostStats = {
   updatedAt: "2026-09-04T10:43:10.234Z",
 };
 
-/**
- * Slår ihop Sirvoy-exporten med StayBoosts egen drift till totalsiffror.
- * Tillval summeras per slug; namnet från den första källan vinner.
- */
-export function mergeStats(a: StayBoostStats, b: StayBoostStats): StayBoostStats {
-  const addons = new Map<string, AddonRow>();
-  for (const row of [...a.addonDistribution, ...b.addonDistribution]) {
-    const prev = addons.get(row.slug);
-    if (prev) {
-      addons.set(row.slug, {
-        ...prev,
-        orders: prev.orders + row.orders,
-        units: prev.units + row.units,
-        revenue: prev.revenue + row.revenue,
-      });
-    } else {
-      addons.set(row.slug, { ...row });
-    }
-  }
-  const addonDistribution = [...addons.values()].sort((x, y) => y.revenue - x.revenue);
-  const paidAddonOrders = a.paidAddonOrders + b.paidAddonOrders;
-  const paidAddonRevenueSek = a.paidAddonRevenueSek + b.paidAddonRevenueSek;
-
-  return {
-    bookings2026: a.bookings2026 + b.bookings2026,
-    uniqueGuests: a.uniqueGuests + b.uniqueGuests,
-    guestNights: a.guestNights + b.guestNights,
-    bookingValueSek: a.bookingValueSek + b.bookingValueSek,
-    paidAddonOrders,
-    paidAddonRevenueSek,
-    avgPaidAddonSek: paidAddonOrders > 0 ? Math.round(paidAddonRevenueSek / paidAddonOrders) : 0,
-    prearrivalMessages: {
-      sent: a.prearrivalMessages.sent + b.prearrivalMessages.sent,
-      total: a.prearrivalMessages.total + b.prearrivalMessages.total,
-    },
-    digitalCheckIns: a.digitalCheckIns + b.digitalCheckIns,
-    breakfastDeliveries: {
-      done: a.breakfastDeliveries.done + b.breakfastDeliveries.done,
-      total: a.breakfastDeliveries.total + b.breakfastDeliveries.total,
-    },
-    sms: { sent: a.sms.sent + b.sms.sent, total: a.sms.total + b.sms.total },
-    traffic: {
-      pageViews: a.traffic.pageViews + b.traffic.pageViews,
-      sessions: a.traffic.sessions + b.traffic.sessions,
-      clickEvents: a.traffic.clickEvents + b.traffic.clickEvents,
-    },
-    addonDistribution,
-    updatedAt: a.updatedAt > b.updatedAt ? a.updatedAt : b.updatedAt,
-  };
-}
-
-/** Totalen: Sirvoy-export + StayBoost-drift. */
-export const FALLBACK_STATS: StayBoostStats = mergeStats(
-  SIRVOY_EXPORT_STATS,
-  STAYBOOST_LIVE_SNAPSHOT,
-);
-
 // ---------- Validation ----------
 
 function isFiniteNumber(v: unknown): v is number {
@@ -199,7 +139,7 @@ function parseSentTotal(v: unknown): { sent: number; total: number } | null {
 function parseBreakfastDeliveries(v: unknown): { done: number; total: number } | null {
   if (!isRecord(v)) return null;
   // API:t har levererat både "done" och "sent" historiskt — acceptera båda.
-  const done = (isNonNegativeInt(v.done) && v.done) || (isNonNegativeInt(v.sent) && v.sent);
+  const done = isNonNegativeInt(v.done) ? v.done : isNonNegativeInt(v.sent) ? v.sent : null;
   if (typeof done !== "number") return null;
   if (!isNonNegativeInt(v.total)) return null;
   return { done, total: v.total };
@@ -238,7 +178,7 @@ function parseAddonRow(v: unknown): AddonRow | null {
 
 /**
  * Validerar API-svaret. Returnerar null vid strukturfel — anroparen kan då
- * falla tillbaka till cache eller FALLBACK_STATS istället för att krascha.
+ * falla tillbaka till cache eller STAYBOOST_LIVE_SNAPSHOT istället för att krascha.
  */
 export function parseStatsResponse(input: unknown): StayBoostStats | null {
   if (!isRecord(input)) return null;
@@ -348,8 +288,6 @@ export function writeCachedStats(data: StayBoostStats): void {
 // ---------- Beräkningar ----------
 
 export interface DerivedStats {
-  /** Andel bokningar som gav ett betalt tillvalsköp (0–1). */
-  addonShareOfBookings: number;
   /** Andel av tillvalsintäkten som kom från frukost (0–1). */
   breakfastShareOfAddons: number;
   /** Snittintäkt per betald tillvalsorder i SEK. */
@@ -359,9 +297,6 @@ export interface DerivedStats {
 }
 
 export function computeDerived(stats: StayBoostStats): DerivedStats {
-  const addonShareOfBookings =
-    stats.bookings2026 > 0 ? stats.paidAddonOrders / stats.bookings2026 : 0;
-
   const breakfast = stats.addonDistribution.find((a) => a.slug === "breakfast");
   const breakfastShareOfAddons =
     stats.paidAddonRevenueSek > 0 && breakfast ? breakfast.revenue / stats.paidAddonRevenueSek : 0;
@@ -379,7 +314,6 @@ export function computeDerived(stats: StayBoostStats): DerivedStats {
   );
 
   return {
-    addonShareOfBookings,
     breakfastShareOfAddons,
     avgPaidAddonSek,
     maxAddonRevenue: maxAddonRevenue || 1,

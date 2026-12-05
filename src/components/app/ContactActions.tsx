@@ -21,8 +21,8 @@ export function ContactActions({
   const sms = smsHref(phone);
   const mail = mailHref(email, emailSubject);
   const base = compact
-    ? "grid h-10 w-10 place-items-center rounded-full border border-black/[0.08] bg-white text-[#2d684c] transition hover:border-[#2d684c]"
-    : "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-black/[0.09] bg-white px-3 text-[13px] font-bold text-[#173c2b] transition hover:border-[#2d684c] sm:flex-none";
+    ? "grid h-11 w-11 place-items-center rounded-full border border-black/[0.08] bg-white text-forest transition hover:border-forest"
+    : "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line bg-white px-3 text-[13px] font-medium text-forest transition hover:border-forest sm:flex-none";
   if (!number && !mail)
     return compact ? null : (
       <p className="text-[12px] text-[color:var(--ink)]/45">
