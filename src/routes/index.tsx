@@ -462,14 +462,14 @@ function AddonsMock() {
             <div className="font-semibold">{a.name}</div>
             <div className="mt-1 text-[color:var(--brass)]">{a.price}</div>
             <div className="mt-1 text-xs text-[color:var(--ink)]/55">
-              {a.orders} {a.orders === 1 ? "beställning" : "beställningar"} i år
+              {a.orders} {a.orders === 1 ? "beställning" : "beställningar"} 2026
             </div>
           </div>
         ))}
       </div>
       <p className="mt-3 text-xs text-[color:var(--ink)]/55">
-        Tillvalsbeställningar på Bergs under 2026: {stats.paidAddonOrders} beställningar och{" "}
-        {stats.paidAddonRevenueSek.toLocaleString("sv-SE")} kr i merförsäljning.
+        StayBoost registrerade {stats.paidAddonOrders} betalda tillvalsbeställningar på Bergs under
+        2026, totalt {formatSek(stats.paidAddonRevenueSek)}.
       </p>
     </div>
   );
@@ -640,7 +640,7 @@ function Pricing() {
           <div className="mx-auto mt-10 w-fit max-w-full">
             <SignupCta location="pricing" plan={selectedPlan?.plan} />
             <p className="mt-4 max-w-prose text-sm text-[color:var(--ink)]/75">
-              Under 2026 sålde vår egen anläggning Bergs Slussar Glamping tillval för{" "}
+              Under 2026 registrerade Bergs Slussar Glamping tillval i StayBoost för{" "}
               {formatSek(stats.paidAddonRevenueSek)} i {formatInt(stats.paidAddonOrders)} betalda
               tillvalsbeställningar.{" "}
               <a href="#case-study" className="underline underline-offset-2">

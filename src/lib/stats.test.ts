@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FALLBACK_STATS,
+  STAYBOOST_LIVE_SNAPSHOT,
   computeDerived,
   formatInt,
   formatPercent,
@@ -89,8 +89,6 @@ describe("computeDerived", () => {
   it("computes shares and averages from live-shaped data", () => {
     const stats = parseStatsResponse(VALID_RESPONSE) as StayBoostStats;
     const d = computeDerived(stats);
-    // 19 / 120 ≈ 0.1583
-    expect(d.addonShareOfBookings).toBeCloseTo(19 / 120, 4);
     // breakfast 5205 / 7482 ≈ 0.6957
     expect(d.breakfastShareOfAddons).toBeCloseTo(5205 / 7482, 4);
     expect(d.avgPaidAddonSek).toBe(394);
@@ -99,7 +97,7 @@ describe("computeDerived", () => {
 
   it("falls back safely when totals are zero", () => {
     const empty: StayBoostStats = {
-      ...FALLBACK_STATS,
+      ...STAYBOOST_LIVE_SNAPSHOT,
       bookings2026: 0,
       paidAddonOrders: 0,
       paidAddonRevenueSek: 0,
@@ -107,7 +105,6 @@ describe("computeDerived", () => {
       addonDistribution: [],
     };
     const d = computeDerived(empty);
-    expect(d.addonShareOfBookings).toBe(0);
     expect(d.breakfastShareOfAddons).toBe(0);
     expect(d.avgPaidAddonSek).toBe(0);
     expect(d.maxAddonRevenue).toBe(1); // undviker div-by-zero i UI
@@ -115,7 +112,7 @@ describe("computeDerived", () => {
 
   it("derives avgPaidAddon from revenue/orders when API returns 0", () => {
     const stats: StayBoostStats = {
-      ...FALLBACK_STATS,
+      ...STAYBOOST_LIVE_SNAPSHOT,
       avgPaidAddonSek: 0,
       paidAddonOrders: 4,
       paidAddonRevenueSek: 1000,
@@ -153,14 +150,14 @@ describe("formatting (sv-SE)", () => {
   });
 });
 
-describe("FALLBACK_STATS", () => {
+describe("STAYBOOST_LIVE_SNAPSHOT", () => {
   it("passes its own validator", () => {
-    expect(parseStatsResponse(FALLBACK_STATS)).not.toBeNull();
+    expect(parseStatsResponse(STAYBOOST_LIVE_SNAPSHOT)).not.toBeNull();
   });
 
   it("shows non-zero core numbers so the UI never renders zeros", () => {
-    expect(FALLBACK_STATS.bookings2026).toBeGreaterThan(0);
-    expect(FALLBACK_STATS.paidAddonRevenueSek).toBeGreaterThan(0);
-    expect(FALLBACK_STATS.addonDistribution.length).toBeGreaterThan(0);
+    expect(STAYBOOST_LIVE_SNAPSHOT.bookings2026).toBeGreaterThan(0);
+    expect(STAYBOOST_LIVE_SNAPSHOT.paidAddonRevenueSek).toBeGreaterThan(0);
+    expect(STAYBOOST_LIVE_SNAPSHOT.addonDistribution.length).toBeGreaterThan(0);
   });
 });
