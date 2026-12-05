@@ -12,7 +12,10 @@ import { StayCalendar } from "@/components/booking/StayCalendar";
 import { StayOptions } from "@/components/booking/StayOptions";
 import { PriceLines, StaySummary, type ChosenAddon } from "@/components/booking/StaySummary";
 import { StepCard } from "@/components/booking/StepCard";
-import { localizedUnitText } from "../../../supabase/functions/_shared/unit-content";
+import {
+  localizedUnitText,
+  unitDisplayImages,
+} from "../../../supabase/functions/_shared/unit-content";
 import { partyLabels } from "@/lib/party-i18n";
 import {
   BookingOfferError,
@@ -183,6 +186,7 @@ function PublicBookingPage() {
   const [checkin, setCheckin] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<string | null>(null);
   const [party, setParty] = useState<BookingParty>({ adults: 2, childrenAges: [] });
+  const [preferredId, setPreferredId] = useState<string | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const unitIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -227,6 +231,7 @@ function PublicBookingPage() {
   const openedMonth = useRef(false);
 
   useEffect(() => {
+    setPreferredId(new URLSearchParams(window.location.search).get("unit"));
     setAddress({ street: "", postal: "", city: "", country: "" });
     setStep("dates");
     setUnitId(null);
@@ -236,6 +241,27 @@ function PublicBookingPage() {
     setDone(null);
     openedMonth.current = false;
   }, [slug]);
+
+  // A new choice on the host page must not reset the party or its dates.
+  useEffect(() => {
+    if (!embedTarget || window.parent === window || done || sending) return;
+    const receive = (event: MessageEvent) => {
+      if (
+        event.source !== window.parent ||
+        event.origin !== embedTarget ||
+        event.data?.type !== "stayboost:prefer-unit"
+      )
+        return;
+      const next = event.data.unit;
+      if (!sourceData?.units.some((candidate) => candidate.id === next)) return;
+      setPreferredId(next);
+      setUnitId(null);
+      setFlowNotice(null);
+      setStep("dates");
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [embedTarget, sourceData, done, sending]);
 
   // Steps the goglampingsweden.se page counts; nothing is sent outside that frame.
   const report = useCallback(
@@ -401,6 +427,20 @@ function PublicBookingPage() {
     [planner, party, checkin, checkout, pricesKnown],
   );
   const fromTotal = lowestTotal(offers);
+  const preferredUnit = data?.units.find((candidate) => candidate.id === preferredId);
+  const preferredCover = preferredUnit && unitDisplayImages(preferredUnit)[0];
+  const preferredOffer = offers.find((offer) => offer.unit.id === preferredId);
+  const preferredAvailable = preferredOffer?.available ? preferredOffer : null;
+  const datesAction = preferredAvailable
+    ? f.continueWith(preferredAvailable.unit.name)
+    : preferredOffer
+      ? f.otherStays
+      : config.searchButton || f.showStays;
+  const datesPrice = preferredAvailable
+    ? fmtKr(preferredAvailable.quote.total)
+    : fromTotal !== null
+      ? f.stayFrom(fmtKr(fromTotal))
+      : null;
 
   const unit = data?.units.find((candidate) => candidate.id === unitId) ?? null;
   const chosenOffer = offers.find((offer) => offer.unit.id === unitId);
@@ -613,10 +653,10 @@ function PublicBookingPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [activeStep, scrollParent]);
 
-  // Counts each search once when its tents show, also if the guest comes back to it.
+  // A guest with a preselected stay can continue straight from dates to extras or details.
   const shownSearch = useRef<string | null>(null);
   useEffect(() => {
-    if (activeStep !== "stay" || offers.length === 0) return;
+    if (activeStep === "dates" || offers.length === 0) return;
     const search = [checkin, checkout, party.adults, ...party.childrenAges].join("|");
     if (shownSearch.current === search) return;
     shownSearch.current = search;
@@ -670,13 +710,18 @@ function PublicBookingPage() {
   const showStays = () => {
     if (!datesReady) return;
     setFlowNotice(null);
-    goTo("stay");
+    if (preferredAvailable && checkin && checkout) {
+      chooseUnit(preferredAvailable.unit.id, checkin, checkout);
+    } else {
+      goTo("stay");
+    }
   };
 
   const chooseUnit = (id: string, from: string, to: string) => {
     const next = data?.units.find((candidate) => candidate.id === id);
     if (!data || !next) return;
     setUnitId(id);
+    if (preferredId) setPreferredId(id);
     setFlowNotice(null);
     setAddonQty((current) =>
       reconcileBookingAddonQuantities(data.addons, current, from, to, id, next.partyPricingEnabled),
@@ -971,11 +1016,11 @@ function PublicBookingPage() {
   }, [cta, viewport, activeStep]);
 
   const bar: BookingBarState | null =
-    activeStep === "dates" && datesReady && checkin && checkout && fromTotal !== null
+    activeStep === "dates" && datesReady && checkin && checkout && datesPrice !== null
       ? {
           label: `${formatRange(checkin, checkout, locale)} · ${x.nights(nights)}`,
-          total: f.stayFrom(fmtKr(fromTotal)),
-          action: config.searchButton || f.showStays,
+          total: datesPrice,
+          action: datesAction,
         }
       : activeStep === "extras" && unit && quote
         ? {
@@ -1245,7 +1290,7 @@ function PublicBookingPage() {
     ? f.pickCheckin
     : !checkout
       ? `${f.pickCheckout}${shortest && shortest > 1 ? ` · ${f.shortestStay(shortest)}` : ""}`
-      : `${x.nights(nights)}${fromTotal !== null ? ` · ${f.stayFrom(fmtKr(fromTotal))}` : ""}`;
+      : `${x.nights(nights)}${datesPrice ? ` · ${datesPrice}` : ""}`;
   const notice = (text: string) => (
     <p
       role="status"
@@ -1381,6 +1426,23 @@ function PublicBookingPage() {
                   : guestsText
               }
             >
+              {preferredUnit && (
+                <div className="mb-4 flex items-center gap-3">
+                  {preferredCover && (
+                    <img
+                      src={preferredCover.url}
+                      alt=""
+                      className="h-16 w-20 shrink-0 rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{preferredUnit.name}</p>
+                    <p className="text-[13px]" style={{ color: C.muted }}>
+                      {f.calendarAll}
+                    </p>
+                  </div>
+                </div>
+              )}
               <div
                 className="rounded-2xl border px-4 py-1"
                 style={{ borderColor: C.line, background: C.paper }}
@@ -1448,6 +1510,11 @@ function PublicBookingPage() {
               ) : flowNotice ? (
                 <div className="mt-3">{notice(flowNotice)}</div>
               ) : null}
+              {preferredOffer && !preferredOffer.available && (
+                <div className="mt-3">
+                  {notice(f.unavailableForSelection(preferredOffer.unit.name))}
+                </div>
+              )}
               <div ref={ctaRef("dates")} className="mt-5">
                 <button
                   type="button"
@@ -1456,8 +1523,17 @@ function PublicBookingPage() {
                   className="flex min-h-[54px] w-full items-center justify-center rounded-2xl px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
                   style={{ background: C.forest }}
                 >
-                  {config.searchButton || f.showStays}
+                  {datesAction}
                 </button>
+                {preferredAvailable && offers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => goTo("stay")}
+                    className="mt-1 min-h-11 w-full text-sm font-semibold underline"
+                  >
+                    {f.otherStays}
+                  </button>
+                )}
               </div>
             </StepCard>
 

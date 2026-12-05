@@ -7,9 +7,12 @@ import { GuestPicker } from "../components/booking/GuestPicker";
 import { StayCalendar } from "../components/booking/StayCalendar";
 import { StayOptions } from "../components/booking/StayOptions";
 import { StepCard } from "../components/booking/StepCard";
-import { CheckoutForm } from "../routes/boka/$slug";
+import { CheckoutForm, Route } from "../routes/boka/$slug";
 import { getStrings, LOCALES } from "./boka-i18n";
+import * as bookingOffer from "./booking-offer";
 import type { EngineUnit } from "./booking-offer";
+import { addIsoDays } from "./booking-search";
+import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { policyTermLines } from "./cancellation-text";
 import { formatKr, formatRange } from "./booking-theme";
 import { createStayPlanner, planCalendar, stayOffers } from "./stay-planner";
@@ -64,6 +67,63 @@ const button = (name: string) =>
 const day = (iso: string) => container.querySelector<HTMLButtonElement>(`[data-iso="${iso}"]`)!;
 
 describe("the booking page's steps", () => {
+  it.each([false, true])(
+    "carries the requested accommodation into the date search (booked=%s)",
+    async (booked) => {
+      const today = stockholmDay();
+      const checkout = addIsoDays(today, 1);
+      const previousUrl = window.location.href;
+      window.history.replaceState({}, "", "?lang=sv&unit=b");
+      const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: "anlaggning" });
+      const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+        property: {
+          name: "Anläggning",
+          slug: "anlaggning",
+          contactEmail: null,
+          bookingEnabled: true,
+          maxStay: 14,
+          checkinTime: "15:00",
+          checkoutTime: "11:00",
+          swishNumber: null,
+          stripeAvailable: true,
+          availableThrough: addIsoDays(today, 60),
+        },
+        units: [
+          tent("a"),
+          tent("b", { basePrice: 2000, booked: booked ? [{ from: today, to: checkout }] : [] }),
+        ],
+        addons: [],
+      });
+      try {
+        const Page = Route.options.component!;
+        await act(async () => root.render(<Page />));
+        expect(container.querySelector("#step-dates")?.textContent).toContain("Tält b");
+        await act(async () => day(today).click());
+        await act(async () => day(checkout).click());
+        const step = container.querySelector("#step-dates")!;
+        const primary = Array.from(step.querySelectorAll("button")).find(
+          (el) => el.textContent === (booked ? "Visa andra boenden" : "Fortsätt med Tält b"),
+        )!;
+        expect(primary.disabled).toBe(false);
+        if (booked) expect(step.textContent).toContain("Tält b är inte tillgängligt");
+        else expect(step.textContent!.replace(/\s/g, " ")).toContain("2 000 kr");
+        await act(async () => primary.click());
+        if (booked) {
+          expect(button("Välj: Tält b")).toBeUndefined();
+          await act(async () => button("Välj: Tält a")!.click());
+        }
+        expect(container.querySelector("#step-stay")?.textContent).toContain(
+          booked ? "Tält a" : "Tält b",
+        );
+        expect(container.querySelector("#step-details form")).not.toBeNull();
+      } finally {
+        fetchOffer.mockRestore();
+        params.mockRestore();
+        window.history.replaceState({}, "", previousUrl);
+      }
+    },
+  );
+
   it("picks dates in the calendar and leaves taken nights alone", async () => {
     const planner = createStayPlanner(
       [tent("a", { booked: [{ from: "2027-06-10", to: "2027-06-12" }] })],
