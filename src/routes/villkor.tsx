@@ -52,10 +52,11 @@ function Terms() {
         bokningar kommer in. Dina uppgifter och befintliga bokningar finns kvar.
       </p>
       <p>
-        Tjänsten abonneras till aktuellt listpris, f.n. Bokningssystem 449 kr/mån och Allt i ett 499
-        kr/mån exkl. moms, eller årsvis med två månader gratis. Väljer du ett abonnemang under
-        provperioden drar vi den första betalningen när provperioden är slut. Abonnemanget löper
-        utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
+        Tjänsten abonneras till aktuellt listpris, f.n. Bokningssystem 199 kr/mån och Allt i ett 499
+        kr/mån exkl. moms, eller årsvis med två månader gratis. Den som tecknar sitt första
+        abonnemang på Bokningssystem per månad betalar 99 kr för den första betalda månaden. Väljer
+        du ett abonnemang under provperioden drar vi den första betalningen när provperioden är
+        slut. Abonnemanget löper utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
       </p>
 
       <h2>4. Pris och betalning</h2>

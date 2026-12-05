@@ -3,6 +3,7 @@ import { isCronAuthorized } from "../_shared/cron-auth.ts";
 import { trialReminderDue } from "../_shared/billing-access.ts";
 import { buildEmailRequest, getEmailProvider } from "../_shared/email-provider.ts";
 import { trialReminderEmail } from "../_shared/trial-reminders.ts";
+import { endIntroPrices } from "../_shared/saas-stripe.ts";
 
 // StayBoost BP-4: en enda cron-ingång för återkommande bakgrundsjobb.
 // - x-cron-secret verifieras i funktionen (gateway JWT är avstängd i config.toml)
@@ -525,6 +526,14 @@ Deno.serve(async (req) => {
     );
 
     results.push(await runTracked(admin, "trial-reminders", () => sendTrialReminders(admin)));
+    // A new customer's 99 kr first month of Bokningssystem ends at the next renewal.
+    results.push(
+      await runTracked(admin, "end-intro-prices", async () => {
+        const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+        if (!stripeKey) return { skipped: "billing_not_configured" };
+        return endIntroPrices(stripeKey);
+      }),
+    );
     results.push(
       await runTracked(admin, "send-scheduled-messages", () =>
         invokeCronFunction("send-scheduled-messages", secret),

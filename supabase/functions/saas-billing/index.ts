@@ -209,10 +209,14 @@ Deno.serve(async (req) => {
     return json({ error: "billing_state_unavailable" }, 503);
   const trialEndsAt = (place?.trial_ends_at as string | null | undefined) ?? null;
 
+  // The 99 kr first month is for owners who have never had a subscription.
+  const introAvailable = !subscriptionState?.stripe_subscription_id;
+
   if (body.action === "status") {
     return json({
       enabled: Boolean(stripeKey),
       subscription: publicSubscription(subscriptionState, stripeSubscription),
+      introAvailable,
       trialEndsAt,
       bookingPaused:
         Boolean(stripeKey) &&
@@ -229,6 +233,7 @@ Deno.serve(async (req) => {
       return json({ error: "already_subscribed", status: subscriptionState.status }, 409);
     }
     if (!user.email) return json({ error: "email_required" }, 400);
+    const intro = introAvailable && plan === "booking" && interval === "month";
 
     let customerId = subscriptionState?.stripe_customer_id ?? null;
     if (!customerId) {
@@ -258,6 +263,7 @@ Deno.serve(async (req) => {
       interval,
       plan,
       trialEndUnix,
+      intro,
     });
     if (openCheckout?.url) return json({ url: openCheckout.url, reused: true });
 
@@ -269,6 +275,7 @@ Deno.serve(async (req) => {
         ownerId: user.id,
         interval,
         plan,
+        intro,
         // Choosing a plan during the free trial keeps the remaining free days.
         trialEndUnix,
         taxRateId,

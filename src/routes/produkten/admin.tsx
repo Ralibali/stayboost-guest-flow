@@ -219,7 +219,7 @@ function AdminDashboard() {
             </span>
           </div>
           <p className="mt-3 border-t border-[color:var(--line)] pt-3 text-[13px] text-[color:var(--ink)]/60">
-            💡 Prenumerationen (449 kr/mån) betalades tillbaka efter <strong>första veckan</strong>.
+            💡 Prenumerationen (199 kr/mån) betalades tillbaka efter <strong>första veckan</strong>.
           </p>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-[13px] text-[color:var(--ink)]/60">
             <span>
