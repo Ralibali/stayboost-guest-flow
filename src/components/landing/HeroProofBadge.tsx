@@ -19,7 +19,7 @@ export function HeroProofBadge() {
         <span className="font-medium text-white">
           {formatSek(stats.paidAddonRevenueSek)} i merförsäljning
         </span>{" "}
-        från {formatInt(stats.paidAddonOrders)} tillval på vår egen glamping
+        från {formatInt(stats.paidAddonOrders)} betalda beställningar på vår glamping 2026
       </span>
       <span aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5">
         →
