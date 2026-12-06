@@ -6,6 +6,8 @@ import {
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { BookingContact } from "@/components/BookingContact";
 import { BookingBar, type BookingBarState } from "@/components/booking/BookingBar";
+import { BookingProgress } from "@/components/booking/BookingProgress";
+import "@/components/booking/guest-booking.css";
 import { ExtrasList } from "@/components/booking/ExtrasList";
 import { GuestPicker } from "@/components/booking/GuestPicker";
 import { StayCalendar } from "@/components/booking/StayCalendar";
@@ -97,6 +99,12 @@ import { copyToClipboard } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/boka/$slug")({
   component: PublicBookingPage,
+  head: () => ({
+    meta: [
+      { title: "Boka din vistelse | StayBoost" },
+      { name: "robots", content: "noindex, follow" },
+    ],
+  }),
 });
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -200,6 +208,7 @@ function PublicBookingPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
   const [editingContact, setEditingContact] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [flowNotice, setFlowNotice] = useState<string | null>(null);
@@ -618,6 +627,7 @@ function PublicBookingPage() {
   }, [viewport]);
 
   const openStep = (target: Step) => {
+    if (submitting.current) return;
     setFormError(null);
     setStep(target);
     pendingFocus.current = target;
@@ -625,6 +635,7 @@ function PublicBookingPage() {
   // The back button and the phone's back gesture return to the step before.
   const recordStep = useStepHistory(STEPS, openStep);
   const goTo = (target: Step) => {
+    if (submitting.current) return;
     openStep(target);
     recordStep(target);
   };
@@ -666,6 +677,7 @@ function PublicBookingPage() {
   // Counts each extra once per visit, even if the guest removes it and adds it again.
   const reportedExtras = useRef(new Set<string>());
   const changeExtra = (id: string, quantity: number) => {
+    if (submitting.current) return;
     const addon = data?.addons.find((candidate) => candidate.id === id);
     const added = addon ? extraAddedEvent(addon.name, addonQty[id] ?? 0, quantity) : null;
     setAddonQty((current) => ({ ...current, [id]: quantity }));
@@ -801,7 +813,9 @@ function PublicBookingPage() {
   };
 
   const submit = async () => {
-    if (!unit || !checkin || !checkout || !quote || sending || !validateBeforeSubmit()) return;
+    if (!unit || !checkin || !checkout || !quote || submitting.current || !validateBeforeSubmit())
+      return;
+    submitting.current = true;
     setSending(true);
     setFormError(null);
     try {
@@ -976,6 +990,7 @@ function PublicBookingPage() {
     } catch {
       setFormError(t.errGeneric);
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
@@ -1047,14 +1062,17 @@ function PublicBookingPage() {
   };
   useEmbedBar(embedTarget, embedded && barVisible ? bar : null, barAction);
 
+  const bookingStyle = {
+    "--booking-accent": bookingAccent(config.color),
+    background: C.page,
+    color: C.ink,
+  } as React.CSSProperties;
+
   const guestUrl = done?.token ? `${window.location.origin}/g/${done.token}?lang=${lang}` : null;
 
   if (done) {
     return (
-      <div
-        className={`${screenHeight} px-5 py-10 sm:py-16`}
-        style={{ background: C.page, color: C.ink }}
-      >
+      <div className={`sb-booking ${screenHeight} px-5 py-10 sm:py-16`} style={bookingStyle}>
         <div
           className="mx-auto max-w-2xl overflow-hidden rounded-[34px] border bg-white shadow-[0_24px_80px_rgba(23,35,29,0.08)]"
           style={{ borderColor: C.line }}
@@ -1202,7 +1220,7 @@ function PublicBookingPage() {
   }
 
   const spinner = (
-    <div className={`grid ${screenHeight} place-items-center`} style={{ background: C.page }}>
+    <div className={`sb-booking grid ${screenHeight} place-items-center`} style={bookingStyle}>
       <Loader2 className="animate-spin" style={{ color: C.forest }} size={30} />
     </div>
   );
@@ -1211,8 +1229,8 @@ function PublicBookingPage() {
   if (loadError) {
     return (
       <div
-        className={`grid ${screenHeight} place-items-center px-6 text-center`}
-        style={{ background: C.page, color: C.ink }}
+        className={`sb-booking grid ${screenHeight} place-items-center px-6 text-center`}
+        style={bookingStyle}
       >
         <div
           className="max-w-md rounded-[32px] border bg-white p-10"
@@ -1253,8 +1271,8 @@ function PublicBookingPage() {
   if (data.property.bookingEnabled === false)
     return (
       <main
-        className={`grid ${screenHeight} place-items-center p-6`}
-        style={{ background: C.page }}
+        className={`sb-booking grid ${screenHeight} place-items-center p-6`}
+        style={bookingStyle}
       >
         <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
           <h1 className="font-[Fraunces] text-3xl">{data.property.name}</h1>
@@ -1361,14 +1379,8 @@ function PublicBookingPage() {
 
   return (
     <div
-      className={`${screenHeight} ${embedded ? "pb-6" : "pb-28 lg:pb-16"}`}
-      style={
-        {
-          "--booking-accent": bookingAccent(config.color),
-          background: C.page,
-          color: C.ink,
-        } as React.CSSProperties
-      }
+      className={`sb-booking ${screenHeight} ${embedded ? "pb-6" : "pb-28 lg:pb-16"}`}
+      style={bookingStyle}
     >
       {embedded ? (
         <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-3 pt-3 sm:justify-between sm:px-6 sm:pt-4">
@@ -1388,7 +1400,7 @@ function PublicBookingPage() {
           <div className="hidden sm:block">{trust}</div>
         </div>
       ) : (
-        <header className="border-b bg-white/85 backdrop-blur-xl" style={{ borderColor: C.line }}>
+        <header className="sb-booking-header border-b" style={{ borderColor: C.line }}>
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3.5 sm:px-6">
             {config.logo && (
               <img
@@ -1399,7 +1411,7 @@ function PublicBookingPage() {
               />
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="truncate font-[Fraunces] text-xl font-semibold sm:text-2xl">
+              <h1 className="sb-booking-heading break-words font-[Fraunces] leading-tight">
                 {config.heading || data.property.name}
               </h1>
               <p
@@ -1416,6 +1428,23 @@ function PublicBookingPage() {
 
       <main className={`mx-auto max-w-6xl px-2 sm:px-6 ${embedded ? "py-4" : "py-5 sm:py-8"}`}>
         {!embedded ? <div className="mb-5 px-2 sm:px-0">{trust}</div> : null}
+        <BookingProgress
+          steps={steps.map((id) => ({
+            id,
+            title:
+              config.titles[id] ||
+              {
+                dates: f.stepDates,
+                stay: f.stepStay,
+                extras: f.stepExtras,
+                details: f.stepDetails,
+              }[id],
+          }))}
+          current={activeStep}
+          label={t.yourBooking}
+          busy={sending}
+          onChange={goTo}
+        />
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
           <div className="space-y-3">
             <StepCard
@@ -1443,10 +1472,7 @@ function PublicBookingPage() {
                   </div>
                 </div>
               )}
-              <div
-                className="rounded-2xl border px-4 py-1"
-                style={{ borderColor: C.line, background: C.paper }}
-              >
+              <div className="sb-guest-picker rounded-2xl border px-4 py-1">
                 <GuestPicker
                   party={party}
                   withChildren={withChildren}
@@ -1462,7 +1488,7 @@ function PublicBookingPage() {
                 </p>
               ) : null}
               {calendar ? (
-                <div className="mt-6">
+                <div className="sb-calendar mt-4">
                   <StayCalendar
                     today={today}
                     monthOffset={monthOffset}
@@ -1520,7 +1546,7 @@ function PublicBookingPage() {
                   type="button"
                   onClick={showStays}
                   disabled={!datesReady}
-                  className="flex min-h-[54px] w-full items-center justify-center rounded-2xl px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="sb-primary-action flex min-h-[54px] w-full items-center justify-center rounded-2xl px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
                   style={{ background: C.forest }}
                 >
                   {datesAction}
@@ -1596,7 +1622,7 @@ function PublicBookingPage() {
                   <button
                     type="button"
                     onClick={() => goTo("details")}
-                    className="min-h-12 rounded-full px-6 text-[15px] font-bold text-white transition hover:opacity-90"
+                    className="sb-primary-action min-h-12 rounded-full px-6 text-[15px] font-bold text-white transition hover:opacity-90"
                     style={{ background: C.forest }}
                   >
                     {chosenAddons.length ? f.continue : f.skipExtras}
@@ -1695,6 +1721,7 @@ function PublicBookingPage() {
                   onEditingContact={setEditingContact}
                   discountField={discountField}
                   addons={chosenAddons}
+                  onRemoveAddon={(id) => changeExtra(id, 0)}
                   name={name}
                   email={email}
                   phone={phone}
@@ -1743,7 +1770,7 @@ function PublicBookingPage() {
 
           <aside className="hidden lg:block">
             <div
-              className={`${embedded ? "" : "sticky top-6"} rounded-[28px] border bg-white p-6 shadow-[0_24px_70px_rgba(23,35,29,0.07)]`}
+              className={`sb-stay-summary ${embedded ? "" : "sticky top-6"} rounded-[28px] border bg-white p-6 shadow-[0_24px_70px_rgba(23,35,29,0.07)]`}
               style={{ borderColor: C.line }}
             >
               <StaySummary
@@ -1761,6 +1788,8 @@ function PublicBookingPage() {
                 checkoutTime={data.property.checkoutTime}
                 lang={lang}
                 locale={locale}
+                onRemoveAddon={(id) => changeExtra(id, 0)}
+                busy={sending}
               />
             </div>
           </aside>
@@ -1886,6 +1915,7 @@ export function CheckoutForm({
   onEditingContact,
   extraOffer,
   addons,
+  onRemoveAddon,
   name,
   email,
   phone,
@@ -1923,6 +1953,7 @@ export function CheckoutForm({
   onEditingContact?: (editing: boolean) => void;
   extraOffer?: React.ReactNode;
   addons: ChosenAddon[];
+  onRemoveAddon?: (addonId: string) => void;
   name: string;
   email: string;
   phone: string;
@@ -1954,197 +1985,211 @@ export function CheckoutForm({
   const x = bookingExtraStrings(lang);
   const f = flowStrings(lang);
   const partyPriced = Boolean(unit.partyPricingEnabled && party);
+  const formErrorId = useId();
 
   return (
     <form
       noValidate
+      aria-busy={sending || undefined}
       onFocusCapture={(event) =>
         onEditingContact?.(event.target.matches("input:not([type=checkbox])"))
       }
       onBlurCapture={() => onEditingContact?.(false)}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        if (!sending) onSubmit();
       }}
     >
-      {/* Wide screens show the same summary beside the steps. */}
-      <div
-        className="mb-6 rounded-[22px] border p-4 lg:hidden"
-        style={{ borderColor: C.line, background: C.paper }}
-      >
-        <p className="font-[Fraunces] text-[19px] font-semibold leading-snug">{unit.name}</p>
-        <p className="mt-0.5 text-[12px] font-semibold" style={{ color: C.muted }}>
-          {formatRange(checkin, checkout, locale)} · {x.nights(quote.nights)} ·{" "}
-          {party ? f.party(party.adults, party.childrenAges.length) : t.guests(guests)}
-        </p>
-        <details className="mt-2 border-t" style={{ borderColor: C.line }}>
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
-            {t.total} · {fmtKr(grandTotal)}
-          </summary>
-          <PriceLines
-            unitName={unit.name}
-            quote={quote}
-            addons={addons}
-            discount={discount}
-            grandTotal={grandTotal}
-            party={partyPriced ? party : undefined}
-            lang={lang}
-            locale={locale}
-          />
-        </details>
-      </div>
-
-      <p className="text-[13px] leading-relaxed" style={{ color: C.muted }}>
-        {x.detailsBody}
-      </p>
-      <div className="mt-4 space-y-3">
-        {config.fields.name !== "hidden" && (
-          <Input
-            value={name}
-            required={config.fields.name === "required"}
-            onChange={onName}
-            label={
-              config.fields.name === "optional" ? x.fullName + " (" + f.optional + ")" : x.fullName
-            }
-            error={invalidField === "name" || formError === x.errName ? formError : null}
-            autoComplete="name"
-          />
-        )}
-        {config.fields.email !== "hidden" && (
-          <Input
-            value={email}
-            required={config.fields.email === "required"}
-            onChange={onEmail}
-            label={config.fields.email === "optional" ? x.email + " (" + f.optional + ")" : x.email}
-            error={invalidField === "email" || formError === x.errEmail ? formError : null}
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-          />
-        )}
-        {(config.fields.phone !== "hidden" || payMethod === "swish") && (
-          <Input
-            value={phone}
-            required={config.fields.phone === "required" || payMethod === "swish"}
-            onChange={onPhone}
-            label={
-              payMethod === "swish" || config.fields.phone === "required"
-                ? x.phone
-                : `${x.phone} (${f.optional})`
-            }
-            type="tel"
-            inputMode="tel"
-            error={
-              invalidField === "phone" || formError === x.errPhone || formError === x.errSwishPhone
-                ? formError
-                : null
-            }
-            autoComplete="tel"
-          />
-        )}
-      </div>
-      {guestFields}
-      {extraOffer}
-      {discountField}
-
-      {cancellationTerms.length > 0 ? (
-        <div className="mt-5 rounded-2xl px-4 py-3.5" style={{ background: C.page }}>
-          <p className="text-[13px] font-bold">{getGuestStrings(lang).termsTitle}</p>
-          <ul className="mt-1.5 space-y-1 text-[13px] leading-relaxed" style={{ color: C.muted }}>
-            {cancellationTerms.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+      <fieldset disabled={sending} className="min-w-0">
+        {/* Wide screens show the same summary beside the steps. */}
+        <div className="sb-checkout-review mb-6 rounded-[22px] border p-4 lg:hidden">
+          <p className="font-[Fraunces] text-[19px] font-semibold leading-snug">{unit.name}</p>
+          <p className="mt-0.5 text-[12px] font-semibold" style={{ color: C.muted }}>
+            {formatRange(checkin, checkout, locale)} · {x.nights(quote.nights)} ·{" "}
+            {party ? f.party(party.adults, party.childrenAges.length) : t.guests(guests)}
+          </p>
+          <details open className="mt-2 border-t" style={{ borderColor: C.line }}>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
+              {t.total} · {fmtKr(grandTotal)}
+            </summary>
+            <PriceLines
+              unitName={unit.name}
+              quote={quote}
+              addons={addons}
+              discount={discount}
+              grandTotal={grandTotal}
+              party={partyPriced ? party : undefined}
+              lang={lang}
+              locale={locale}
+              onRemoveAddon={onRemoveAddon}
+              busy={sending}
+            />
+          </details>
         </div>
-      ) : null}
 
-      <label
-        className="mt-5 flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed"
-        style={{ color: C.muted }}
-      >
-        <input
-          type="checkbox"
-          data-booking-field="terms"
-          checked={termsAccepted}
-          onChange={(event) => onTerms(event.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-[#173D2E]"
-        />
-        <span>
-          {x.termsStart}{" "}
-          <a
-            href={termsUrl ?? "/villkor"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold underline underline-offset-2"
-            style={{ color: C.ink }}
-          >
-            {x.terms}
-          </a>{" "}
-          {x.and}{" "}
-          <a
-            href={privacyUrl ?? "/integritetspolicy"}
-            rel="noopener noreferrer"
-            target="_blank"
-            className="font-bold underline underline-offset-2"
-            style={{ color: C.ink }}
-          >
-            {x.privacy}
-          </a>
-          .
-        </span>
-      </label>
+        <div className="sb-checkout-contact">
+          <p className="text-[13px] leading-relaxed" style={{ color: C.muted }}>
+            {x.detailsBody}
+          </p>
+          <div className="sb-contact-fields mt-4">
+            {config.fields.name !== "hidden" && (
+              <Input
+                value={name}
+                required={config.fields.name === "required"}
+                onChange={onName}
+                label={
+                  config.fields.name === "optional"
+                    ? x.fullName + " (" + f.optional + ")"
+                    : x.fullName
+                }
+                error={invalidField === "name" || formError === x.errName ? formError : null}
+                autoComplete="name"
+              />
+            )}
+            {config.fields.email !== "hidden" && (
+              <Input
+                value={email}
+                required={config.fields.email === "required"}
+                onChange={onEmail}
+                label={
+                  config.fields.email === "optional" ? x.email + " (" + f.optional + ")" : x.email
+                }
+                error={invalidField === "email" || formError === x.errEmail ? formError : null}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+              />
+            )}
+            {(config.fields.phone !== "hidden" || payMethod === "swish") && (
+              <Input
+                value={phone}
+                required={config.fields.phone === "required" || payMethod === "swish"}
+                onChange={onPhone}
+                label={
+                  payMethod === "swish" || config.fields.phone === "required"
+                    ? x.phone
+                    : `${x.phone} (${f.optional})`
+                }
+                type="tel"
+                inputMode="tel"
+                error={
+                  invalidField === "phone" ||
+                  formError === x.errPhone ||
+                  formError === x.errSwishPhone
+                    ? formError
+                    : null
+                }
+                autoComplete="tel"
+              />
+            )}
+          </div>
+          {guestFields}
+        </div>
+        {extraOffer}
+        {discountField}
 
-      <AnimatePresence initial={false}>
-        {formError ? (
-          <motion.p
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="mt-4 rounded-2xl px-4 py-3 text-[13px] font-semibold"
-            role="alert"
-            style={{ background: "#FFF0ED", color: C.danger }}
-          >
-            {formError}
-          </motion.p>
+        {cancellationTerms.length > 0 ? (
+          <div className="mt-5 rounded-2xl px-4 py-3.5" style={{ background: C.page }}>
+            <p className="text-[13px] font-bold">{getGuestStrings(lang).termsTitle}</p>
+            <ul className="mt-1.5 space-y-1 text-[13px] leading-relaxed" style={{ color: C.muted }}>
+              {cancellationTerms.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
-      </AnimatePresence>
 
-      <div ref={submitRef} className="mt-5">
-        <div className="flex items-baseline justify-between gap-4">
-          <span className="text-[13px] font-bold">{f.toPay}</span>
-          <span className="font-[Fraunces] text-[26px] font-semibold tabular-nums">
-            {fmtKr(grandTotal)}
-          </span>
-        </div>
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="mt-3 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-          style={{ background: C.forest }}
+        <label
+          className="mt-5 flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed"
+          style={{ color: C.muted }}
         >
-          {sending ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />}
-          {sending
-            ? t.booking
-            : payMethod === "stripe"
-              ? t.toPayment
-              : t.bookFor(fmtKr(grandTotal))}
-        </button>
-      </div>
-      <p className="mt-3 text-center text-[12px] leading-relaxed" style={{ color: C.muted }}>
-        {payMethod === "stripe"
-          ? t.paymentFineprint
-          : payMethod === "swish"
-            ? t.swishFineprint
-            : t.noPaymentFineprint}
-      </p>
-      <div
-        className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[12px] font-semibold lg:hidden"
-        style={{ color: C.muted }}
-      >
-        <span className="inline-flex items-center gap-1.5">{x.securePayment}</span>
-        <span className="inline-flex items-center gap-1.5">{x.directHost}</span>
-        <span className="inline-flex items-center gap-1.5">{x.instantConfirmation}</span>
-      </div>
+          <input
+            type="checkbox"
+            data-booking-field="terms"
+            aria-invalid={formError === x.errTerms || undefined}
+            aria-describedby={formError === x.errTerms ? formErrorId : undefined}
+            checked={termsAccepted}
+            onChange={(event) => onTerms(event.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#173D2E]"
+          />
+          <span>
+            {x.termsStart}{" "}
+            <a
+              href={termsUrl ?? "/villkor"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold underline underline-offset-2"
+              style={{ color: C.ink }}
+            >
+              {x.terms}
+            </a>{" "}
+            {x.and}{" "}
+            <a
+              href={privacyUrl ?? "/integritetspolicy"}
+              rel="noopener noreferrer"
+              target="_blank"
+              className="font-bold underline underline-offset-2"
+              style={{ color: C.ink }}
+            >
+              {x.privacy}
+            </a>
+            .
+          </span>
+        </label>
+
+        <AnimatePresence initial={false}>
+          {formError ? (
+            <motion.p
+              id={formErrorId}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mt-4 rounded-2xl px-4 py-3 text-[13px] font-semibold"
+              role="alert"
+              style={{ background: "#FFF0ED", color: C.danger }}
+            >
+              {formError}
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
+
+        <div ref={submitRef} className="mt-5">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="text-[13px] font-bold">{f.toPay}</span>
+            <span className="font-[Fraunces] text-[26px] font-semibold tabular-nums">
+              {fmtKr(grandTotal)}
+            </span>
+          </div>
+          <button
+            type="submit"
+            disabled={!canSubmit || sending}
+            className="sb-primary-action mt-3 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+            style={{ background: C.forest }}
+          >
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />}
+            {sending
+              ? t.booking
+              : payMethod === "stripe"
+                ? t.toPayment
+                : t.bookFor(fmtKr(grandTotal))}
+          </button>
+        </div>
+        <p className="mt-3 text-center text-[12px] leading-relaxed" style={{ color: C.muted }}>
+          {payMethod === "stripe"
+            ? t.paymentFineprint
+            : payMethod === "swish"
+              ? t.swishFineprint
+              : t.noPaymentFineprint}
+        </p>
+        <div
+          className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[12px] font-semibold lg:hidden"
+          style={{ color: C.muted }}
+        >
+          <span className="inline-flex items-center gap-1.5">{x.securePayment}</span>
+          <span className="inline-flex items-center gap-1.5">{x.directHost}</span>
+          <span className="inline-flex items-center gap-1.5">{x.instantConfirmation}</span>
+        </div>
+      </fieldset>
     </form>
   );
 }
@@ -2185,7 +2230,7 @@ function Input({
         required={required}
         data-booking-field={fieldId}
         autoComplete={autoComplete}
-        className="min-h-12 w-full rounded-xl border bg-white px-3.5 text-[16px] outline-none transition focus:border-[#173D2E]"
+        className="sb-checkout-input min-h-12 w-full rounded-xl border bg-white px-3.5 text-[16px] outline-none transition"
         style={{ borderColor: error ? C.danger : C.line }}
       />
       {error && (

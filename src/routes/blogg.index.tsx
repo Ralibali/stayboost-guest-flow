@@ -10,6 +10,16 @@ export const Route = createFileRoute("/blogg/")({
         name: "description",
         content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
       },
+      { property: "og:title", content: "Blogg för små boenden | StayBoost" },
+      {
+        property: "og:description",
+        content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
+      },
+      { name: "twitter:title", content: "Blogg för små boenden | StayBoost" },
+      {
+        name: "twitter:description",
+        content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
+      },
       { name: "robots", content: "index,follow" },
       { property: "og:url", content: canonicalUrl("/blogg") },
     ],
@@ -27,7 +37,9 @@ function Blog() {
       <div className="space-y-8">
         {articles.map((article) => (
           <article key={article.slug} className="rounded-xl border border-[color:var(--line)] p-6">
-            <time className="text-sm">{article.publishedDate}</time>
+            <time className="text-sm" dateTime={article.publishedDate}>
+              {article.publishedDate}
+            </time>
             <h2 className="text-2xl font-semibold my-4">
               <a className="underline" href={`/blogg/${article.slug}`}>
                 {article.title}

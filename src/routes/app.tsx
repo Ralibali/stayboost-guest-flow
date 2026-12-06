@@ -14,6 +14,9 @@ import {
 import { safeReturnPath } from "@/lib/return-path";
 
 export const Route = createFileRoute("/app")({
+  head: () => ({
+    meta: [{ title: "Din anläggning | StayBoost" }, { name: "robots", content: "noindex, follow" }],
+  }),
   component: AppLayout,
 });
 

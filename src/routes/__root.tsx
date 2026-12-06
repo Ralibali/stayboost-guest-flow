@@ -69,31 +69,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => {
-    const softwareLd = {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      name: "StayBoost",
-      url: "https://stayboost.se/",
-      description:
-        "Bokningssystem och automatiserad merförsäljning för små boenden. Sälj tillval, skicka sms och samla den dagliga driften i StayBoost.",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      offers: [
-        {
-          "@type": "Offer",
-          name: "Bokningssystem",
-          price: "449",
-          priceCurrency: "SEK",
-        },
-        {
-          "@type": "Offer",
-          name: "Allt i ett",
-          price: "499",
-          priceCurrency: "SEK",
-        },
-      ],
-    };
-
     return {
       meta: [
         { charSet: "utf-8" },
@@ -117,6 +92,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { property: "og:site_name", content: "StayBoost" },
         { property: "og:locale", content: "sv_SE" },
         { property: "og:image", content: "https://stayboost.se/og-image.png" },
+        {
+          property: "og:image:alt",
+          content: "StayBoost – bokning och merförsäljning för små boenden",
+        },
         { name: "twitter:card", content: "summary_large_image" },
         {
           name: "twitter:title",
@@ -137,12 +116,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "stylesheet", href: appCss },
         { rel: "stylesheet", href: "/fonts/site-fonts.css" },
         { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-      ],
-      scripts: [
-        {
-          type: "application/ld+json",
-          children: JSON.stringify(softwareLd),
-        },
       ],
     };
   },

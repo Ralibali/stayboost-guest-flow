@@ -1,4 +1,5 @@
-import { BedDouble, CalendarDays, Check, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import { useRef } from "react";
 import { getStrings, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings } from "@/lib/booking-flow-i18n";
@@ -29,6 +30,8 @@ export function PriceLines({
   party,
   lang,
   locale,
+  onRemoveAddon,
+  busy = false,
 }: {
   unitName: string;
   quote: StayQuote;
@@ -38,11 +41,14 @@ export function PriceLines({
   party?: BookingParty;
   lang: Lang;
   locale: string;
+  onRemoveAddon?: (addonId: string) => void;
+  busy?: boolean;
 }) {
   const t = getStrings(lang);
   const x = bookingExtraStrings(lang);
   const p = partyLabels[lang];
   const kr = (value: number) => formatKr(value, locale);
+  const totalRef = useRef<HTMLSpanElement>(null);
   return (
     <div className="space-y-2 text-[13px]">
       <PriceRow
@@ -57,11 +63,28 @@ export function PriceLines({
       )}
       {quote.cleaningFee > 0 ? <PriceRow label={t.cleaning} value={kr(quote.cleaningFee)} /> : null}
       {addons.map((addon) => (
-        <PriceRow
-          key={addon.id}
-          label={`${addon.name} ×${addon.qty}${addon.priceType === "per_night" ? ` ×${quote.nights}` : ""}`}
-          value={kr(addon.lineTotal)}
-        />
+        <div key={addon.id}>
+          <PriceRow
+            label={`${addon.name} ×${addon.qty}${addon.priceType === "per_night" ? ` ×${quote.nights}` : ""}`}
+            value={kr(addon.lineTotal)}
+          />
+          {onRemoveAddon ? (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={`${x.remove}: ${addon.name}`}
+              className="min-h-11 text-[12px] font-semibold underline underline-offset-4 disabled:opacity-40"
+              style={{ color: C.forest }}
+              onClick={() => {
+                onRemoveAddon(addon.id);
+                // This row disappears; keep keyboard focus on the new total.
+                totalRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {x.remove}
+            </button>
+          ) : null}
+        </div>
       ))}
       {discount && (
         <PriceRow label={x.discountRow(discount.code)} value={`−${kr(discount.amount)}`} />
@@ -71,7 +94,16 @@ export function PriceLines({
         style={{ borderColor: C.line }}
       >
         <span>{t.total}</span>
-        <span className="font-[Fraunces] text-[22px] tabular-nums">{kr(grandTotal)}</span>
+        <span
+          ref={totalRef}
+          tabIndex={-1}
+          aria-live="polite"
+          aria-atomic="true"
+          className="font-[Fraunces] text-[22px] tabular-nums outline-offset-4"
+        >
+          <span className="sr-only">{t.total}: </span>
+          {kr(grandTotal)}
+        </span>
       </div>
       <p className="text-[12px]" style={{ color: C.muted }}>
         {x.taxesIncluded}
@@ -96,6 +128,8 @@ export function StaySummary({
   checkoutTime,
   lang,
   locale,
+  onRemoveAddon,
+  busy = false,
 }: {
   unit: EngineUnit | null;
   checkin: string | null;
@@ -111,6 +145,8 @@ export function StaySummary({
   checkoutTime: string;
   lang: Lang;
   locale: string;
+  onRemoveAddon?: (addonId: string) => void;
+  busy?: boolean;
 }) {
   const t = getStrings(lang);
   const x = bookingExtraStrings(lang);
@@ -124,22 +160,15 @@ export function StaySummary({
       : 0;
   return (
     <div>
-      <p className="text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: C.brass }}>
+      <p className="sb-summary-heading" style={{ color: C.ink }}>
         {x.bookSummary}
       </p>
       {unit ? (
-        <div className="mt-4 flex items-center gap-3">
-          <div
-            className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl"
-            style={{ background: C.page, color: C.muted }}
-          >
-            {cover ? (
-              <img src={cover.url} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <BedDouble size={20} />
-            )}
-          </div>
-          <p className="font-[Fraunces] text-[20px] font-semibold leading-snug">{unit.name}</p>
+        <div className="sb-summary-unit mt-4 flex items-center gap-3">
+          {cover ? (
+            <img src={cover.url} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+          ) : null}
+          <p className="min-w-0 break-words text-[15px] font-semibold leading-snug">{unit.name}</p>
         </div>
       ) : null}
       <div className="mt-4 flex gap-3 rounded-2xl p-4" style={{ background: C.page }}>
@@ -172,6 +201,8 @@ export function StaySummary({
             party={party}
             lang={lang}
             locale={locale}
+            onRemoveAddon={onRemoveAddon}
+            busy={busy}
           />
         ) : fromTotal !== null ? (
           <div className="flex items-baseline justify-between gap-4">
@@ -192,15 +223,9 @@ export function StaySummary({
         className="mt-5 space-y-2.5 border-t pt-5 text-[12px] font-semibold"
         style={{ borderColor: C.line, color: C.muted }}
       >
-        <p className="flex items-center gap-2">
-          <ShieldCheck size={15} style={{ color: C.forest }} /> {x.securePayment}
-        </p>
-        <p className="flex items-center gap-2">
-          <Sparkles size={15} style={{ color: C.forest }} /> {x.directHost}
-        </p>
-        <p className="flex items-center gap-2">
-          <Check size={15} style={{ color: C.forest }} /> {x.instantConfirmation}
-        </p>
+        <p>{x.securePayment}</p>
+        <p>{x.directHost}</p>
+        <p>{x.instantConfirmation}</p>
       </div>
     </div>
   );

@@ -20,6 +20,9 @@ export const Route = createFileRoute("/blogg/$slug")({
             { property: "og:description", content: article.metaDescription },
             { property: "og:url", content: canonicalUrl(`/blogg/${article.slug}`) },
             { property: "og:type", content: "article" },
+            { property: "article:published_time", content: article.publishedDate },
+            { name: "twitter:title", content: article.title },
+            { name: "twitter:description", content: article.metaDescription },
           ],
           links: [{ rel: "canonical", href: canonicalUrl(`/blogg/${article.slug}`) }],
           scripts: [
@@ -29,9 +32,30 @@ export const Route = createFileRoute("/blogg/$slug")({
                 "@context": "https://schema.org",
                 "@type": "BlogPosting",
                 headline: article.title,
+                description: article.metaDescription,
+                url: canonicalUrl(`/blogg/${article.slug}`),
+                inLanguage: "sv-SE",
                 datePublished: article.publishedDate,
                 mainEntityOfPage: canonicalUrl(`/blogg/${article.slug}`),
-                author: { "@type": "Organization", name: "StayBoost" },
+                author: { "@type": "Organization", name: "StayBoost", url: canonicalUrl("/") },
+                publisher: { "@type": "Organization", name: "StayBoost", url: canonicalUrl("/") },
+              }).replaceAll("<", "\\u003c"),
+            },
+            {
+              type: "application/ld+json",
+              children: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "StayBoost", item: canonicalUrl("/") },
+                  { "@type": "ListItem", position: 2, name: "Blogg", item: canonicalUrl("/blogg") },
+                  {
+                    "@type": "ListItem",
+                    position: 3,
+                    name: article.title,
+                    item: canonicalUrl(`/blogg/${article.slug}`),
+                  },
+                ],
               }).replaceAll("<", "\\u003c"),
             },
           ],
@@ -43,9 +67,20 @@ function BlogPost() {
   const article = Route.useLoaderData();
   return (
     <EditorialLayout>
-      <a href="/blogg" className="underline">
-        Alla inlägg
-      </a>
+      <nav
+        aria-label="Brödsmulor"
+        className="flex flex-wrap items-center gap-2 text-sm text-ink/70"
+      >
+        <a href="/" className="underline underline-offset-4">
+          StayBoost
+        </a>
+        <span aria-hidden="true">/</span>
+        <a href="/blogg" className="underline underline-offset-4">
+          Blogg
+        </a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{article.title}</span>
+      </nav>
       <article>
         <h1 className="text-3xl sm:text-4xl leading-tight font-semibold mt-8 mb-5">
           {article.title}

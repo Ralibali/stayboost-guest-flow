@@ -13,7 +13,8 @@ import { unitAmenityLabel, unitDisplayImages } from "../../supabase/functions/_s
 
 const labels = {
   sv: {
-    details: "Se alla bilder och läs mer",
+    photosAndDetails: "Se alla bilder och läs mer",
+    details: "Läs mer om boendet",
     gallery: "Bilder på boendet",
     previous: "Föregående bild",
     next: "Nästa bild",
@@ -22,7 +23,8 @@ const labels = {
     of: "av",
   },
   en: {
-    details: "See all photos and details",
+    photosAndDetails: "See all photos and details",
+    details: "View accommodation details",
     gallery: "Accommodation photos",
     previous: "Previous photo",
     next: "Next photo",
@@ -31,7 +33,8 @@ const labels = {
     of: "of",
   },
   de: {
-    details: "Alle Bilder und Details ansehen",
+    photosAndDetails: "Alle Bilder und Details ansehen",
+    details: "Details zur Unterkunft ansehen",
     gallery: "Bilder der Unterkunft",
     previous: "Vorheriges Bild",
     next: "Nächstes Bild",
@@ -40,7 +43,8 @@ const labels = {
     of: "von",
   },
   da: {
-    details: "Se alle billeder og læs mere",
+    photosAndDetails: "Se alle billeder og læs mere",
+    details: "Læs mere om overnatningsstedet",
     gallery: "Billeder af overnatningsstedet",
     previous: "Forrige billede",
     next: "Næste billede",
@@ -49,7 +53,8 @@ const labels = {
     of: "af",
   },
   no: {
-    details: "Se alle bilder og les mer",
+    photosAndDetails: "Se alle bilder og les mer",
+    details: "Les mer om overnattingsstedet",
     gallery: "Bilder av overnattingsstedet",
     previous: "Forrige bilde",
     next: "Neste bilde",
@@ -71,9 +76,10 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="w-full border-t px-4 py-3 text-left text-[12px] font-semibold text-[#2F5948] underline underline-offset-4"
+          className="min-h-11 w-full border-t px-4 py-3 text-left text-[13px] font-semibold underline underline-offset-4"
+          style={{ color: "var(--booking-accent, #173D2E)" }}
         >
-          {text.details}
+          {image ? text.photosAndDetails : text.details}
         </button>
       </DialogTrigger>
       <DialogContent
@@ -120,7 +126,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
                 disabled={images.length < 2}
                 onClick={() => move(-1)}
                 aria-label={text.previous}
-                className="rounded-full border p-2 disabled:opacity-30"
+                className="grid h-11 w-11 place-items-center rounded-full border disabled:opacity-30"
               >
                 <ChevronLeft size={18} />
               </button>
@@ -132,7 +138,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
                 disabled={images.length < 2}
                 onClick={() => move(1)}
                 aria-label={text.next}
-                className="rounded-full border p-2 disabled:opacity-30"
+                className="grid h-11 w-11 place-items-center rounded-full border disabled:opacity-30"
               >
                 <ChevronRight size={18} />
               </button>
@@ -146,7 +152,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
                     onClick={() => setIndex(position)}
                     aria-label={`${text.image} ${position + 1} ${text.of} ${images.length}`}
                     aria-pressed={position === selected}
-                    className={`shrink-0 rounded-lg border-2 p-0.5 ${position === selected ? "border-[#2F5948]" : "border-transparent"}`}
+                    className={`shrink-0 rounded-lg border-2 p-0.5 ${position === selected ? "border-[#191D19]" : "border-transparent"}`}
                   >
                     <img
                       src={item.url}
@@ -175,7 +181,7 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
               {unit.amenities.map((amenity, position) => (
                 <li
                   key={`${amenity}-${position}`}
-                  className="rounded-full bg-[#E9F0EC] px-3 py-1.5 text-[12px]"
+                  className="rounded-full bg-[#F2F2EF] px-3 py-1.5 text-[12px] text-[#656765]"
                 >
                   {unitAmenityLabel(amenity, lang)}
                 </li>

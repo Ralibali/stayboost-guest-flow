@@ -36,7 +36,8 @@ export function StepCard({
     return (
       <section
         id={id}
-        className="rounded-[22px] border bg-white px-4 py-3 sm:px-6"
+        className="sb-step sb-step--done rounded-[22px] border bg-white px-4 py-3 sm:px-6"
+        aria-labelledby={`${id}-heading`}
         style={{ borderColor: C.line }}
       >
         <div className="flex items-center gap-3">
@@ -48,7 +49,11 @@ export function StepCard({
             <Check size={15} strokeWidth={3} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-sans text-[13px] font-bold" style={{ color: C.muted }}>
+            <h2
+              id={`${id}-heading`}
+              className="font-sans text-[13px] font-bold"
+              style={{ color: C.muted }}
+            >
               {progress ? <span className="sr-only">{progress}: </span> : null}
               {title}
             </h2>
@@ -76,7 +81,7 @@ export function StepCard({
     return (
       <section
         id={id}
-        className="rounded-[22px] border border-dashed px-4 py-3.5 sm:px-6"
+        className="sb-step sb-step--upcoming rounded-[22px] border border-dashed px-4 py-3.5 sm:px-6"
         style={{ borderColor: C.line }}
       >
         <div className="flex items-center gap-3" style={{ color: C.muted }}>
@@ -98,12 +103,13 @@ export function StepCard({
   return (
     <section
       id={id}
-      className="rounded-[28px] border bg-white p-4 shadow-[0_18px_50px_rgba(23,35,29,0.06)] sm:p-7"
+      className="sb-step sb-step--active rounded-[28px] border bg-white p-4 shadow-[0_18px_50px_rgba(23,35,29,0.06)] sm:p-7"
+      aria-labelledby={`${id}-heading`}
       style={{ borderColor: C.line }}
     >
       <div className="flex items-center gap-3">
         <span
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[12px] font-bold text-white"
+          className="sb-step-marker grid h-8 w-8 shrink-0 place-items-center rounded-full text-[12px] font-bold text-white"
           style={{ background: C.forest }}
           aria-hidden="true"
         >
@@ -111,8 +117,9 @@ export function StepCard({
         </span>
         <h2
           ref={headingRef}
+          id={`${id}-heading`}
           tabIndex={-1}
-          className="font-[Fraunces] text-[22px] font-semibold leading-tight outline-none sm:text-[26px]"
+          className="sb-step-title font-[Fraunces] text-[22px] font-semibold leading-tight outline-none sm:text-[26px]"
         >
           {progress ? <span className="sr-only">{progress}: </span> : null}
           {title}

@@ -31,7 +31,7 @@ export function BookingBar({
     <div
       inert={!shown}
       aria-hidden={!shown}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t px-4 pt-3 shadow-[0_-12px_32px_rgba(23,35,29,0.08)] backdrop-blur-xl transition-transform duration-200 lg:hidden ${
+      className={`sb-mobile-bar fixed inset-x-0 bottom-0 z-40 border-t px-4 pt-3 shadow-[0_-12px_32px_rgba(23,35,29,0.08)] backdrop-blur-xl transition-transform duration-200 lg:hidden ${
         shown ? "translate-y-0" : "translate-y-full"
       }`}
       style={{
@@ -54,7 +54,7 @@ export function BookingBar({
             type="button"
             onClick={onAction}
             disabled={busy}
-            className="flex min-h-12 max-w-[65%] items-center break-words gap-2 rounded-full px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:opacity-50"
+            className="sb-primary-action flex min-h-12 max-w-[65%] items-center break-words gap-2 rounded-full px-5 text-[15px] font-bold text-white transition hover:opacity-90 disabled:opacity-50"
             style={{ background: C.forest }}
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : null}

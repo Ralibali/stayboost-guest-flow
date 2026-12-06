@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import { Minus, Plus, Sparkles } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import { getStrings, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
+import { flowStrings } from "@/lib/booking-flow-i18n";
 import type { EngineAddon } from "@/lib/booking-offer";
 import { BOOKING_COLORS as C, formatKr } from "@/lib/booking-theme";
 import { addonVatLabel } from "../../../supabase/functions/_shared/addon-content";
@@ -24,6 +25,7 @@ export function ExtrasList({
 }) {
   const t = getStrings(lang);
   const x = bookingExtraStrings(lang);
+  const f = flowStrings(lang);
   // "Lägg till" and the stepper replace each other. The control that takes the
   // place of the one just pressed gets focus, so keyboard and screen reader
   // users stay on the extra they changed.
@@ -45,14 +47,20 @@ export function ExtrasList({
       else map.delete(id);
     };
   return (
-    <div className="divide-y" style={{ borderColor: C.line }}>
+    <div className="sb-extra-list divide-y" style={{ borderColor: C.line }}>
       {addons.map((addon) => {
         const quantity = quantities[addon.id] ?? 0;
         const max = addon.maxQuantity ?? 20;
         const perNight = addon.priceType === "per_night";
-        const lineTotal = perNight ? addon.price * quantity * nights : addon.price * quantity;
+        // Show the whole-stay cost before the guest adds an extra, then the
+        // cost of the selected quantity. Never present a nightly rate as a total.
+        const shownQuantity = Math.max(1, quantity);
+        const lineTotal = addon.price * shownQuantity * (perNight ? nights : 1);
         return (
-          <div key={addon.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+          <div
+            key={addon.id}
+            className={`sb-extra-card flex gap-4 py-4 first:pt-0 last:pb-0${quantity > 0 ? " is-selected" : ""}`}
+          >
             {addon.imageUrl ? (
               <img
                 src={addon.imageUrl}
@@ -60,14 +68,7 @@ export function ExtrasList({
                 loading="lazy"
                 className="h-16 w-16 shrink-0 rounded-2xl object-cover sm:h-20 sm:w-20"
               />
-            ) : (
-              <div
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl sm:h-20 sm:w-20"
-                style={{ background: C.page, color: C.muted }}
-              >
-                <Sparkles size={20} />
-              </div>
-            )}
+            ) : null}
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="min-w-0">
@@ -82,14 +83,23 @@ export function ExtrasList({
                   ) : null}
                 </div>
                 <div className="sm:shrink-0 sm:text-right">
-                  <p className="text-[14px] font-bold">
-                    {formatKr(addon.price, locale)}
-                    {addon.fulfillmentType === "each_morning"
-                      ? t.perMorning
-                      : perNight
-                        ? t.perNight
-                        : ""}
+                  <p className="text-[16px] font-bold tabular-nums">
+                    {formatKr(lineTotal, locale)}
                   </p>
+                  <p className="text-[12px]" style={{ color: C.muted }}>
+                    {perNight ? `${t.total} · ${x.nights(nights)}` : t.total}
+                  </p>
+                  {perNight || quantity > 1 ? (
+                    <p className="mt-1 text-[12px]" style={{ color: C.muted }}>
+                      {formatKr(addon.price, locale)}
+                      {addon.fulfillmentType === "each_morning"
+                        ? t.perMorning
+                        : perNight
+                          ? t.perNight
+                          : ""}
+                      {quantity > 1 ? ` × ${quantity}` : ""}
+                    </p>
+                  ) : null}
                   {addonVatLabel(addon.vatRate, lang) ? (
                     <p className="text-[11px]" style={{ color: C.muted }}>
                       {addonVatLabel(addon.vatRate, lang)}
@@ -99,20 +109,23 @@ export function ExtrasList({
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:justify-end">
                 {quantity > 0 ? (
-                  <span className="text-[13px] font-semibold" style={{ color: C.muted }}>
-                    {perNight ? `${quantity} × ${x.nights(nights)} · ` : ""}
-                    {formatKr(lineTotal, locale)}
+                  <span
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold"
+                    style={{ color: C.forest }}
+                  >
+                    <Check size={14} aria-hidden="true" /> {f.chosen}
                   </span>
                 ) : null}
                 {quantity === 0 ? (
                   <button
                     type="button"
                     ref={keep(addButtons.current, addon.id)}
+                    disabled={max < 1}
                     onClick={() => {
                       focusNext.current = { id: addon.id, control: "decrease" };
                       onChange(addon.id, 1);
                     }}
-                    className="min-h-11 rounded-full border px-5 text-[13px] font-bold transition hover:bg-[#E9F0EC]"
+                    className="min-h-11 rounded-full border px-5 text-[13px] font-bold transition hover:bg-[#E9F0EC] disabled:cursor-not-allowed disabled:opacity-40"
                     style={{ borderColor: C.forest, color: C.forest }}
                     aria-label={`${t.add}: ${addon.name}`}
                   >

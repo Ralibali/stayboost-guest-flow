@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import {
@@ -310,9 +310,16 @@ create or replace function auth.uid() returns uuid language sql stable as
 $$ select '00000000-0000-0000-0000-0000000000a1'::uuid $$;
 `;
 
+function createTestDatabase() {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  // Release the WASM database after each test, including failed assertions.
+  onTestFinished(() => db.close());
+  return db;
+}
+
 describe("Fas 1-migration mot Postgres", () => {
   it("kör hela flödet: seed, schemaläggning, sen import, omplanering, avbokning, dedup", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);
@@ -468,7 +475,7 @@ describe("Fas 1-migration mot Postgres", () => {
   }, 30000);
 
   it("direktboknings-migrationen: slug, priser och källa 'direct'", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);
@@ -516,7 +523,7 @@ describe("Fas 1-migration mot Postgres", () => {
   }, 30000);
 
   it("Sirvoy/Swish-migrationen: webhook-token, extern dedup och betalstatus", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);
@@ -634,7 +641,7 @@ describe("Stripe Checkout-modul", () => {
 
 describe("Stripe-migration mot Postgres", () => {
   it("payment_method: default 'none', giltiga värden, stripe_session_id", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);
@@ -740,7 +747,7 @@ describe("tillvalsmotor", () => {
 
 describe("tillvals-migration mot Postgres", () => {
   it("addons + booking_addons: FK-cascade, fryst pris, guests-kolumn", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);
@@ -858,7 +865,7 @@ describe("chatt-validering", () => {
 
 describe("chatt-migration mot Postgres", () => {
   it("chat-kolumner med defaults + inkorg med lässtatus", async () => {
-    const db = new PGlite({ extensions: { pgcrypto } });
+    const db = createTestDatabase();
     await db.exec(AUTH_STUB);
     await db.exec(MIGRATION);
     await db.exec(MIGRATION_ICAL);

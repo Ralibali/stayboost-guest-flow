@@ -122,14 +122,11 @@ describe("instrumented surfaces", () => {
     expect(signup).not.toMatch(/type="email"/);
   });
 
-  it("tracks pricing package selection and forwards the selected plan", () => {
+  it("tracks the actual pricing CTA without mislabelling a package as annual billing", () => {
     const landing = read(LANDING);
-    expect(landing).toContain("ANALYTICS_CTAS.PRICING_PLAN");
-    expect(landing).toContain("plan: p.plan");
-    expect(landing).toContain("setSelected(p.key)");
-    expect(landing).toContain("ANALYTICS_PLANS.MONTHLY");
-    expect(landing).toContain("ANALYTICS_PLANS.ANNUAL");
-    expect(landing).toContain("plan={selectedPlan?.plan}");
+    expect(landing).toContain("location: `pricing_${plan.key}`");
+    expect(landing).toContain("ANALYTICS_CTAS.PROVA_GRATIS");
+    expect(landing).not.toContain("ANALYTICS_PLANS.ANNUAL");
   });
 
   it("tracks /produkten demo CTAs from landing and produkten index", () => {

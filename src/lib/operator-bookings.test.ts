@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Booking } from "./supabase";
 import {
+  bookingContactGaps,
   bookingConflicts,
   bookingsNeedingAttention,
   bookingValueInWindow,
@@ -50,6 +51,22 @@ describe("operator booking attention", () => {
         "2026-09-29",
       ).map((row) => row.id),
     ).toEqual(["pending", "unmapped"]);
+  });
+  it("respects optional and hidden contact fields while retaining payment and refund work", () => {
+    const form = { fields: { email: "hidden", phone: "optional" } };
+    const contactless = booking({ guest_email: null, guest_phone: null });
+    expect(bookingsNeedingAttention([contactless], "2026-09-01")).toHaveLength(1);
+    expect(bookingsNeedingAttention([contactless], "2026-09-01", new Set(), form)).toEqual([]);
+    expect(bookingContactGaps(contactless, form)).toEqual({ email: false, phone: false });
+    const swish = { ...contactless, payment_method: "swish", payment_status: "pending" } as Booking;
+    expect(bookingContactGaps(swish, form).phone).toBe(true);
+    expect(bookingsNeedingAttention([swish], "2026-09-01", new Set(), form)).toEqual([swish]);
+    const refund = {
+      ...contactless,
+      payment_status: "refund_pending",
+      status: "cancelled",
+    } as Booking;
+    expect(bookingsNeedingAttention([refund], "2026-09-29", new Set(), form)).toEqual([refund]);
   });
   it("detects nested overlaps but allows same-day turnover and ignores cancelled or unmapped rows", () => {
     const rows = [

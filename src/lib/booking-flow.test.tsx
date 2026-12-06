@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, type ComponentProps } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingBar } from "../components/booking/BookingBar";
+import { BookingProgress } from "../components/booking/BookingProgress";
 import { GuestPicker } from "../components/booking/GuestPicker";
 import { StayCalendar } from "../components/booking/StayCalendar";
 import { StayOptions } from "../components/booking/StayOptions";
@@ -25,6 +26,18 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
       {children}
     </a>
   ),
+}));
+
+// Test payment/error behavior without happy-dom's incomplete Web Animations lifecycle.
+vi.mock("framer-motion", () => ({
+  AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
+  motion: {
+    p: ({ children, id, role, className, style }: ComponentProps<"p">) => (
+      <p id={id} role={role} className={className} style={style}>
+        {children}
+      </p>
+    ),
+  },
 }));
 
 let container: HTMLDivElement, root: Root;
@@ -67,6 +80,39 @@ const button = (name: string) =>
 const day = (iso: string) => container.querySelector<HTMLButtonElement>(`[data-iso="${iso}"]`)!;
 
 describe("the booking page's steps", () => {
+  it("uses progress navigation to revisit completed choices without skipping validation", async () => {
+    const change = vi.fn();
+    const steps = [
+      { id: "dates", title: "Datum och gäster" },
+      { id: "stay", title: "Välj boende" },
+      { id: "details", title: "Dina uppgifter" },
+    ] as const;
+    const render = (busy: boolean) =>
+      root.render(
+        <BookingProgress
+          steps={[...steps]}
+          current="stay"
+          label="Din bokning"
+          busy={busy}
+          onChange={change}
+        />,
+      );
+    await act(async () => render(false));
+    const controls = Array.from(container.querySelectorAll("button"));
+    expect(controls).toHaveLength(3);
+    expect(controls[1].getAttribute("aria-current")).toBe("step");
+    expect(controls[1].getAttribute("aria-controls")).toBe("step-stay");
+    expect(controls[2].disabled).toBe(true);
+    await act(async () => controls[2].click());
+    expect(change).not.toHaveBeenCalled();
+    await act(async () => controls[0].click());
+    expect(change).toHaveBeenLastCalledWith("dates");
+    await act(async () => render(true));
+    expect(
+      Array.from(container.querySelectorAll("button")).every((control) => control.disabled),
+    ).toBe(true);
+  });
+
   it.each([false, true])(
     "carries the requested accommodation into the date search (booked=%s)",
     async (booked) => {
@@ -167,6 +213,74 @@ describe("the booking page's steps", () => {
       ),
     );
     expect(document.activeElement).toBe(day("2027-06-16"));
+  });
+
+  it("sends one booking request when the guest submits twice before React updates", async () => {
+    const today = stockholmDay();
+    const checkout = addIsoDays(today, 1);
+    const previousUrl = window.location.href;
+    window.history.replaceState({}, "", "?lang=sv");
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: "anlaggning" });
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Exempelanläggning",
+        slug: "anlaggning",
+        contactEmail: null,
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(today, 60),
+        bookingForm: {
+          fields: {
+            name: "hidden",
+            email: "hidden",
+            phone: "hidden",
+            street: "hidden",
+            postal: "hidden",
+            city: "hidden",
+            country: "hidden",
+          },
+        },
+      },
+      units: [tent("a")],
+      addons: [],
+    });
+    let finish!: (response: Response) => void;
+    const request = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const fetch = vi.fn(() => request);
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const Page = Route.options.component!;
+      await act(async () => root.render(<Page />));
+      await act(async () => day(today).click());
+      await act(async () => day(checkout).click());
+      await act(async () => button("Visa lediga boenden")!.click());
+      await act(async () => button("Välj: Tält a")!.click());
+      await act(async () =>
+        container.querySelector<HTMLInputElement>('[data-booking-field="terms"]')!.click(),
+      );
+      const form = container.querySelector("form")!;
+      await act(async () => {
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(form.getAttribute("aria-busy")).toBe("true");
+      await act(async () =>
+        finish(new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status: 503 })),
+      );
+      expect(form.hasAttribute("aria-busy")).toBe(false);
+      expect(button("Till betalning")!.disabled).toBe(false);
+    } finally {
+      fetchOffer.mockRestore();
+      params.mockRestore();
+      window.history.replaceState({}, "", previousUrl);
+    }
   });
 
   it("marks the chosen stay without striking through the check-out date", async () => {

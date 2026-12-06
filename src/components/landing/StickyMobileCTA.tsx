@@ -8,7 +8,7 @@ export function StickyMobileCTA() {
   useEffect(() => {
     // hero-sektionen är referensen: visa baren när hero är förbi
     const el = document.getElementById("hero-form");
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       (entries) => {
         // visa så snart hero-sentinel är förbi (över top of viewport)
@@ -22,17 +22,19 @@ export function StickyMobileCTA() {
   }, []);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const onFocus = (e: FocusEvent) => {
       const t = e.target as HTMLElement | null;
       if (t?.matches("input, textarea, select")) setShow(false);
     };
     const onBlur = () => {
       // låt IO återta kontroll
-      setTimeout(() => {
+      timer = setTimeout(() => {
+        if (document.activeElement?.matches("input, textarea, select")) return;
         const el = document.getElementById("hero-form");
         if (!el) return;
         const rect = el.getBoundingClientRect();
-        setShow(rect.top < 0);
+        setShow(rect.bottom <= 0);
       }, 50);
     };
     document.addEventListener("focusin", onFocus);
@@ -40,6 +42,7 @@ export function StickyMobileCTA() {
     return () => {
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("focusout", onBlur);
+      clearTimeout(timer);
     };
   }, []);
 
@@ -51,6 +54,8 @@ export function StickyMobileCTA() {
     });
   };
 
+  if (!show) return null;
+
   return (
     <div
       className={`fixed inset-x-0 bottom-0 z-40 md:hidden ${
@@ -59,7 +64,6 @@ export function StickyMobileCTA() {
       style={{
         paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
       }}
-      aria-hidden={!show}
     >
       <div className="mx-3 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[color:var(--forest)] px-4 py-3 shadow-[0_20px_50px_-10px_rgba(20,36,28,0.5)]">
         <div className="text-[0.82rem] leading-tight text-white">
@@ -70,7 +74,7 @@ export function StickyMobileCTA() {
           to="/app/login"
           search={{ mode: "up" }}
           onClick={track}
-          className="rounded-xl bg-[color:var(--brass)] px-4 py-2.5 text-sm font-semibold text-white"
+          className="sales-button sales-button-lime sales-button-small"
         >
           Prova gratis
         </Link>

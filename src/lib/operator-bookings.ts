@@ -1,3 +1,4 @@
+import { bookingForm } from "../../supabase/functions/_shared/booking-form";
 import type { Booking, Unit } from "./supabase";
 import { shiftPropertyDay } from "./property-dates";
 
@@ -27,22 +28,37 @@ export function bookingConflicts(bookings: InventoryBooking[]): Set<string> {
   return ids;
 }
 
+/** Missing contact fields follow the owner's form; pending Swish still needs a phone number. */
+export function bookingContactGaps(
+  booking: Pick<Booking, "guest_email" | "guest_phone" | "payment_method" | "payment_status">,
+  formConfig?: unknown,
+) {
+  const fields = bookingForm(formConfig).fields;
+  return {
+    email: fields.email === "required" && !booking.guest_email?.trim(),
+    phone:
+      !booking.guest_phone?.trim() &&
+      (fields.phone === "required" ||
+        (booking.payment_method === "swish" && booking.payment_status === "pending")),
+  };
+}
+
 export function bookingsNeedingAttention(
   bookings: Booking[],
   today: string,
   conflicts = bookingConflicts(bookings),
+  formConfig?: unknown,
 ): Booking[] {
-  return bookings.filter(
-    (booking) =>
+  return bookings.filter((booking) => {
+    const missing = bookingContactGaps(booking, formConfig);
+    return (
       booking.payment_status === "refund_pending" ||
       (booking.status === "confirmed" && booking.payment_status === "pending") ||
       (booking.status === "confirmed" &&
         booking.checkout_date >= today &&
-        (conflicts.has(booking.id) ||
-          !booking.unit_id ||
-          !booking.guest_email ||
-          !booking.guest_phone)),
-  );
+        (conflicts.has(booking.id) || !booking.unit_id || missing.email || missing.phone))
+    );
+  });
 }
 
 /** Count each active accommodation/night once, including conflicting external bookings. */

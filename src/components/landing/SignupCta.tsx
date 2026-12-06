@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import {
   ANALYTICS_CTAS,
   ANALYTICS_SURFACES,
@@ -35,8 +36,8 @@ export function SignupCta({
     : "underline decoration-[color:var(--ink)]/30 underline-offset-2 hover:text-[color:var(--ink)]";
 
   return (
-    <div className={className}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className={`sales-signup ${className}`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
         <Link
           to="/app/login"
           search={{ mode: "up" }}
@@ -48,13 +49,14 @@ export function SignupCta({
               ...(plan ? { plan } : {}),
             })
           }
-          className={`inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-xl px-6 text-[0.95rem] font-semibold transition sm:w-auto ${
+          className={`sales-button inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm px-5 text-[0.95rem] font-semibold transition sm:w-auto ${
             dark
-              ? "bg-[color:var(--brass)] text-white shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)] hover:brightness-110"
+              ? "sales-button-lime bg-[#dce9b8] text-[#1a2620] hover:brightness-105"
               : "bg-[color:var(--forest)] text-white hover:brightness-110"
           }`}
         >
           {buttonLabel}
+          <ArrowRight size={17} aria-hidden="true" />
         </Link>
         <Link
           to="/produkten"
@@ -65,17 +67,20 @@ export function SignupCta({
               location,
             })
           }
-          className={`inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-xl border px-6 text-[0.95rem] font-medium transition sm:w-auto ${
+          className={`sales-button inline-flex min-h-12 w-full items-center justify-center rounded-sm border px-5 text-[0.95rem] font-medium transition sm:w-auto ${
             dark
-              ? "border-white/30 text-white hover:bg-white/10"
-              : "border-[color:var(--ink)]/20 text-[color:var(--ink)] hover:bg-[color:var(--ink)]/5"
+              ? "sales-button-ghost border-white/30 text-white hover:bg-white/10"
+              : "sales-button-outline border-[color:var(--ink)]/20 text-[color:var(--ink)] hover:bg-[color:var(--ink)]/5"
           }`}
         >
           Öppna produktdemon
         </Link>
       </div>
-      <p className={`mt-3 text-xs ${muted}`}>
-        Inget kort behövs och ingen bindningstid. Vill du ha hjälp?{" "}
+      <p className={`sales-signup-note mt-3 text-xs ${muted}`}>
+        Inget kort behövs · Ingen bindningstid
+      </p>
+      <p className={`sales-signup-note mt-2 text-xs ${muted}`}>
+        Vill du ha hjälp?{" "}
         <a
           href="/#boka-samtal"
           className={link}
