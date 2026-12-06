@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { saasCheckoutBody } from "../../supabase/functions/_shared/saas-stripe";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -9,7 +10,6 @@ const webhook = read("supabase/functions/saas-stripe-webhook/index.ts");
 const stripe = read("supabase/functions/_shared/saas-stripe.ts");
 const checkout = read("supabase/functions/_shared/saas-checkout.ts");
 const config = read("supabase/config.toml");
-const card = read("src/components/app/SubscriptionCard.tsx");
 const env = read(".env.example");
 
 describe("StayBoost SaaS billing activation", () => {
@@ -25,8 +25,6 @@ describe("StayBoost SaaS billing activation", () => {
   it("activates the published monthly and annual prices with Swedish VAT on top", () => {
     expect(endpoint).not.toContain("SAAS_BILLING_ENABLED");
     expect(endpoint).not.toContain("STAYBOOST_STRIPE_PRICE_MONTHLY");
-    expect(stripe).toContain("STAYBOOST_MONTHLY_ORE = 44_900");
-    expect(stripe).toContain("STAYBOOST_ANNUAL_ORE = 449_000");
     expect(stripe).toContain('body.set("mode", "subscription")');
     expect(stripe).toContain(
       'body.set("line_items[0][price_data][recurring][interval]", params.interval)',
@@ -73,12 +71,44 @@ describe("StayBoost SaaS billing activation", () => {
     expect(webhook).toContain('error: "invalid_subscription_price"');
   });
 
-  it("keeps SMS included and never models it as a metered billing item", () => {
-    // The prices themselves are checked in billing-status.test.ts.
-    expect(card).toContain("Sms ingår.");
-    expect(stripe).toContain("inklusive SMS utan separat SMS-kostnad");
-    expect(stripe).not.toContain("usage_type");
-    expect(stripe).not.toContain("metered");
-    expect(env).toContain("SMS ingår i StayBoost-abonnemanget");
+  it.each([
+    ["booking", "month", "19900"],
+    ["booking", "year", "199000"],
+    ["all", "month", "49900"],
+    ["all", "year", "499000"],
+  ] as const)("quotes %s per %s at the agreed amount and terms", (plan, interval, amount) => {
+    const body = new URLSearchParams(
+      saasCheckoutBody(
+        {
+          customerId: "cus_owner",
+          ownerId: "owner",
+          plan,
+          interval,
+          taxRateId: "txr_se",
+          successUrl: "https://example.test/ok",
+          cancelUrl: "https://example.test/cancel",
+        },
+        "attempt",
+        2_000_000_000,
+      ),
+    );
+    expect(body.get("line_items[0][price_data][unit_amount]")).toBe(amount);
+    expect(body.get("line_items[0][price_data][currency]")).toBe("sek");
+    expect(body.get("line_items[0][price_data][tax_behavior]")).toBe("exclusive");
+    expect(body.get("line_items[0][tax_rates][0]")).toBe("txr_se");
+    expect(body.get("line_items[0][price_data][recurring][interval]")).toBe(interval);
+    expect(body.get("subscription_data[metadata][sms_terms]")).toBe(
+      plan === "booking" ? "optional_2sek_v1" : null,
+    );
+    expect(body.get("metadata[sms_terms]")).toBe(plan === "booking" ? "optional_2sek_v1" : null);
+    for (const key of [
+      "line_items[0][price_data][product_data][description]",
+      "subscription_data[description]",
+    ]) {
+      expect(body.get(key)).toContain(
+        plan === "booking" ? "varje levererat SMS 2 kr exkl. moms" : "SMS ingår",
+      );
+    }
+    expect([...body.keys()].some((key) => key.startsWith("line_items[1]"))).toBe(false);
   });
 });

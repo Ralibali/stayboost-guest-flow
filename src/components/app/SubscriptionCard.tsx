@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SubscriptionSmsSettings } from "./SubscriptionSmsSettings";
 import {
   billingSituation,
   dayLabel,
@@ -7,6 +8,7 @@ import {
   PLAN_NAMES,
   PORTAL_STATUSES,
   priceLabel,
+  subscriptionLabel,
   shortDate,
   statusLabel,
   useBillingStatus,
@@ -17,15 +19,19 @@ import {
 const PLANS: Array<{ key: BillingPlan; blurb: string; recommended?: boolean }> = [
   {
     key: "all",
-    blurb: "Bokningar och merförsäljning. Ingen avgift på det gästerna köper.",
+    blurb: "Bokningar och merförsäljning. Sms ingår. Ingen StayBoost-avgift per tillvalsköp.",
     recommended: true,
   },
-  { key: "booking", blurb: "Bokningar, kalender, incheckning och dagsvyer." },
+  {
+    key: "booking",
+    blurb:
+      "Bokningar, kalender, incheckning och dagsvyer. Valfria sms kostar 2 kr per levererat sms.",
+  },
 ];
 
 /** The owner's plan, free trial and payment, at the top of the settings page. */
 export function SubscriptionCard() {
-  const { data: status, isPending, error: statusError, retry } = useBillingStatus();
+  const { ownerId, data: status, isPending, error: statusError, retry } = useBillingStatus();
   const [billingInterval, setBillingInterval] = useState<PlanInterval>("month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +84,7 @@ export function SubscriptionCard() {
         <div>
           <h2 className="font-semibold">Abonnemang</h2>
           <p className="mt-1 text-sm text-[color:var(--ink)]/60">
-            Priser utan moms. Sms ingår. Ingen bindningstid.
+            Priser exkl. moms. Ingen bindningstid.
           </p>
         </div>
         <span
@@ -153,11 +159,8 @@ export function SubscriptionCard() {
         </p>
       ) : hasPortal && subscription ? (
         <div className="mt-5">
-          {subscription.plan && subscription.planInterval ? (
-            <p className="text-[15px] font-semibold">
-              {PLAN_NAMES[subscription.plan]} ·{" "}
-              {priceLabel(subscription.plan, subscription.planInterval)}
-            </p>
+          {subscription.plan ? (
+            <p className="text-[15px] font-semibold">{subscriptionLabel(subscription)}</p>
           ) : null}
           <p className="mt-1 text-sm text-[color:var(--ink)]/65">
             {subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd
@@ -184,6 +187,12 @@ export function SubscriptionCard() {
             </a>
             .
           </p>
+          {ownerId && subscription.smsTerms !== "unavailable" ? (
+            <SubscriptionSmsSettings
+              key={`${ownerId}:${subscription.plan}:${subscription.unitAmount}:${subscription.status}:${subscription.smsTerms}`}
+              ownerId={ownerId}
+            />
+          ) : null}
         </div>
       ) : (
         <div className="mt-5">

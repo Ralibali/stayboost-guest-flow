@@ -176,6 +176,7 @@ Deno.serve(async (req) => {
       stripe_subscription_id: current.id,
       stripe_price_id: details.priceId,
       status: current.status,
+      sms_terms: details.smsTerms,
       current_period_end: unixToIso(details.currentPeriodEnd),
       cancel_at_period_end: Boolean(current.cancel_at_period_end),
       updated_at: nextBillingTimestamp(stored?.updated_at),

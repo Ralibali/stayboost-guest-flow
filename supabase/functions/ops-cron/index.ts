@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { isCronAuthorized } from "../_shared/cron-auth.ts";
 import { trialReminderDue } from "../_shared/billing-access.ts";
 import { buildEmailRequest, getEmailProvider } from "../_shared/email-provider.ts";
+import { reconcileSmsUsage } from "../_shared/sms-usage.ts";
 import { trialReminderEmail } from "../_shared/trial-reminders.ts";
 
 // StayBoost BP-4: en enda cron-ingång för återkommande bakgrundsjobb.
@@ -545,6 +546,12 @@ Deno.serve(async (req) => {
     }
 
     results.push(await runTracked(admin, "ops-health", () => scanHealth(admin)));
+
+    results.push(
+      await runTracked(admin, "sms-usage", () =>
+        reconcileSmsUsage(admin, (name) => Deno.env.get(name)),
+      ),
+    );
 
     const failed = results.filter((result) => !result.ok);
     if (failed.length) {

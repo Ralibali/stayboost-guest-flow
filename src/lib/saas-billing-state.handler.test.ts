@@ -51,7 +51,16 @@ const subscription = (id: string, status: string, created: number): SaasStripeSu
   },
 });
 
-function fixture(paused = false) {
+function fixture(envOverrides: Record<string, string | undefined> = {}) {
+  const env: Record<string, string | undefined> = {
+    SAAS_CHECKOUT_PAUSED: "false",
+    STRIPE_SECRET_KEY: "sk_test_synthetic",
+    SAAS_STRIPE_WEBHOOK_SECRET: "whsec_synthetic",
+    DENO_DEPLOYMENT_ID: "project_billing_7",
+    SB_REGION: "eu-north-1",
+    ...envOverrides,
+  };
+  const startupLog = vi.spyOn(console, "info").mockImplementation(() => {});
   const state = {
     stored: initial() as Row | null,
     subscriptions: [] as SaasStripeSubscription[],
@@ -156,20 +165,15 @@ function fixture(paused = false) {
       serve: (callback: typeof handler) => {
         handler = callback;
       },
-      env: {
-        get: (name: string) => {
-          if (name === "SAAS_CHECKOUT_PAUSED") return paused ? "true" : undefined;
-          if (name === "DENO_DEPLOYMENT_ID") return "project_billing_7";
-          if (name === "SB_REGION") return "eu-north-1";
-          return name === "STRIPE_SECRET_KEY" ? "sk_test" : "unused";
-        },
-      },
+      env: { get: (name: string) => env[name] },
     },
     ...Object.values(bindings),
   );
   return {
     state,
     checkout,
+    startupLog,
+    env,
     createClient: bindings.createClient,
     stripeReads: bindings.listOwnerSaasSubscriptions,
     post: (body: unknown, authorized = true) =>
@@ -191,7 +195,10 @@ describe("owner billing API boundaries and synchronization", () => {
   it.each([false, true])(
     "reports the worker and pause flag (%s) using only the auth client",
     async (paused) => {
-      const f = fixture(paused);
+      const f = fixture({ SAAS_CHECKOUT_PAUSED: String(paused) });
+      expect(f.startupLog.mock.calls).toEqual([
+        [JSON.stringify({ paused, deployment_id: "project_billing_7", region: "eu-north-1" })],
+      ]);
       const response = await f.post({ action: "checkout_readiness" });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
@@ -205,18 +212,41 @@ describe("owner billing API boundaries and synchronization", () => {
       expect(f.state.writes).toEqual([]);
     },
   );
-  it("requires authentication for the deployment probe", async () => {
-    const f = fixture(true);
-    const response = await f.post({ action: "checkout_readiness" }, false);
+  it.each(["checkout_readiness", "checkout"])("requires authentication for %s", async (action) => {
+    const f = fixture({ SAAS_CHECKOUT_PAUSED: undefined });
+    const response = await f.post({ action }, false);
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "unauthorized" });
     expect(f.createClient).not.toHaveBeenCalled();
   });
-  it("pauses new checkout before Stripe calls or database writes", async () => {
-    const f = fixture(true);
+  it("rechecks configuration on every request after the worker starts", async () => {
+    const f = fixture();
+    delete f.env.SAAS_STRIPE_WEBHOOK_SECRET;
+    expect((await (await f.post({ action: "checkout_readiness" })).json()).paused).toBe(true);
+    expect((await f.post({ action: "checkout" })).status).toBe(503);
+    f.env.SAAS_STRIPE_WEBHOOK_SECRET = "whsec_rotated";
+    expect((await (await f.post({ action: "checkout_readiness" })).json()).paused).toBe(false);
+    expect(f.checkout).not.toHaveBeenCalled();
+    expect(f.startupLog).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["SAAS_CHECKOUT_PAUSED", undefined],
+    ["SAAS_CHECKOUT_PAUSED", "true"],
+    ["SAAS_CHECKOUT_PAUSED", "FALSE"],
+    ["SAAS_CHECKOUT_PAUSED", ""],
+    ["STRIPE_SECRET_KEY", undefined],
+    ["STRIPE_SECRET_KEY", "pk_live_synthetic"],
+    ["SAAS_STRIPE_WEBHOOK_SECRET", undefined],
+    ["SAAS_STRIPE_WEBHOOK_SECRET", " "],
+    ["SAAS_STRIPE_WEBHOOK_SECRET", "sk_test_synthetic"],
+  ] as const)("pauses before Stripe or database work with %s=%s", async (name, value) => {
+    const f = fixture({ [name]: value });
+    const readiness = await f.post({ action: "checkout_readiness" });
+    expect((await readiness.json()).paused).toBe(true);
     const response = await f.post({ action: "checkout", plan: "booking", interval: "month" });
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "checkout_paused" });
+    expect(f.createClient).toHaveBeenCalledTimes(2);
     expect(f.stripeReads).not.toHaveBeenCalled();
     expect(f.checkout).not.toHaveBeenCalled();
     expect(f.state.writes).toEqual([]);
@@ -224,7 +254,7 @@ describe("owner billing API boundaries and synchronization", () => {
   it.each(["status", "portal"])(
     "keeps %s available while new checkout is paused",
     async (action) => {
-      const f = fixture(true);
+      const f = fixture({ SAAS_STRIPE_WEBHOOK_SECRET: undefined });
       expect((await f.post({ action })).status).toBe(200);
       expect(f.checkout).not.toHaveBeenCalled();
     },
@@ -239,6 +269,47 @@ describe("owner billing API boundaries and synchronization", () => {
     const period = new Date(2000000000 * 1000).toISOString();
     expect((await response.json()).subscription.currentPeriodEnd).toBe(period);
     expect(f.state.stored?.current_period_end).toBe(period);
+  });
+  it.each([
+    ["month", 19_900, "optional_2sek_v1", "booking", "optional_2sek_v1"],
+    ["year", 199_000, "optional_2sek_v1", "booking", "optional_2sek_v1"],
+    ["month", 19_900, undefined, "booking", "unavailable"],
+    ["year", 199_000, "unknown", "booking", "unavailable"],
+    ["month", 44_900, "optional_2sek_v1", "booking", null],
+    ["year", 449_000, undefined, "booking", null],
+    ["month", 49_900, "optional_2sek_v1", "all", null],
+  ] as const)(
+    "returns the contracted %s price %i and reconciles its SMS terms",
+    async (interval, amount, marker, plan, terms) => {
+      const f = fixture();
+      const sub = subscription("sub_contract", "active", 2);
+      sub.items!.data![0].price = {
+        id: "price_original",
+        unit_amount: amount,
+        currency: "sek",
+        recurring: { interval },
+      };
+      if (marker) sub.metadata!.sms_terms = marker;
+      f.state.subscriptions = [sub];
+      const response = await f.post({ action: "status" });
+      expect((await response.json()).subscription).toMatchObject({
+        plan,
+        planInterval: interval,
+        unitAmount: amount,
+        smsTerms: terms,
+      });
+      expect(f.state.stored).toMatchObject({ stripe_price_id: "price_original", sms_terms: terms });
+    },
+  );
+  it("clears prior SMS terms when the linked subscription is no longer present", async () => {
+    const f = fixture();
+    f.state.stored!.sms_terms = "optional_2sek_v1";
+    const response = await f.post({ action: "status" });
+    expect((await response.json()).subscription).toMatchObject({
+      status: "inactive",
+      smsTerms: null,
+    });
+    expect(f.state.stored?.sms_terms).toBeNull();
   });
   it.each([
     { plan: "upsell" },
@@ -259,7 +330,7 @@ describe("owner billing API boundaries and synchronization", () => {
     f.state.stored = null;
     expect((await f.post({ action: "checkout" })).status).toBe(200);
     expect(f.checkout).toHaveBeenCalledWith(
-      "sk_test",
+      f.env.STRIPE_SECRET_KEY,
       expect.objectContaining({ ownerId: "owner", plan: "all", interval: "month" }),
       expect.anything(),
     );

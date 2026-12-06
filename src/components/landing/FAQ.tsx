@@ -19,7 +19,7 @@ const ITEMS = [
   },
   {
     q: "Tillkommer avgifter utöver månadspriset?",
-    a: "Abonnemangspriserna visas exklusive moms. Betalleverantörens avgifter tillkommer. Det separata merförsäljningsupplägget har ingen fast månadsavgift och kostar 2 procent per tillvalsköp; kontakta oss för genomgång och aktivering. I Allt i ett tar StayBoost ingen avgift per tillvalsköp. Sms ingår och kostar inget extra per skickat meddelande.",
+    a: "Priserna är exklusive moms. Med Bokningssystem väljer du själv om du vill skicka sms till gästerna. Efter aktivering kostar varje levererat sms 2 kr. Avgiften tas upp på nästa ordinarie abonnemangsfaktura. I Allt i ett ingår sms och StayBoost tar ingen avgift per tillvalsköp. Betalleverantörens avgifter tillkommer. Separat merförsäljning kostar 2 procent per tillvalsköp utan fast månadsavgift. Boka en genomgång för att aktivera det upplägget.",
   },
   {
     q: "Hur får jag betalt för en bokning?",

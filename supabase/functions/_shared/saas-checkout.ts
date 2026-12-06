@@ -1,6 +1,7 @@
 import {
   createSaasCheckout,
   amountForPlan,
+  OPTIONAL_SMS_TERMS,
   expireSaasCheckout,
   listOwnerSaasCheckouts,
   listOwnerSaasSubscriptions,
@@ -59,7 +60,9 @@ function owned(session: SaasCheckoutSession, choice: SaasCheckoutChoice) {
 
 function sameChoice(attempt: SaasCheckoutAttempt, choice: SaasCheckoutChoice) {
   const body = new URLSearchParams(attempt.request_body);
+  const smsTerms = choice.plan === "booking" ? OPTIONAL_SMS_TERMS : null;
   return (
+    body.get("subscription_data[metadata][sms_terms]") === smsTerms &&
     body.get("metadata[plan]") === choice.plan &&
     body.get("metadata[plan_interval]") === choice.interval &&
     (body.get("metadata[trial_end]") ?? "") === (choice.trialEndUnix?.toString() ?? "") &&

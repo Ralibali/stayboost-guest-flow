@@ -169,6 +169,48 @@ function runtime(initial = subscription(), current: Subscription[] = [initial]) 
 afterEach(() => vi.restoreAllMocks());
 
 describe("authoritative SaaS subscription webhook state", () => {
+  it.each([
+    ["month", 19_900, "optional_2sek_v1"],
+    ["year", 199_000, "optional_2sek_v1"],
+    ["month", 44_900, null],
+    ["year", 449_000, null],
+    ["month", 49_900, null],
+  ] as const)(
+    "reconciles the original %s agreement at %i from the verified Stripe resource",
+    async (interval, amount, terms) => {
+      const fresh = subscription();
+      fresh.items!.data![0].price = {
+        id: "price_agreed",
+        currency: "sek",
+        unit_amount: amount,
+        recurring: { interval },
+      };
+      fresh.metadata!.sms_terms = "optional_2sek_v1";
+      const f = runtime(fresh);
+      expect(
+        (await f.request({ ...fresh, metadata: { ...fresh.metadata, sms_terms: "untrusted" } }))
+          .status,
+      ).toBe(200);
+      expect(f.state.stored).toMatchObject({
+        stripe_subscription_id: fresh.id,
+        stripe_price_id: "price_agreed",
+        sms_terms: terms,
+      });
+    },
+  );
+
+  it("holds SMS when the new booking price has unverified terms", async () => {
+    const fresh = subscription();
+    fresh.items!.data![0].price!.unit_amount = 19_900;
+    const f = runtime(fresh);
+    const result = await f.request({
+      ...fresh,
+      metadata: { ...fresh.metadata, sms_terms: "optional_2sek_v1" },
+    });
+    expect(result.status).toBe(200);
+    expect(f.state.stored).toMatchObject({ status: "active", sms_terms: "unavailable" });
+  });
+
   it("keeps the current paid state when an older incomplete event arrives later", async () => {
     const fresh = subscription();
     const f = runtime(fresh);

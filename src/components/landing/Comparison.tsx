@@ -1,5 +1,6 @@
 import { Check, Minus, X } from "lucide-react";
 import { useStayBoostStats } from "@/hooks/useStayBoostStats";
+import { amountForPlan } from "../../../supabase/functions/_shared/saas-stripe";
 import { formatInt, formatSek } from "@/lib/stats";
 
 type Cell = "ja" | "nej" | "delvis";
@@ -72,7 +73,9 @@ export function Comparison() {
   const { stats } = useStayBoostStats();
   const perBooking =
     stats.bookings2026 > 0 ? Math.round(stats.paidAddonRevenueSek / stats.bookings2026) : 0;
-  const monthsCovered = Math.max(1, Math.floor(stats.paidAddonRevenueSek / 499));
+  const bookingMonthly = amountForPlan("booking", "month") / 100;
+  const allMonthly = amountForPlan("all", "month") / 100;
+  const monthsCovered = Math.floor(stats.paidAddonRevenueSek / allMonthly);
   return (
     <section className="border-t border-[color:var(--line)] bg-white/50 py-16 sm:py-14 sm:py-20 md:py-28">
       <div className="mx-auto max-w-[920px] px-5 sm:px-6">
@@ -89,8 +92,8 @@ export function Comparison() {
             merförsäljning och teamets dagliga arbete.
           </p>
           <p className="mt-5 text-[0.975rem] font-semibold leading-relaxed text-[color:var(--ink)] sm:text-base">
-            Välj enbart merförsäljning för 2 procent per genomförd transaktion, bokningssystemet för
-            449 kronor i månaden eller allt i ett för 499 kronor i månaden.{" "}
+            Välj enbart merförsäljning för 2 procent per genomförd transaktion, bokningssystemet för{" "}
+            {bookingMonthly} kr/mån eller Allt i ett för {allMonthly} kr/mån. Priser exkl. moms.{" "}
             <span className="text-[color:var(--brass)]">Ingen bindningstid.</span>
           </p>
         </div>
@@ -132,7 +135,7 @@ export function Comparison() {
                 <td className="p-2 font-bold sm:p-4">Pris</td>
                 <td className="bg-[color:var(--forest)]/[0.04] p-2 text-center sm:p-4">
                   <span className="font-[Fraunces] text-base font-semibold text-[color:var(--forest)] sm:text-lg">
-                    Från 2 % eller 449 kr/mån
+                    2 % eller från {bookingMonthly} kr/mån
                   </span>
                 </td>
                 <td className="p-2 text-center text-[color:var(--ink)]/55 sm:p-4">
@@ -164,9 +167,9 @@ export function Comparison() {
             </p>
           </div>
           <p className="rounded-xl bg-[color:var(--forest)]/[0.06] px-4 py-3 text-center text-[0.85rem] font-medium leading-snug text-[color:var(--forest)]">
-            ≈ {formatInt(monthsCovered)} månaders
+            ≈ {formatInt(monthsCovered)} månader
             <br />
-            månader med Allt i ett
+            med Allt i ett
           </p>
         </div>
 

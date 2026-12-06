@@ -65,6 +65,7 @@ jobs:
           supabase/functions/stripe-connect-webhook/index.ts
           supabase/functions/saas-billing/index.ts
           supabase/functions/saas-stripe-webhook/index.ts
+          supabase/functions/platform-admin/index.ts
           supabase/functions/ops-cron/index.ts
           supabase/functions/stripe-checkout-diagnostic/index.ts
           supabase/functions/channel-sync/index.ts

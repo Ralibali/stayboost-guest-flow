@@ -3,9 +3,8 @@ import { CreditCard } from "lucide-react";
 import {
   billingSituation,
   dayLabel,
-  PLAN_NAMES,
   PORTAL_STATUSES,
-  priceLabel,
+  subscriptionLabel,
   statusLabel,
   useBillingStatus,
 } from "@/lib/billing-status";
@@ -30,10 +29,7 @@ export function BillingPanel() {
   const situation = billingSituation(status);
   const subscription = status.subscription;
   const live = PORTAL_STATUSES.has(subscription?.status ?? "");
-  const plan =
-    live && subscription?.plan && subscription.planInterval
-      ? `${PLAN_NAMES[subscription.plan]} · ${priceLabel(subscription.plan, subscription.planInterval)}`
-      : "Abonnemang";
+  const plan = live && subscription ? subscriptionLabel(subscription) : "Abonnemang";
   const line =
     situation.kind === "paused"
       ? "Bokningssidan är pausad"

@@ -9,6 +9,7 @@ import { forgetBillingStatus, type BillingStatus } from "./billing-status";
 type AuthSession = { user: { id: string } } | null;
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  rpc: vi.fn(),
   getSession: vi.fn(),
   session: { user: { id: "owner-a" } } as AuthSession,
   authCallbacks: new Set<(event: string, session: AuthSession) => void>(),
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./supabase", () => ({
   supabase: {
     functions: { invoke: mocks.invoke },
+    rpc: mocks.rpc,
     auth: {
       getSession: mocks.getSession,
       onAuthStateChange: (callback: (event: string, session: AuthSession) => void) => {
@@ -74,6 +76,16 @@ let container: HTMLDivElement;
 beforeEach(() => {
   forgetBillingStatus();
   mocks.invoke.mockReset();
+  mocks.rpc.mockReset().mockResolvedValue({
+    data: {
+      mode: "included",
+      enabled: true,
+      unit_amount_ore: 0,
+      confirmed_unbilled_count: 0,
+      contract_id: "sub_example",
+    },
+    error: null,
+  });
   mocks.getSession.mockReset();
   mocks.authCallbacks.clear();
   mocks.session = { user: { id: "owner-a" } };
@@ -140,12 +152,45 @@ describe("retryable owner billing status", () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(button("Välj Bokningssystem").disabled).toBe(false);
     expect(button("Välj Allt i ett").disabled).toBe(false);
-    expect(container.textContent).toContain("449 kr/mån");
+    expect(container.textContent).toContain("199 kr/mån");
     expect(container.textContent).toContain("499 kr/mån");
     expect(
       container.querySelector('a[href="/app/installningar#abonnemang"]')?.textContent,
     ).toContain("Gratis i");
   });
+
+  it.each([
+    [44900, "449 kr/mån"],
+    [19900, "199 kr/mån"],
+    [null, null],
+  ] as const)(
+    "displays the actual subscription amount in both operator views (%s öre)",
+    async (unitAmount, label) => {
+      mocks.invoke.mockResolvedValue({
+        data: {
+          ...active,
+          subscription: { ...active.subscription, plan: "booking", currency: "sek", unitAmount },
+        },
+        error: null,
+      });
+      await act(async () =>
+        root.render(
+          <>
+            <BillingPanel />
+            <SubscriptionCard />
+          </>,
+        ),
+      );
+      for (const node of [
+        container.querySelector("section#abonnemang"),
+        container.querySelector('a[href="/app/installningar#abonnemang"]'),
+      ]) {
+        expect(node?.textContent).toContain("Bokningssystem");
+        if (label) expect(node?.textContent).toContain(label);
+        else expect(node?.textContent).not.toMatch(/kr\/mån/);
+      }
+    },
+  );
 
   it("does not cache a thrown provider error as disabled billing for the next view", async () => {
     mocks.invoke
@@ -292,5 +337,99 @@ describe("retryable owner billing status", () => {
     await act(async () => button("Uppdatera betalningsstatus").click());
     expect(container.textContent).toContain("Klart! Abonnemanget är igång.");
     expect(button("Hantera abonnemang").disabled).toBe(false);
+  });
+});
+
+const optionalSms = {
+  mode: "optional",
+  enabled: false,
+  confirmed_unbilled_count: 3,
+  unit_amount_ore: 200,
+  contract_id: "sub_booking",
+};
+const bookingContract = {
+  ...active,
+  subscription: { ...active.subscription, plan: "booking", currency: "sek", unitAmount: 19900 },
+};
+
+describe("subscription SMS consent", () => {
+  it("requires an explicit opt-in at the displayed rate, binds it to the owner and contract, and can disable future texts", async () => {
+    mocks.invoke.mockResolvedValue({ data: bookingContract, error: null });
+    const save = deferred<{ data: typeof optionalSms; error: null }>();
+    mocks.rpc
+      .mockResolvedValueOnce({ data: optionalSms, error: null })
+      .mockReturnValueOnce(save.promise)
+      .mockResolvedValueOnce({ data: optionalSms, error: null });
+    await act(async () => root.render(<SubscriptionCard />));
+    expect(mocks.rpc.mock.calls).toEqual([["get_owner_sms_billing"]]);
+    expect(container.textContent).toContain("Sms är avstängt.");
+    expect(container.textContent).toContain("2 kr exkl. moms per sms med bekräftad leverans");
+    expect(container.textContent).toContain("nästa ordinarie abonnemangsfaktura");
+    expect(container.textContent).toContain("vid den årliga förnyelsen");
+    expect(container.textContent).toContain("3 st, totalt 6 kr exkl. moms.");
+    const optIn = button("Aktivera sms för 2 kr/st");
+    await act(async () => {
+      optIn.click();
+      optIn.click();
+    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("set_owner_sms_billing", {
+      p_enabled: true,
+      p_unit_amount_ore: 200,
+      p_expected_owner_id: "owner-a",
+      p_expected_contract_id: "sub_booking",
+    });
+    expect(container.textContent).not.toContain("Sms är aktiverat.");
+    await act(async () => save.resolve({ data: { ...optionalSms, enabled: true }, error: null }));
+    expect(container.textContent).toContain("Sms är aktiverat.");
+    await act(async () => button("Stäng av sms").click());
+    expect(mocks.rpc).toHaveBeenLastCalledWith("set_owner_sms_billing", {
+      p_enabled: false,
+      p_unit_amount_ore: 200,
+      p_expected_owner_id: "owner-a",
+      p_expected_contract_id: "sub_booking",
+    });
+    expect(container.textContent).toContain("Sms är avstängt.");
+  });
+
+  it.each([
+    { billingTerms: "unavailable", sms: optionalSms },
+    { billingTerms: null, sms: { ...optionalSms, mode: "unavailable" } },
+    { billingTerms: null, sms: { ...optionalSms, contract_id: null } },
+  ])(
+    "hides paid and included SMS when the contract is unverified: $billingTerms / $sms.mode",
+    async ({ billingTerms, sms }) => {
+      mocks.invoke.mockResolvedValue({
+        data: {
+          ...bookingContract,
+          subscription: { ...bookingContract.subscription, smsTerms: billingTerms },
+        },
+        error: null,
+      });
+      mocks.rpc.mockResolvedValue({ data: sms, error: null });
+      await act(async () => root.render(<SubscriptionCard />));
+      expect(container.textContent).not.toContain("Aktivera sms för 2 kr/st");
+      expect(container.textContent).not.toContain("Sms ingår i ditt abonnemang.");
+    },
+  );
+
+  it("re-reads a failed consent change and keeps an unknown contract out of the chargeable flow", async () => {
+    mocks.invoke.mockResolvedValue({ data: bookingContract, error: null });
+    mocks.rpc
+      .mockResolvedValueOnce({ data: optionalSms, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "stale contract" } })
+      .mockResolvedValueOnce({ data: { ...optionalSms, unit_amount_ore: 250 }, error: null })
+      .mockResolvedValueOnce({
+        data: { ...optionalSms, mode: "included", enabled: true },
+        error: null,
+      });
+    await act(async () => root.render(<SubscriptionCard />));
+    await act(async () => button("Aktivera sms för 2 kr/st").click());
+    expect(mocks.rpc).toHaveBeenLastCalledWith("get_owner_sms_billing");
+    expect(container.textContent).toContain("Sms-inställningen kunde inte hämtas.");
+    expect(container.textContent).not.toContain("Aktivera sms för 2 kr/st");
+    await act(async () => button("Försök igen").click());
+    expect(container.textContent).toContain("Sms ingår i ditt abonnemang.");
+    expect(container.textContent).not.toContain("Aktivera sms för 2 kr/st");
   });
 });

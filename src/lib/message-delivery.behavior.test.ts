@@ -912,3 +912,39 @@ describe("template trigger changes never turn an old queue into a new confirmati
     expect(provider).not.toHaveBeenCalled();
   });
 });
+
+it("gates the production SMS dispatch RPC and records one provider receipt for a consented send", async () => {
+  await db.exec("reset role; begin;");
+  try {
+    for (const name of [
+      "20260831130000_saas_billing_foundation.sql",
+      "20261206114709_owner_sms_billing.sql",
+    ]) {
+      await db.exec(
+        readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8"),
+      );
+    }
+    await db.query(
+      "insert into account_subscriptions(owner_id,stripe_customer_id,stripe_subscription_id,status,sms_terms) values($1,'cus_A','sub_A','active','optional_2sek_v1')",
+      [OWNER],
+    );
+    const providerId = "s" + "3".repeat(32);
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({ id: providerId }));
+    const first = await fixture("sms");
+    expect(await deliverScheduledMessage(admin, first.message, env, transport)).toBe("skipped");
+    expect(transport).not.toHaveBeenCalled();
+    await owner();
+    await db.query("select set_owner_sms_billing(true,200,$1,'sub_A')", [OWNER]);
+    const second = await fixture("sms");
+    expect(await deliverScheduledMessage(admin, second.message, env, transport)).toBe("sent");
+    expect(await deliverScheduledMessage(admin, second.message, env, transport)).toBe("skipped");
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect((await db.query("select state,provider_id from sms_usage")).rows).toEqual([
+      { state: "awaiting_delivery", provider_id: providerId },
+    ]);
+  } finally {
+    await db.exec("rollback; reset role;");
+  }
+});

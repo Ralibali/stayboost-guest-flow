@@ -22,6 +22,7 @@ export type BillingStatus = {
     planInterval?: PlanInterval | null;
     plan?: BillingPlan | null;
     unitAmount?: number | null;
+    smsTerms?: "optional_2sek_v1" | "unavailable" | null;
     currency?: string;
   };
   trialEndsAt?: string | null;
@@ -239,9 +240,27 @@ export const PLAN_NAMES: Record<BillingPlan, string> = {
   booking: "Bokningssystem",
 };
 
+function recurringPriceLabel(amountOre: number, interval: PlanInterval) {
+  return `${(amountOre / 100).toLocaleString("sv-SE")} kr/${interval === "year" ? "år" : "mån"}`;
+}
+
 export function priceLabel(plan: BillingPlan, interval: PlanInterval) {
-  const kronor = (amountForPlan(plan, interval) / 100).toLocaleString("sv-SE");
-  return `${kronor} kr/${interval === "year" ? "år" : "mån"}`;
+  return recurringPriceLabel(amountForPlan(plan, interval), interval);
+}
+
+/** The owner's actual Stripe amount may differ from the current list price. */
+export function subscriptionLabel(subscription: NonNullable<BillingStatus["subscription"]>) {
+  const name = subscription.plan ? PLAN_NAMES[subscription.plan] : "Abonnemang";
+  const { unitAmount, planInterval, currency } = subscription;
+  if (
+    !planInterval ||
+    currency?.toLowerCase() !== "sek" ||
+    typeof unitAmount !== "number" ||
+    !Number.isSafeInteger(unitAmount) ||
+    unitAmount < 0
+  )
+    return name;
+  return `${name} · ${recurringPriceLabel(unitAmount, planInterval)}`;
 }
 
 export function statusLabel(status: string | null | undefined) {

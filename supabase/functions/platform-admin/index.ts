@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   isAllowedSaasSubscriptionPrice,
   retrieveSaasSubscription,
@@ -11,8 +11,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type Admin = ReturnType<typeof createClient>;
-
 type BillingRow = {
   owner_id: string;
   stripe_customer_id: string | null;
@@ -24,7 +22,7 @@ type BillingRow = {
   updated_at: string;
 };
 
-async function listAllUsers(admin: Admin) {
+async function listAllUsers(admin: Pick<SupabaseClient, "auth">) {
   const users: Array<{ id: string; email?: string; created_at?: string; last_sign_in_at?: string }> = [];
   for (let page = 1; page <= 20; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
