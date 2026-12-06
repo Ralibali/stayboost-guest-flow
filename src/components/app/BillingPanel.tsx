@@ -12,7 +12,19 @@ import {
 
 /** A one-glance summary in the sidebar; the settings page holds the full card. */
 export function BillingPanel() {
-  const { data: status } = useBillingStatus();
+  const { data: status, error } = useBillingStatus();
+  if (error)
+    return (
+      <Link
+        to="/app/installningar"
+        hash="abonnemang"
+        className="mb-2 block rounded-xl border border-line bg-bg/70 p-3 text-xs text-ink transition hover:bg-bg"
+      >
+        <span className="block font-bold">Abonnemang</span>
+        <span className="mt-1 block">Status kunde inte hämtas</span>
+        <span className="mt-2 block font-semibold underline underline-offset-2">Försök igen</span>
+      </Link>
+    );
   if (!status?.enabled) return null;
 
   const situation = billingSituation(status);

@@ -2,6 +2,7 @@ import { Link, createFileRoute, useNavigate, useSearch } from "@tanstack/react-r
 import { useEffect, useRef, useState } from "react";
 import { safeReturnPath } from "@/lib/return-path";
 import { supabase, useSession } from "@/lib/supabase";
+import { trackOwnerSignupSucceeded } from "@/lib/owner-funnel";
 
 type LoginSearch = {
   mode?: "up";
@@ -107,10 +108,15 @@ function LoginPage() {
           },
         });
         if (error) setError(authErrorMessage(error, mode));
-        else if (!data.session) {
-          setNotice(address);
-          setPassword("");
-          setPasswordVisible(false);
+        else {
+          // Auth can return an obfuscated existing user with no identities.
+          // Count a created account, not an accepted retry or email confirmation.
+          if (data.user && data.user.identities?.length !== 0) trackOwnerSignupSucceeded();
+          if (!data.session) {
+            setNotice(address);
+            setPassword("");
+            setPasswordVisible(false);
+          }
         }
       }
     } catch {

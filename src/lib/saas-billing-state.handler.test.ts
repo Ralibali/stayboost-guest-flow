@@ -1,0 +1,289 @@
+import { readFileSync } from "node:fs";
+import { ScriptTarget, transpileModule } from "typescript";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  bookingPausedByBilling,
+  checkoutTrialEnd,
+} from "../../supabase/functions/_shared/billing-access";
+import { SaasCheckoutError } from "../../supabase/functions/_shared/saas-checkout";
+import {
+  selectCurrentSaasSubscription,
+  subscriptionPlan,
+  subscriptionStripeDetails,
+  type SaasStripeSubscription,
+} from "../../supabase/functions/_shared/saas-stripe";
+
+const source = readFileSync(
+  new URL("../../supabase/functions/saas-billing/index.ts", import.meta.url),
+  "utf8",
+).replace(/import[\s\S]*?from\s+["'][^"']+["'];\s*/g, "");
+const compiled = transpileModule(source, {
+  compilerOptions: { target: ScriptTarget.ES2022 },
+}).outputText;
+type Row = Record<string, unknown>;
+const initial = () => ({
+  owner_id: "owner",
+  stripe_customer_id: "cus_owner",
+  stripe_subscription_id: "sub_old",
+  status: "canceled",
+  updated_at: "2026-12-05T10:00:00Z",
+});
+const subscription = (id: string, status: string, created: number): SaasStripeSubscription => ({
+  id,
+  status,
+  created,
+  customer: "cus_owner",
+  current_period_end: null,
+  cancel_at_period_end: false,
+  metadata: { product: "stayboost", owner_id: "owner" },
+  items: {
+    data: [
+      {
+        price: {
+          id: "price",
+          currency: "sek",
+          unit_amount: 44900,
+          recurring: { interval: "month" },
+        },
+      },
+    ],
+  },
+});
+
+function fixture(paused = false) {
+  const state = {
+    stored: initial() as Row | null,
+    subscriptions: [] as SaasStripeSubscription[],
+    beforeStripeRead: null as (() => void) | null,
+    writes: [] as Row[],
+  };
+  const client = {
+    auth: {
+      getUser: async () => ({
+        data: { user: { id: "owner", email: "owner@example.test" } },
+        error: null,
+      }),
+    },
+    from(table: string) {
+      let operation = "select";
+      let patch: Row = {};
+      let ignoreDuplicates = false;
+      const filters: Array<(row: Row) => boolean> = [];
+      const run = () => {
+        if (table === "properties") return { data: null, error: null };
+        if (table !== "account_subscriptions") throw Error(`Unexpected table ${table}`);
+        if (operation === "upsert") {
+          if (!state.stored)
+            state.stored = { status: "inactive", updated_at: "2026-12-05T12:00:00Z", ...patch };
+          else if (!ignoreDuplicates) Object.assign(state.stored, patch);
+        } else if (operation === "update") {
+          if (!state.stored || !filters.every((filter) => filter(state.stored!)))
+            return { data: null, error: null };
+          state.writes.push({ ...patch });
+          Object.assign(state.stored, patch);
+        }
+        return {
+          data:
+            state.stored &&
+            (operation === "update" || filters.every((filter) => filter(state.stored!)))
+              ? structuredClone(state.stored)
+              : null,
+          error: null,
+        };
+      };
+      const query = {
+        select() {
+          return this;
+        },
+        update(value: Row) {
+          operation = "update";
+          patch = value;
+          return this;
+        },
+        upsert(value: Row, options: { ignoreDuplicates?: boolean }) {
+          operation = "upsert";
+          patch = value;
+          ignoreDuplicates = !!options.ignoreDuplicates;
+          return this;
+        },
+        eq(key: string, value: unknown) {
+          filters.push((row) => row[key] === value);
+          return this;
+        },
+        is(key: string, value: unknown) {
+          filters.push((row) => (row[key] ?? null) === value);
+          return this;
+        },
+        order() {
+          return this;
+        },
+        limit() {
+          return this;
+        },
+        single: async () => run(),
+        maybeSingle: async () => run(),
+        then(callback: (value: unknown) => unknown) {
+          return Promise.resolve(run()).then(callback);
+        },
+      };
+      return query;
+    },
+  };
+  const checkout = vi.fn(async () => ({ url: "https://checkout.stripe.com/owner", reused: false }));
+  const bindings = {
+    createClient: () => client,
+    bookingPausedByBilling,
+    checkoutTrialEnd,
+    SaasCheckoutError,
+    selectCurrentSaasSubscription,
+    subscriptionPlan,
+    subscriptionStripeDetails,
+    listOwnerSaasSubscriptions: vi.fn(async () => {
+      state.beforeStripeRead?.();
+      return state.subscriptions;
+    }),
+    createSaasCustomer: vi.fn(async () => ({ id: "cus_owner" })),
+    ensureSwedishVatRate: vi.fn(async () => "txr_vat"),
+    startSaasCheckout: checkout,
+    ensureSaasPortalConfiguration: vi.fn(async () => "bpc_owner"),
+    createSaasPortal: vi.fn(async () => ({ url: "https://billing.stripe.com/owner" })),
+  };
+  let handler!: (request: Request) => Promise<Response>;
+  new Function("Deno", ...Object.keys(bindings), compiled)(
+    {
+      serve: (callback: typeof handler) => {
+        handler = callback;
+      },
+      env: {
+        get: (name: string) =>
+          name === "SAAS_CHECKOUT_PAUSED"
+            ? paused
+              ? "true"
+              : undefined
+            : name === "STRIPE_SECRET_KEY"
+              ? "sk_test"
+              : "unused",
+      },
+    },
+    ...Object.values(bindings),
+  );
+  return {
+    state,
+    checkout,
+    stripeReads: bindings.listOwnerSaasSubscriptions,
+    post: (body: unknown) =>
+      handler(
+        new Request("https://example.test/saas-billing", {
+          method: "POST",
+          headers: { Authorization: "Bearer user", "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      ),
+  };
+}
+afterEach(() => vi.restoreAllMocks());
+
+describe("owner billing API boundaries and synchronization", () => {
+  it("pauses new checkout before Stripe calls or database writes", async () => {
+    const f = fixture(true);
+    const response = await f.post({ action: "checkout", plan: "booking", interval: "month" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "checkout_paused" });
+    expect(f.stripeReads).not.toHaveBeenCalled();
+    expect(f.checkout).not.toHaveBeenCalled();
+    expect(f.state.writes).toEqual([]);
+  });
+  it.each(["status", "portal"])(
+    "keeps %s available while new checkout is paused",
+    async (action) => {
+      const f = fixture(true);
+      expect((await f.post({ action })).status).toBe(200);
+      expect(f.checkout).not.toHaveBeenCalled();
+    },
+  );
+  it("persists and returns the modern item-level billing period", async () => {
+    const f = fixture();
+    const sub = subscription("sub_modern", "active", 1);
+    delete sub.current_period_end;
+    sub.items!.data![0].current_period_end = 2000000000;
+    f.state.subscriptions = [sub];
+    const response = await f.post({ action: "status" });
+    const period = new Date(2000000000 * 1000).toISOString();
+    expect((await response.json()).subscription.currentPeriodEnd).toBe(period);
+    expect(f.state.stored?.current_period_end).toBe(period);
+  });
+  it.each([
+    { plan: "upsell" },
+    { plan: "" },
+    { plan: null },
+    { interval: "weekly" },
+    { interval: null },
+  ])("rejects explicit unsupported choices %j before Stripe or writes", async (invalid) => {
+    const f = fixture();
+    const response = await f.post({ action: "checkout", ...invalid });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_plan" });
+    expect(f.checkout).not.toHaveBeenCalled();
+    expect(f.state.writes).toEqual([]);
+  });
+  it("preserves only the intentional omitted-field defaults", async () => {
+    const f = fixture();
+    f.state.stored = null;
+    expect((await f.post({ action: "checkout" })).status).toBe(200);
+    expect(f.checkout).toHaveBeenCalledWith(
+      "sk_test",
+      expect.objectContaining({ ownerId: "owner", plan: "all", interval: "month" }),
+      expect.anything(),
+    );
+  });
+  it("selects an active subscription ahead of a newer cancelled one and refuses checkout", async () => {
+    const f = fixture();
+    f.state.subscriptions = [
+      subscription("sub_cancelled", "canceled", 5),
+      subscription("sub_active", "active", 1),
+    ];
+    expect((await f.post({ action: "checkout", plan: "booking", interval: "month" })).status).toBe(
+      409,
+    );
+    expect(f.state.stored?.stripe_subscription_id).toBe("sub_active");
+    expect(f.state.stored?.status).toBe("active");
+    expect(f.checkout).not.toHaveBeenCalled();
+  });
+  it.each([false, true])(
+    "preserves a newer webhook update when an older %s sync result arrives",
+    async (clear) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const f = fixture();
+      f.state.subscriptions = clear ? [] : [subscription("sub_old", "canceled", 1)];
+      f.state.beforeStripeRead = () => {
+        f.state.stored = {
+          ...initial(),
+          stripe_subscription_id: "sub_new",
+          status: "active",
+          updated_at: "2026-12-05T12:00:01Z",
+        };
+      };
+      const response = await f.post({ action: "status" });
+      expect(response.status).toBe(200);
+      expect((await response.json()).subscription.status).toBe("active");
+      expect(f.state.stored?.stripe_subscription_id).toBe("sub_new");
+      expect(f.state.writes).toEqual([]);
+    },
+  );
+  it("stops checkout when a concurrent subscription write wins synchronization", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fixture();
+    f.state.subscriptions = [subscription("sub_old", "canceled", 1)];
+    f.state.beforeStripeRead = () => {
+      f.state.stored = {
+        ...initial(),
+        stripe_subscription_id: "sub_paid",
+        status: "active",
+        updated_at: "2026-12-05T12:00:01Z",
+      };
+    };
+    expect((await f.post({ action: "checkout", plan: "all" })).status).toBe(502);
+    expect(f.checkout).not.toHaveBeenCalled();
+    expect(f.state.stored?.status).toBe("active");
+  });
+});

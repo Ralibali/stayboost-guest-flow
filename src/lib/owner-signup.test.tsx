@@ -9,7 +9,9 @@ const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   search: { mode: "up" } as { mode?: "up" },
   navigate: vi.fn(),
+  trackSignup: vi.fn(),
 }));
+vi.mock("./owner-funnel", () => ({ trackOwnerSignupSucceeded: mocks.trackSignup }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options }),
   useNavigate: () => mocks.navigate,
@@ -52,7 +54,10 @@ async function completeSignup() {
 beforeEach(async () => {
   vi.clearAllMocks();
   mocks.search = { mode: "up" };
-  mocks.signUp.mockResolvedValue({ data: { session: null }, error: null });
+  mocks.signUp.mockResolvedValue({
+    data: { session: null, user: { id: "private-owner", identities: [{ provider: "email" }] } },
+    error: null,
+  });
   mocks.signIn.mockResolvedValue({ error: null });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
@@ -72,6 +77,7 @@ describe("owner signup and login", () => {
     await change(password(), "correct-horse-staple");
     await submit();
     expect(mocks.signUp).not.toHaveBeenCalled();
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Godkänn villkoren");
   });
 
@@ -85,11 +91,13 @@ describe("owner signup and login", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Anslutningen avbröts",
     );
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
     await submit();
     expect(mocks.signUp).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
       "owner@example.invalid",
     );
+    expect(mocks.trackSignup).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("sends one signup request, records acceptance and keeps the confirmation step separate", async () => {
@@ -103,6 +111,7 @@ describe("owner signup and login", () => {
     await submit();
     await submit();
     expect(mocks.signUp).toHaveBeenCalledTimes(1);
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
     expect(submitButton().disabled).toBe(true);
     expect(mocks.signUp).toHaveBeenCalledWith({
       email: "owner@example.invalid",
@@ -112,7 +121,13 @@ describe("owner signup and login", () => {
         data: { terms_accepted_at: expect.any(String), terms_version: "2026-12-01" },
       },
     });
-    await act(async () => resolve({ data: { session: null }, error: null }));
+    await act(async () =>
+      resolve({
+        data: { session: null, user: { id: "private-owner", identities: [{ provider: "email" }] } },
+        error: null,
+      }),
+    );
+    expect(mocks.trackSignup).toHaveBeenCalledExactlyOnceWith();
     expect(container.querySelector("form")).toBeNull();
     expect(mocks.navigate).not.toHaveBeenCalled();
     const edit = [...container.querySelectorAll("button")].find(
@@ -132,6 +147,7 @@ describe("owner signup and login", () => {
     await submit();
     expect(container.textContent).toContain("Det finns redan ett konto");
     expect(container.textContent).not.toContain("Internal provider details");
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
     const toggle = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Har redan konto? Logga in",
     )!;
@@ -139,6 +155,33 @@ describe("owner signup and login", () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(password().getAttribute("autocomplete")).toBe("current-password");
     expect(password().hasAttribute("minlength")).toBe(false);
+    await submit();
+    expect(mocks.signIn).toHaveBeenCalledOnce();
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
+  });
+
+  it("does not count an obfuscated existing account as a new signup", async () => {
+    mocks.signUp.mockResolvedValueOnce({
+      data: { session: null, user: { id: "obfuscated-owner", identities: [] } },
+      error: null,
+    });
+    await completeSignup();
+    await submit();
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    expect(mocks.trackSignup).not.toHaveBeenCalled();
+  });
+
+  it("records a created account even when Auth immediately returns a session", async () => {
+    mocks.signUp.mockResolvedValueOnce({
+      data: {
+        session: { access_token: "private-auth-token" },
+        user: { id: "private-owner", identities: [{ provider: "email" }] },
+      },
+      error: null,
+    });
+    await completeSignup();
+    await submit();
+    expect(mocks.trackSignup).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("lets the owner check their password without changing it", async () => {

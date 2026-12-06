@@ -36,6 +36,49 @@ supabase functions deploy  # publicerar funktionerna i supabase/functions/
 `supabase/config.toml` styr vilka funktioner som kör utan JWT (publika
 webhooks, gästsida, bokningsmotor, cron). Den följer med automatiskt.
 
+### Säker övergång till ett abonnemang per ägare
+
+Ändringen för SaaS Checkout kräver migrationen
+`20261205235509_saas_checkout_intents.sql` **före** publicering av den nya
+`saas-billing`. Publicera också `saas-stripe-webhook` för skyddet mot sena
+abonnemangshändelser. Den separata rättningen av gästens avbrutna kortbetalning
+kräver att `booking-engine` publiceras om.
+
+Övergången har en serverflagga: `SAAS_CHECKOUT_PAUSED=true` svarar med HTTP 503
+och `checkout_paused` för nya checkoutanrop, före Stripe-anrop och databasändringar.
+Status, kundportalen och gästernas bokningsbetalningar fortsätter att fungera.
+
+1. Sätt `SAAS_CHECKOUT_PAUSED=true` i funktionernas servermiljö. Den äldre
+   kodversionen känner inte till flaggan; pausen träder i kraft med den nya.
+2. Kör migrationen och publicera de nya funktionerna med flaggan kvar.
+3. Bekräfta i versions- och funktionsloggar att den nya `saas-billing` körs och
+   att ett autentiserat checkoutanrop ger `checkout_paused` utan Stripe-skapande.
+4. Vänta **minst sju minuter från verifierad ny version**, och kontrollera
+   loggarna så att äldre workers har avslutats. Supabase anger högst 400 sekunders
+   worker-livslängd på betald plan, 150 sekunder på gratisplan
+   ([aktuella gränser](https://supabase.com/docs/guides/functions/limits)).
+5. Häv flaggan först därefter. Nästa checkoutanrop hanterar även öppna
+   betalningslänkar som den äldre versionen hann skapa.
+
+Tabellen är serverägd, har RLS och kan bara ändras genom de två RPC-funktionerna
+som är tillåtna för `service_role`. Den sparar ett försök per ägare med frysta
+checkoutparametrar, utgångstid och Stripe-session. API-nycklar och
+Authorization-headers sparas aldrig. Pris, moms och provperiodens slut ändras
+inte av denna migration.
+
+Vid första checkoutanropet kontrollerar funktionen även äldre sessioner hos
+Stripe, över samtliga resultatsidor. Den stänger endast ägarens tidigare öppna
+StayBoost-abonnemangssessioner innan en ny skapas. En slutförd session kontrolleras
+mot abonnemangets aktuella status. Ett aktivt abonnemang spärrar nyteckning;
+en tidigare kund vars abonnemang har avslutats kan teckna på nytt.
+
+Saknad migration eller ett osäkert Stripe-/databassvar stoppar fortsatt skapande.
+Ett avbrutet anrop behåller samma försök och idempotensnyckel för återhämtning.
+Radera därför inte försöksrader som en felåtgärd. Vid återställning av kod:
+behåll tabellen och stoppa SaaS-checkout tills en version med samma skydd är på
+plats. Återställ inte till den äldre planbundna skapandelogiken medan tidigare
+betalningslänkar fortfarande kan användas.
+
 ## 4. Hemligheter för edge-funktionerna
 
 ```bash
