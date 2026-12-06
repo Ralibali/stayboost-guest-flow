@@ -267,19 +267,6 @@ function HowItWorks() {
 // billing so an approved price change cannot leave stale marketing cards.
 const PLANS = [
   {
-    key: "upsell",
-    name: "Merförsäljning",
-    description: "För dig som redan har ett bokningssystem.",
-    price: null,
-    unit: "per tillvalsköp",
-    features: [
-      "Gästsida med dina tillval",
-      "Sms och e-post ingår",
-      "Samlad överblick över beställningar",
-      "Ingen fast månadsavgift",
-    ],
-  },
-  {
     key: "booking",
     name: "Bokningssystem",
     description: "För dig som vill ta emot egna bokningar.",
@@ -300,7 +287,7 @@ const PLANS = [
     unit: "kr/mån",
     features: [
       "Allt i Bokningssystem",
-      "Allt i Merförsäljning",
+      "Tillval och gästsida",
       "Ingen StayBoost-avgift per tillvalsköp",
       "Sms och e-post ingår",
     ],
@@ -321,30 +308,22 @@ function Pricing() {
           <p>Prova gratis i 30 dagar. Inget kort, ingen startavgift och ingen bindningstid.</p>
         </div>
         <div className="sales-price-grid">
-          {PLANS.filter((plan) => plan.key !== "upsell").map((plan) => (
+          {PLANS.map((plan) => (
             <article
               key={plan.key}
               className={`sales-price-card ${plan.key === "all" ? "sales-price-card-featured" : ""}`}
               aria-labelledby={`plan-${plan.key}`}
             >
               <div className="sales-plan-label">
-                {plan.key === "all"
-                  ? "Bokning + merförsäljning"
-                  : plan.key === "booking"
-                    ? "Direktbokning"
-                    : "Behåll ditt nuvarande system"}
+                {plan.key === "all" ? "Bokning + merförsäljning" : "Direktbokning"}
               </div>
               <h3 id={`plan-${plan.key}`}>{plan.name}</h3>
               <p>{plan.description}</p>
               <div className="sales-plan-price">
-                <strong>{plan.price === null ? "2 %" : plan.price}</strong>
+                <strong>{plan.price}</strong>
                 <span>{plan.unit}</span>
               </div>
-              <p className="sales-plan-tax">
-                {plan.price === null
-                  ? "På tillval som gästen köper"
-                  : "Exkl. moms · månadsvis betalning"}
-              </p>
+              <p className="sales-plan-tax">Exkl. moms · månadsvis betalning</p>
               <ul>
                 {plan.features.map((feature) => (
                   <li key={feature}>
@@ -374,27 +353,27 @@ function Pricing() {
           <div>
             <h3>Har du redan ett bokningssystem?</h3>
             <p>
-              Börja med merförsäljning. Gästsida, tillval, sms och e-post utan fast månadsavgift.
+              Separat merförsäljning utan fast månadsavgift. Boka en genomgång så går vi igenom
+              upplägget och aktiveringen tillsammans.
             </p>
           </div>
           <div>
             <strong>2 %</strong>
             <span>per tillvalsköp</span>
           </div>
-          <Link
-            to="/app/login"
-            search={{ mode: "up" }}
+          <a
+            href="#boka-samtal"
             className="sales-button sales-button-outline"
             onClick={() =>
               trackCtaClicked({
                 surface: ANALYTICS_SURFACES.LANDING,
-                cta: ANALYTICS_CTAS.PROVA_GRATIS,
+                cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
                 location: "pricing_upsell",
               })
             }
           >
-            Prova merförsäljning <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+            Prata om merförsäljning <ArrowRight size={16} aria-hidden="true" />
+          </a>
         </div>
         <div className="sales-pricing-note">
           <p>

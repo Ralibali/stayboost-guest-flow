@@ -15,11 +15,11 @@ const ITEMS = [
   },
   {
     q: "Kan jag behålla mitt nuvarande bokningssystem?",
-    a: "Ja. Du kan börja med merförsäljningen och behålla din nuvarande bokningslösning. Kalenderkopplingar via iCal kan föra över tillgänglighet, men uppdateras inte i realtid. StayBoost är inte en kanalhanterare för Booking.com eller Airbnb. Kontrollera kalenderkopplingarna och importerade bokningar innan du byter system.",
+    a: "Ja. Boka en genomgång med oss om du vill använda merförsäljningen tillsammans med din nuvarande bokningslösning. Vi går igenom upplägg och aktivering. Kalenderkopplingar via iCal kan föra över tillgänglighet, men uppdateras inte i realtid. StayBoost är inte en kanalhanterare för Booking.com eller Airbnb. Kontrollera kalenderkopplingarna och importerade bokningar innan du byter system.",
   },
   {
     q: "Tillkommer avgifter utöver månadspriset?",
-    a: "Abonnemangspriserna visas exklusive moms. Betalleverantörens avgifter tillkommer. Merförsäljningspaketet har ingen fast månadsavgift och kostar 2 procent per tillvalsköp. I Allt i ett tar StayBoost ingen avgift per tillvalsköp. Sms ingår och kostar inget extra per skickat meddelande.",
+    a: "Abonnemangspriserna visas exklusive moms. Betalleverantörens avgifter tillkommer. Det separata merförsäljningsupplägget har ingen fast månadsavgift och kostar 2 procent per tillvalsköp; kontakta oss för genomgång och aktivering. I Allt i ett tar StayBoost ingen avgift per tillvalsköp. Sms ingår och kostar inget extra per skickat meddelande.",
   },
   {
     q: "Hur får jag betalt för en bokning?",
