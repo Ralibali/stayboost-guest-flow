@@ -13,7 +13,7 @@ SSR) körs på Lovable/valfri Node-host och har **egna** server-hemligheter (ste
 3. Spara databaslösenordet någonstans säkert
 4. Notera **Project ref** (t.ex. `abcdefghijklmnop`)
 
-## 2. Skjut ut databasen
+## 2. Databas i ett nytt projekt
 
 ```bash
 npm i -g supabase
@@ -28,6 +28,9 @@ Jämför namnen och det faktiskt installerade schemat innan `db push`; kör inte
 i `operator_management` i den ordinarie migrationsmappen.
 
 ## 3. Deploya edge-funktionerna
+
+Kommandot nedan gäller första installationen. Följ övergången nedan när ett
+befintligt projekt redan kan ta emot betalningar.
 
 ```bash
 supabase functions deploy  # publicerar funktionerna i supabase/functions/
@@ -48,17 +51,66 @@ kräver att `booking-engine` publiceras om.
 och `checkout_paused` för nya checkoutanrop, före Stripe-anrop och databasändringar.
 Status, kundportalen och gästernas bokningsbetalningar fortsätter att fungera.
 
-1. Sätt `SAAS_CHECKOUT_PAUSED=true` i funktionernas servermiljö. Den äldre
-   kodversionen känner inte till flaggan; pausen träder i kraft med den nya.
-2. Kör migrationen och publicera de nya funktionerna med flaggan kvar.
-3. Bekräfta i versions- och funktionsloggar att den nya `saas-billing` körs och
-   att ett autentiserat checkoutanrop ger `checkout_paused` utan Stripe-skapande.
-4. Vänta **minst sju minuter från verifierad ny version**, och kontrollera
-   loggarna så att äldre workers har avslutats. Supabase anger högst 400 sekunders
-   worker-livslängd på betald plan, 150 sekunder på gratisplan
-   ([aktuella gränser](https://supabase.com/docs/guides/functions/limits)).
-5. Häv flaggan först därefter. Nästa checkoutanrop hanterar även öppna
-   betalningslänkar som den äldre versionen hann skapa.
+1. Identifiera målprojektet från den levererade klientens Supabase-URL och
+   bekräfta samma projekt i Dashboard. I den här revisionen är klientens
+   reservvärde `dzicbkhtiafhsfizlxzw` och `supabase/config.toml` anger
+   `zzgbsbzgncktcipngvmp`. Byggvariabeln `VITE_SUPABASE_URL` kan också
+   styra klienten. Ange den verifierade referensen som `STAYBOOST_PROJECT_REF`
+   och kontrollera den före varje kommando. Kontrollera godkänd Git-commit.
+   Sätt sedan `SAAS_CHECKOUT_PAUSED=true` i målprojektet. Äldre workers kan fortfarande skapa
+   sessioner tills de fasats ut. Existerande Stripe-länkar går fortfarande att betala.
+2. Jämför målprojektets migrationshistorik med det installerade schemat genom
+   att läsa katalogerna i databasen. `booking-engine`
+   kräver `consume_booking_attempt` från `20261205112000_atomic_booking_attempts.sql`.
+   Därefter ger `20261205235509_saas_checkout_intents.sql` tabellen
+   `saas_checkout_intents` och funktionerna `claim_saas_checkout` och
+   `bind_saas_checkout`. Följande läsning ska ge fyra värden i målprojektet:
+
+   ```sql
+   select
+     to_regprocedure('public.consume_booking_attempt(text)') as booking_rpc,
+     to_regclass('public.saas_checkout_intents') as checkout_table,
+     to_regprocedure('public.claim_saas_checkout(uuid,uuid,text,text,timestamptz,uuid,text)') as claim_rpc,
+     to_regprocedure('public.bind_saas_checkout(uuid,uuid,text)') as bind_rpc;
+   ```
+
+   Jämför även funktionsdefinitionerna (`pg_get_functiondef`), tabellens
+   kolumner, constraints, RLS och behörigheter med migrationerna. En tom
+   träff visar ett saknat objekt. En annan tidsstämpel kan avse en redan
+   installerad migration. Kör endast godkända, faktiskt saknade ändringar i
+   tidsordning efter schemaavstämningen. Stoppa vid delvis installerat schema
+   eller okända skillnader, och kör aldrig om en redan installerad migration.
+3. Publicera `saas-stripe-webhook`, `booking-engine` och `saas-billing` från
+   samma godkända commit med pausen kvar. Rikta varje publicering med
+   `supabase functions deploy <funktionsnamn> --project-ref "$STAYBOOST_PROJECT_REF"`.
+   Anteckna de nya funktionsversionerna.
+   Anropa `saas-billing` med en autentiserad POST och kroppen
+   `{"action":"checkout_readiness"}`. Förvänta HTTP 200 med `paused: true`,
+   rätt `deploymentId` och `region`. Äldre kod svarar med 400 för den här
+   åtgärden. Anropet verifierar användaren och läser workerns miljö utan att
+   öppna en kassa. Prova själva checkoutspärrens 503-svar i testmiljön.
+4. Bekräfta att utrullningen är klar och att proben visar rätt version i de
+   regioner som tar emot trafik. Vänta **minst sju minuter** från den senaste
+   av dessa bekräftelser eller senaste loggade aktivitet på äldre version.
+   Kontrollera versions-, start- och stopploggar under hela perioden. Vid ny
+   aktivitet på äldre version, verifiera utrullningen på nytt och börja om.
+   Behåll pausen om region, version eller dränering är oklar.
+   [Supabase anger 400 sekunder på betald plan och 150 sekunder på gratisplan.](https://supabase.com/docs/guides/functions/limits)
+5. Inventera öppna Stripe Checkout-sessioner över samtliga resultatsidor.
+   Avgränsa till `mode=subscription`, StayBoosts produktmetadata och
+   verifierad ägare/kund. Gästbetalningar och andra produkter hanteras separat.
+   Äldre länkar stängs automatiskt först när samma ägare startar en ny kassa.
+   Låt de äldre länkarna löpa ut eller stäng identifierade sessioner efter
+   godkännande. Läs tillbaka status och stäm av eventuella slutförda sessioner
+   mot aktuella abonnemang. Behåll pausen vid dubbletter eller oklar ägarkoppling.
+6. När dräneringen är bekräftad och öppna äldre sessioner är avstämda, häv
+   flaggan och upprepa proben med förväntat `paused: false` på rätt version.
+
+En redan utfärdad gästkassa behåller sina ursprungliga returadresser i Stripe.
+Om glampingens äldre inbäddning bara sparade bokningen i `localStorage` kan
+den uppdaterade sidan sakna bokningsuppgifter efter returen. Gästen får då
+en neutral betalningsstatus och kan kontrollera bokningen via sin gästlänk
+eller kontakta anläggningen. Kontrollera detta vid frontendbytet.
 
 Tabellen är serverägd, har RLS och kan bara ändras genom de två RPC-funktionerna
 som är tillåtna för `service_role`. Den sparar ett försök per ägare med frysta
@@ -74,6 +126,10 @@ en tidigare kund vars abonnemang har avslutats kan teckna på nytt.
 
 Saknad migration eller ett osäkert Stripe-/databassvar stoppar fortsatt skapande.
 Ett avbrutet anrop behåller samma försök och idempotensnyckel för återhämtning.
+Om Stripe ännu inte har skapat sessionen och färre än 30 minuter återstår
+till försökets fasta utgång kan Stripe neka skapandet. Kontrollera befintliga
+sessioner och låt försöket löpa ut före ett nytt försök. Detta kan inträffa
+för en kraftigt försenad begäran nära provperiodens slut.
 Radera därför inte försöksrader som en felåtgärd. Vid återställning av kod:
 behåll tabellen och stoppa SaaS-checkout tills en version med samma skydd är på
 plats. Återställ inte till den äldre planbundna skapandelogiken medan tidigare
@@ -104,7 +160,9 @@ supabase secrets set \
 | `ELKS_*`                     | [46elks.se](https://46elks.se) → API credentials. Krävs för aktiva SMS-mallar; annars välj endast mejl i mallarna. |
 | `STRIPE_SECRET_KEY`          | Stripe Dashboard → Developers → API keys                                                                           |
 | `STRIPE_WEBHOOK_SECRET`      | Gästernas bokningsbetalningar — steg 6                                                                             |
-| `SAAS_STRIPE_WEBHOOK_SECRET` | StayBoost-abonnemanget — steg 6 (valfri, status synkas även utan)                                                  |
+| `SAAS_STRIPE_WEBHOOK_SECRET` | Signeringsnyckel för abonnemangens webhook i steg 6. Saknad nyckel ger HTTP 503 vid leverans. |
+| `STRIPE_PROPERTY_ID` | Anläggningens UUID för gästbetalningar direkt på plattformens Stripe-konto. |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | Signeringsnyckel för händelser från anslutna konton när Stripe Connect används. |
 | `RATE_LIMIT_SALT`            | Valfri. Faller tillbaka på service-role-nyckeln.                                                                   |
 | `OPERATIONS_FEED_TOKEN`      | Valfri. Driftflödet till anläggningens webbplats, se [docs/operations-feed.md](docs/operations-feed.md).           |
 | `OPERATIONS_FEED_PROPERTY_SLUG` | Krävs tillsammans med `OPERATIONS_FEED_TOKEN`: anläggningens slug.                                               |
@@ -143,12 +201,13 @@ då körs de dubbelt.
 
 ## 6. Stripe-webhooks
 
-Stripe Dashboard → **Developers → Webhooks → Add endpoint** (två stycken):
+Kontrollera befintliga destinationer i Stripe för rätt konto och miljö före ändringar. Varje destination har en egen signeringsnyckel.
 
 **A. Gästbetalningar**
 
 - URL: `https://<PROJECT-REF>.supabase.co/functions/v1/stripe-webhook`
 - Events: `checkout.session.completed`, `checkout.session.expired`,
+  `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
   `refund.created`, `refund.updated`, `refund.failed`
 - Signing secret → `STRIPE_WEBHOOK_SECRET`
 
@@ -159,8 +218,15 @@ Stripe Dashboard → **Developers → Webhooks → Add endpoint** (två stycken)
   `customer.subscription.updated`, `customer.subscription.deleted`
 - Signing secret → `SAAS_STRIPE_WEBHOOK_SECRET`
 
-Prisplan (449 kr/mån · 4 490 kr/år exkl. moms) och moms-rate skapas automatiskt
-i Stripe första gången någon startar checkout — inget att konfigurera manuellt.
+**C. Gästbetalningar på anläggningens eget konto via Stripe Connect**
+
+- Välj händelser från anslutna konton för `https://<PROJECT-REF>.supabase.co/functions/v1/stripe-connect-webhook`.
+- Aktivera gästbetalningarnas händelser i A samt `account.updated` och `account.application.deauthorized`.
+- Lägg destinationens signeringsnyckel i `STRIPE_CONNECT_WEBHOOK_SECRET`.
+
+I den här versionen kostar Bokningsmotorn 449 kr/mån eller 4 490 kr/år och
+Allt i ett 499 kr/mån eller 4 990 kr/år exklusive moms. Kontrollera beloppen
+för vald plan och period samt svensk moms i Stripe-testkassan före öppning.
 
 ## 7. Plattformsägare
 
@@ -212,7 +278,12 @@ till den).
 5. **Tillval**: badtunna, ved, frukost…
 6. **Chatt**: slå på, fyll i mottagarmejl, klistra snippeten på hemsidan
 
-## 10. Testa hela kedjan (10 min)
+## 10. Testa hela kedjan i testmiljön
+
+Använd ett separat Supabase-testprojekt, Stripes testnycklar, testanslutet
+Stripe-konto och signing secrets för motsvarande testwebhooks. Rikta
+gästens bokning, meddelanden och kanaltest mot testanläggningen och egna
+testmottagare. Testkort fungerar med testnycklar. [Stripe Testing](https://docs.stripe.com/testing)
 
 - [ ] Boka via din egen bokningssida med testkort `4242 4242 4242 4242`
 - [ ] Kolla att bokningen dyker upp i admin som **Betald**
@@ -221,7 +292,8 @@ till den).
 - [ ] Blockera samma datum i Booking.coms kalender → vänta 15 min →
       kolla att de blivit bokade i din kalender
 - [ ] Skicka ett chattmeddelande från hemsidan → kommer det till din mejl?
-- [ ] Starta ett StayBoost-abonnemang från billing-vyn med testkort → status **aktiv**
+- [ ] Starta ett StayBoost-abonnemang från billing-vyn med testkort. Kontrollera
+      **aktiv** vid betalning eller **provperiod** medan avtalad provtid återstår.
 - [ ] `ops_job_state` visar `last_succeeded_at` för alla jobb
 
 Godkänn driftsättning först när betalning, meddelanden och varje avsedd kanal har klarat verkliga provflöden. Se [övertagandet från Sirvoy](docs/sirvoy-cutover.md).

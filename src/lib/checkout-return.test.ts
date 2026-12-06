@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  canStoreCheckoutReturn,
   clearCheckoutReturn,
   followPaidReturn,
+  frameStorage,
   guestPaymentStatus,
   markCheckoutReturnReported,
   PAYMENT_CHECKS,
@@ -95,10 +97,84 @@ describe("checkout return", () => {
     expect(readCheckoutReturn(null, booking.slug, now)).toBeNull();
   });
 
+  it("only requests a site return when this tab can keep the booking", () => {
+    const shared = memory();
+    const firstTab = memory();
+    const secondTab = memory();
+    vi.stubGlobal("window", { sessionStorage: firstTab, localStorage: shared });
+    expect(canStoreCheckoutReturn(frameStorage(), booking.slug)).toBe(true);
+    expect(firstTab.data.size).toBe(0);
+    saveCheckoutReturn(frameStorage(), booking);
+    expect(canStoreCheckoutReturn(frameStorage(), booking.slug)).toBe(false);
+    vi.stubGlobal("window", { sessionStorage: secondTab, localStorage: shared });
+    expect(readCheckoutReturn(frameStorage(), booking.slug)).toBeNull();
+    expect(canStoreCheckoutReturn(frameStorage(), booking.slug)).toBe(true);
+    expect(shared.data.size).toBe(0);
+    vi.stubGlobal("window", {
+      get sessionStorage() {
+        throw new Error("blocked");
+      },
+    });
+    expect(canStoreCheckoutReturn(frameStorage(), booking.slug)).toBe(false);
+    expect(canStoreCheckoutReturn({ ...memory(), setItem: () => {} }, booking.slug)).toBe(false);
+    expect(
+      canStoreCheckoutReturn(
+        {
+          ...memory(),
+          setItem() {
+            throw new Error("quota");
+          },
+        },
+        booking.slug,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["paid", "cancelled"],
+    ["refunded", "refunded"],
+    ["refund_pending", "refund_pending"],
+    ["expired", "expired"],
+  ])(
+    "preserves the guest's status for a cancelled stay with payment=%s",
+    async (payment, reason) => {
+      const store = memory();
+      saveCheckoutReturn(store, booking);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json({
+            bookingStatus: "cancelled",
+            payment: { status: payment },
+          }),
+        ),
+      );
+      const onState = vi.fn();
+      const onPaid = vi.fn();
+      await followPaidReturn({
+        store,
+        slug: booking.slug,
+        status: (token, signal) => guestPaymentStatus("https://x.test/guest-page", token, signal),
+        signal: new AbortController().signal,
+        onState,
+        onPaid,
+      });
+      expect(onState).toHaveBeenCalledExactlyOnceWith({
+        status: "gone",
+        reason,
+        booking: expect.objectContaining(booking),
+      });
+      expect(onPaid).not.toHaveBeenCalled();
+    },
+  );
+
   it("reads the payment status from the guest page", async () => {
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ payment: { status: "paid" } })))
+      .mockResolvedValueOnce(
+        Response.json({ bookingStatus: "confirmed", payment: { status: "paid" } }),
+      )
+      .mockResolvedValueOnce(Response.json({ payment: { status: "paid" } }))
       .mockResolvedValueOnce(new Response("{}", { status: 404 }))
       .mockRejectedValueOnce(new Error("offline"));
     vi.stubGlobal("fetch", fetch);
@@ -106,6 +182,9 @@ describe("checkout return", () => {
       "paid",
     );
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ token: booking.token });
+    await expect(
+      guestPaymentStatus("https://x.test/guest-page", booking.token),
+    ).resolves.toBeNull();
     await expect(
       guestPaymentStatus("https://x.test/guest-page", booking.token),
     ).resolves.toBeNull();
@@ -171,7 +250,7 @@ describe("following a guest back from Stripe", () => {
     expect(run.onPaid).not.toHaveBeenCalled();
   });
 
-  it("thanks the guest without details when the frame has no booking", async () => {
+  it("marks the return unverified when the frame has no booking", async () => {
     const run = follow(memory(), ["paid"]);
     await run.done;
     expect(run.states).toEqual(["unknown"]);

@@ -63,7 +63,7 @@ describe("the first charge sent to Stripe Checkout", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([10, 1.5, 0])("keeps the first billing date with %s days left", async (days) => {
+  it.each([10, 2.5, 1.5, 0])("keeps the first billing date with %s days left", async (days) => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
     const request = vi.fn(async (_url: string, _init: RequestInit) =>
@@ -100,8 +100,10 @@ describe("the first charge sent to Stripe Checkout", () => {
       days === 10 ? String(trialEndUnix) : null,
     );
     expect(form.get("subscription_data[billing_cycle_anchor]")).toBe(
-      days === 1.5 ? String(trialEndUnix) : null,
+      days === 1.5 || days === 2.5 ? String(trialEndUnix) : null,
     );
-    expect(form.get("subscription_data[proration_behavior]")).toBe(days === 1.5 ? "none" : null);
+    expect(form.get("subscription_data[proration_behavior]")).toBe(
+      days === 1.5 || days === 2.5 ? "none" : null,
+    );
   });
 });

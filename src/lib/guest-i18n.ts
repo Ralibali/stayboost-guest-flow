@@ -37,6 +37,11 @@ const strings = {
       "Äldre bokning: benämningen hämtades från boendets katalog. Kontakta värden om något inte stämmer.",
     paid: "Betalningen är mottagen",
     paidBody: "Din bokning är bekräftad och betald.",
+    refundIssued: "Återbetalning genomförd",
+    closedPaymentBody: "Öppna gästsidan för att se detaljerna för din bokning.",
+    unverifiedPayment: "Vi kan inte visa betalningsstatusen",
+    unverifiedPaymentBody:
+      "Kontrollera din bokningsbekräftelse eller kontakta boendet innan du gör en ny bokning.",
     processing: "Din betalning behandlas",
     processingBody:
       "Sidan kontrollerar betalningen automatiskt. Om det tar längre tid kan du uppdatera eller kontakta boendet.",
@@ -165,6 +170,11 @@ const strings = {
       "For this older booking, the name comes from the property's current catalogue. Contact your host if anything looks wrong.",
     paid: "Payment received",
     paidBody: "Your booking is confirmed and paid.",
+    refundIssued: "Refund issued",
+    closedPaymentBody: "Open your guest page for the details of your booking.",
+    unverifiedPayment: "We could not verify the payment",
+    unverifiedPaymentBody:
+      "Check your booking confirmation or contact the property before making another booking.",
     processing: "Your payment is being processed",
     processingBody:
       "This page checks your payment automatically. If it takes longer, refresh or contact the property.",
@@ -293,6 +303,11 @@ const strings = {
       "Bei dieser älteren Buchung stammt der Name aus dem aktuellen Katalog. Kontaktieren Sie den Gastgeber bei Unstimmigkeiten.",
     paid: "Zahlung erhalten",
     paidBody: "Ihre Buchung ist bestätigt und bezahlt.",
+    refundIssued: "Erstattung erfolgt",
+    closedPaymentBody: "Öffnen Sie Ihre Gästeseite, um die Buchungsdetails zu sehen.",
+    unverifiedPayment: "Der Zahlungsstatus ist nicht verfügbar",
+    unverifiedPaymentBody:
+      "Prüfen Sie Ihre Buchungsbestätigung oder kontaktieren Sie die Unterkunft, bevor Sie erneut buchen.",
     processing: "Ihre Zahlung wird bearbeitet",
     processingBody:
       "Die Seite prüft Ihre Zahlung automatisch. Bei längerer Wartezeit aktualisieren Sie die Seite oder kontaktieren Sie die Unterkunft.",
@@ -430,6 +445,11 @@ const strings = {
       "Ældre booking: navnet er hentet fra stedets katalog. Kontakt værten, hvis noget ikke stemmer.",
     paid: "Betalingen er modtaget",
     paidBody: "Din booking er bekræftet og betalt.",
+    refundIssued: "Tilbagebetaling gennemført",
+    closedPaymentBody: "Åbn din gæsteside for at se oplysningerne om din booking.",
+    unverifiedPayment: "Vi kan ikke vise betalingsstatus",
+    unverifiedPaymentBody:
+      "Tjek din bookingbekræftelse, eller kontakt overnatningsstedet, før du booker igen.",
     processing: "Din betaling behandles",
     processingBody:
       "Siden kontrollerer betalingen automatisk. Hvis det tager længere tid, kan du opdatere eller kontakte overnatningsstedet.",
@@ -562,6 +582,11 @@ const strings = {
       "Eldre bestilling: navnet er hentet fra stedets katalog. Kontakt verten hvis noe ikke stemmer.",
     paid: "Betalingen er mottatt",
     paidBody: "Bestillingen din er bekreftet og betalt.",
+    refundIssued: "Tilbakebetaling gjennomført",
+    closedPaymentBody: "Åpne gjestesiden for å se detaljene for bestillingen din.",
+    unverifiedPayment: "Vi kan ikke vise betalingsstatusen",
+    unverifiedPaymentBody:
+      "Sjekk bestillingsbekreftelsen eller kontakt overnattingsstedet før du bestiller på nytt.",
     processing: "Betalingen din behandles",
     processingBody:
       "Siden kontrollerer betalingen automatisk. Hvis det tar lengre tid, kan du oppdatere eller kontakte overnattingsstedet.",

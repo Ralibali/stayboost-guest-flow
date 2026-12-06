@@ -31,6 +31,12 @@ export type SaasStripeSubscription = {
   };
 };
 
+/** A conditional billing write must change its version, even within the same millisecond. */
+export function nextBillingTimestamp(previous?: string | null): string {
+  const minimum = previous ? Date.parse(previous) + 1 : 0;
+  return new Date(Math.max(Date.now(), minimum)).toISOString();
+}
+
 /** A newer cancelled attempt must not replace an older paying subscription. */
 export function selectCurrentSaasSubscription(
   subscriptions: SaasStripeSubscription[],
@@ -191,12 +197,8 @@ export async function createSaasCustomer(params: {
 }
 
 export async function ensureSwedishVatRate(secretKey: string): Promise<string> {
-  const rates = await stripeRequest<StripeList<StripeTaxRate>>({
-    secretKey,
-    path: "/v1/tax_rates?active=true&limit=100",
-    method: "GET",
-  });
-  const existing = (rates.data ?? []).find(
+  const rates = await stripeList<StripeTaxRate>(secretKey, "/v1/tax_rates?active=true");
+  const existing = rates.find(
     (rate) =>
       rate.active !== false &&
       Number(rate.percentage) === 25 &&
@@ -289,7 +291,6 @@ export function saasCheckoutBody(
   params: SaasCheckoutChoice,
   attemptId: string,
   expiresAtUnix: number,
-  now = Date.now(),
 ): string {
   const amount = amountForPlan(params.plan, params.interval);
   const body = new URLSearchParams();
@@ -329,7 +330,9 @@ export function saasCheckoutBody(
   if (params.trialEndUnix) {
     const end = String(params.trialEndUnix);
     body.set("metadata[trial_end]", end);
-    if (params.trialEndUnix - now / 1000 >= 49 * 3600) {
+    // A delayed retry replays this exact form. Choose trial_end only if
+    // Stripe's 48-hour minimum still holds throughout the session lifetime.
+    if (params.trialEndUnix - expiresAtUnix >= 48 * 3600) {
       body.set("subscription_data[trial_end]", end);
     } else {
       // Checkout requires 48 hours' notice for trial_end. A free initial
@@ -390,14 +393,25 @@ export async function listOwnerSaasSubscriptions(params: {
     params.secretKey,
     `/v1/subscriptions?${query}`,
   );
-  return subscriptions
-    .filter(
-      (subscription) =>
-        stringId(subscription.customer) === params.customerId &&
-        subscription.metadata?.product === "stayboost" &&
-        subscription.metadata?.owner_id === params.ownerId &&
-        isAllowedSaasSubscriptionPrice(subscription),
+  const owned = subscriptions.filter(
+    (subscription) =>
+      stringId(subscription.customer) === params.customerId &&
+      subscription.metadata?.product === "stayboost" &&
+      subscription.metadata?.owner_id === params.ownerId,
+  );
+  // An unfamiliar live price may belong to an older or newer catalog. Do not
+  // interpret it as no subscription and open another payable Checkout.
+  if (
+    owned.some(
+      (sub) =>
+        !isAllowedSaasSubscriptionPrice(sub) &&
+        !["canceled", "incomplete_expired"].includes(sub.status),
     )
+  ) {
+    throw new Error("unsupported_subscription_price");
+  }
+  return owned
+    .filter(isAllowedSaasSubscriptionPrice)
     .sort((a, b) => Number(b.created ?? 0) - Number(a.created ?? 0));
 }
 
@@ -405,12 +419,11 @@ export async function ensureSaasPortalConfiguration(params: {
   secretKey: string;
   returnUrl: string;
 }): Promise<string> {
-  const configurations = await stripeRequest<StripeList<StripePortalConfiguration>>({
-    secretKey: params.secretKey,
-    path: "/v1/billing_portal/configurations?active=true&limit=100",
-    method: "GET",
-  });
-  const existing = (configurations.data ?? []).find(
+  const configurations = await stripeList<StripePortalConfiguration>(
+    params.secretKey,
+    "/v1/billing_portal/configurations?active=true",
+  );
+  const existing = configurations.find(
     (configuration) =>
       configuration.active !== false &&
       configuration.metadata?.product === "stayboost" &&

@@ -48,25 +48,32 @@ function runtime(initial = subscription(), current: Subscription[] = [initial]) 
     stored: row(initial) as Row | null,
     subscriptions: current,
     beforeRetrieve: null as (() => void) | null,
+    failReceiptOnce: false,
   };
   const writes: Row[] = [];
-  const claims = new Set<string>();
+  const receipts = new Set<string>();
   const client = {
     from(table: string) {
       if (table === "saas_billing_events") {
         return {
+          select: () => ({
+            eq: (_key: string, id: string) => ({
+              maybeSingle: async () => ({
+                data: receipts.has(id) ? { event_id: id } : null,
+                error: null,
+              }),
+            }),
+          }),
           insert: async (value: Row) => {
+            if (state.failReceiptOnce) {
+              state.failReceiptOnce = false;
+              return { error: { code: "synthetic_receipt_failure" } };
+            }
             const id = String(value.event_id);
-            if (claims.has(id)) return { error: { code: "23505" } };
-            claims.add(id);
+            if (receipts.has(id)) return { error: { code: "23505" } };
+            receipts.add(id);
             return { error: null };
           },
-          delete: () => ({
-            eq: async (_key: string, value: string) => {
-              claims.delete(value);
-              return { error: null };
-            },
-          }),
         };
       }
       expect(table).toBe("account_subscriptions");
@@ -145,7 +152,7 @@ function runtime(initial = subscription(), current: Subscription[] = [initial]) 
   return {
     state,
     writes,
-    claims,
+    receipts,
     list,
     retrieve,
     request: (object: Row, type = "customer.subscription.updated", id = "evt_synthetic") =>
@@ -219,7 +226,7 @@ describe("authoritative SaaS subscription webhook state", () => {
     expect(f.list).not.toHaveBeenCalled();
     expect(f.retrieve).not.toHaveBeenCalled();
     expect(f.writes).toEqual([]);
-    expect(f.claims.size).toBe(0);
+    expect(f.receipts.size).toBe(0);
   });
 
   it.each(["owner", "customer", "price"])(
@@ -234,7 +241,7 @@ describe("authoritative SaaS subscription webhook state", () => {
       const result = await f.request({ ...event });
       expect(result.status).toBe(422);
       expect(f.writes).toEqual([]);
-      expect(f.claims.size).toBe(0);
+      expect(f.receipts.size).toBe(0);
     },
   );
 
@@ -251,20 +258,77 @@ describe("authoritative SaaS subscription webhook state", () => {
     expect((await f.request({ ...old })).status).toBe(500);
     expect(f.state.stored).toMatchObject({ stripe_subscription_id: fresh.id, status: "active" });
     expect(f.writes).toEqual([]);
-    expect(f.claims.size).toBe(0);
+    expect(f.receipts.size).toBe(0);
 
     expect((await f.request({ ...old })).status).toBe(200);
     expect(f.state.stored).toMatchObject({ stripe_subscription_id: fresh.id, status: "active" });
   });
 
-  it("keeps current state and releases the event claim when Stripe is unavailable", async () => {
+  it("keeps current state and leaves the event retryable when Stripe is unavailable", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const f = runtime();
     f.retrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));
     expect((await f.request({ ...subscription(), status: "canceled" })).status).toBe(500);
     expect(f.state.stored?.status).toBe("active");
     expect(f.writes).toEqual([]);
-    expect(f.claims.size).toBe(0);
+    expect(f.receipts.size).toBe(0);
+  });
+
+  it("lets a duplicate finish while the first delivery is stalled and then fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = runtime();
+    let started!: () => void;
+    let abort!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    f.list.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          abort = () => reject(new Error("worker interrupted before synchronization"));
+          started();
+        }),
+    );
+
+    const first = f.request({ ...subscription() });
+    await pending;
+    try {
+      const second = await f.request({ ...subscription() });
+      expect(await second.json()).toEqual({ ok: true });
+      expect(f.writes).toHaveLength(1);
+    } finally {
+      abort();
+    }
+    expect((await first).status).toBe(500);
+    expect(await (await f.request({ ...subscription() })).json()).toEqual({
+      ok: true,
+      duplicate: true,
+    });
+    expect(f.writes).toHaveLength(1);
+  });
+
+  it("reconciles again after a lost completion receipt and ignores legacy unfinished claims", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = runtime();
+    f.receipts.add("evt_synthetic");
+    f.state.failReceiptOnce = true;
+    expect((await f.request({ ...subscription() })).status).toBe(500);
+    expect(f.writes).toHaveLength(1);
+    f.state.subscriptions = [subscription("sub_current", "past_due")];
+    expect((await f.request({ ...subscription() })).status).toBe(200);
+    expect(f.state.stored?.status).toBe("past_due");
+    expect(f.writes).toHaveLength(2);
+  });
+
+  it("advances the billing version on every write even when worker clocks repeat", async () => {
+    const f = runtime();
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(String(f.state.stored!.updated_at)));
+    const before = Date.now();
+    expect((await f.request({ ...subscription() })).status).toBe(200);
+    expect(Date.parse(String(f.state.stored!.updated_at))).toBe(before + 1);
+    const next = await f.request({ ...subscription() }, "customer.subscription.updated", "evt_2");
+    expect(next.status).toBe(200);
+    expect(Date.parse(String(f.state.stored!.updated_at))).toBe(before + 2);
   });
 
   it("deduplicates a successfully synchronized event without another Stripe read", async () => {

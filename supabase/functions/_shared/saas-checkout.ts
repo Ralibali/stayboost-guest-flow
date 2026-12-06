@@ -75,7 +75,13 @@ function draft(choice: SaasCheckoutChoice): SaasCheckoutDraft {
   const attemptId = crypto.randomUUID();
   // Less than Stripe's minimum idempotency retention; frozen expiry also fences
   // a worker waking after that key has been pruned.
-  const expiresAt = Math.floor(Date.now() / 1000) + 23 * 3600;
+  const now = Math.floor(Date.now() / 1000);
+  const defaultExpiry = now + 23 * 3600;
+  // An unsubmitted form cannot start a subscription at a past billing anchor.
+  // Limit its lifetime around trial end, allowing Stripe's 30-minute minimum.
+  const expiresAt = choice.trialEndUnix
+    ? Math.min(defaultExpiry, Math.max(now + 31 * 60, choice.trialEndUnix))
+    : defaultExpiry;
   return {
     owner_id: choice.ownerId,
     attempt_id: attemptId,

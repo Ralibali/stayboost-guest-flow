@@ -25,12 +25,26 @@ const MAX_AGE_MS = 3 * 60 * 60 * 1000;
 const TOKEN = /^[0-9a-f]{24}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The frame's own storage, or null where the browser blocks it. */
+/** Keep simultaneous bookings in separate tabs from replacing each other's return. */
 export function frameStorage(): CheckoutReturnStore | null {
   try {
-    return window.localStorage;
+    return window.sessionStorage;
   } catch {
     return null;
+  }
+}
+
+/** Stripe can return to the guest link directly when the embed cannot keep a new booking. */
+export function canStoreCheckoutReturn(store: CheckoutReturnStore | null, slug: string): boolean {
+  if (!store || readCheckoutReturn(store, slug)) return false;
+  const probe = KEY + ":probe";
+  try {
+    store.setItem(probe, "1");
+    const available = store.getItem(probe) === "1";
+    store.removeItem(probe);
+    return available;
+  } catch {
+    return false;
   }
 }
 
@@ -109,12 +123,23 @@ export async function guestPaymentStatus(
       signal,
     });
     if (!response.ok) return null;
-    const result = (await response.json()) as { payment?: { status?: unknown } | null } | null;
-    return typeof result?.payment?.status === "string" ? result.payment.status : null;
+    const result = (await response.json()) as {
+      bookingStatus?: unknown;
+      payment?: { status?: unknown } | null;
+    } | null;
+    const payment = result?.payment?.status;
+    if (payment === "refunded" || payment === "refund_pending" || payment === "expired")
+      return payment;
+    // A cancelled non-refundable stay can still have a paid charge.
+    if (result?.bookingStatus === "cancelled") return "cancelled";
+    if (result?.bookingStatus !== "confirmed") return null;
+    return typeof payment === "string" ? payment : null;
   } catch {
     return null;
   }
 }
+
+export type ClosedPaymentStatus = "cancelled" | "expired" | "refunded" | "refund_pending";
 
 /** What the frame shows while it follows a guest back from Stripe. */
 export type PaidReturnState =
@@ -122,7 +147,7 @@ export type PaidReturnState =
   | { status: "unknown" }
   | { status: "processing" | "paid"; booking: CheckoutReturn }
   /** Expired, cancelled or refunded: nothing to confirm. */
-  | { status: "gone" };
+  | { status: "gone"; reason: ClosedPaymentStatus; booking: CheckoutReturn };
 
 // The guest page is asked this many times, over about 45 seconds, before the
 // guest is left with the text that the payment is being processed.
@@ -130,7 +155,7 @@ export const PAYMENT_CHECKS = 8;
 
 /**
  * Follows the saved booking until the guest page has the payment. `onState`
- * gets every answer; `onPaid` runs once per booking, across reloads and tabs.
+ * gets every answer; `onPaid` runs once per saved booking, including reloads.
  * Stops when `signal` aborts.
  */
 export async function followPaidReturn({
@@ -157,7 +182,7 @@ export async function followPaidReturn({
     if (signal.aborted) return;
     if (answer === "paid") {
       onState({ status: "paid", booking: saved });
-      // Read again: another tab may have counted this booking already.
+      // Read again in case this return has already been counted.
       const latest = readCheckoutReturn(store, slug);
       if (latest?.token === saved.token && !latest.reported) {
         markCheckoutReturnReported(store, latest);
@@ -165,10 +190,16 @@ export async function followPaidReturn({
       }
       return;
     }
-    if (answer !== "pending" && answer !== null) {
+    if (
+      answer === "cancelled" ||
+      answer === "expired" ||
+      answer === "refunded" ||
+      answer === "refund_pending"
+    ) {
       clearCheckoutReturn(store);
-      return onState({ status: "gone" });
+      return onState({ status: "gone", reason: answer, booking: saved });
     }
+    if (answer !== "pending" && answer !== null) return onState({ status: "unknown" });
     onState({ status: "processing", booking: saved });
     if (check < PAYMENT_CHECKS) await wait(check < 3 ? 2000 : 8000, signal);
     if (signal.aborted) return;
@@ -193,6 +224,6 @@ function write(store: CheckoutReturnStore | null, record: CheckoutReturn) {
   try {
     store?.setItem(KEY, JSON.stringify(record));
   } catch {
-    // Without storage the site shows a plain thank-you instead of the booking.
+    // The return page shows how to check the payment if the browser loses the record.
   }
 }

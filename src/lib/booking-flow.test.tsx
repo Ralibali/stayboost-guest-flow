@@ -215,6 +215,55 @@ describe("the booking page's steps", () => {
     expect(document.activeElement).toBe(day("2027-06-16"));
   });
 
+  it("shows contact help instead of confirming an unverified glamping payment return", async () => {
+    const previousUrl = window.location.href;
+    const slug = "anlaggning-c96440";
+    const postMessage = vi.fn();
+    window.history.replaceState({}, "", "?lang=sv&embed=goglamping&payment=paid");
+    Object.defineProperty(window, "parent", { value: { postMessage }, configurable: true });
+    const referrer = vi
+      .spyOn(document, "referrer", "get")
+      .mockReturnValue("https://goglampingsweden.se/");
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug });
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Glamping",
+        slug,
+        contactEmail: "camp@example.test",
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(stockholmDay(), 60),
+      },
+      units: [tent("a")],
+      addons: [],
+    });
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    try {
+      const Page = Route.options.component!;
+      await act(async () => root.render(<Page />));
+      expect(container.querySelector("h1")?.textContent).toBe(
+        "Vi kan inte visa betalningsstatusen",
+      );
+      expect(container.textContent).not.toContain(getStrings("sv").thankYou);
+      expect(container.querySelector('a[href="mailto:camp@example.test"]')).not.toBeNull();
+      expect(request).not.toHaveBeenCalled();
+      expect(
+        postMessage.mock.calls.flat().some((message) => message?.name === "booking_paid"),
+      ).toBe(false);
+    } finally {
+      referrer.mockRestore();
+      fetchOffer.mockRestore();
+      params.mockRestore();
+      Object.defineProperty(window, "parent", { value: window, configurable: true });
+      window.history.replaceState({}, "", previousUrl);
+    }
+  });
+
   it("sends one booking request when the guest submits twice before React updates", async () => {
     const today = stockholmDay();
     const checkout = addIsoDays(today, 1);
