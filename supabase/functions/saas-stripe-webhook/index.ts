@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   isAllowedSaasSubscriptionPrice,
   listOwnerSaasSubscriptions,
+  nextBillingTimestamp,
   retrieveSaasSubscription,
   selectCurrentSaasSubscription,
   subscriptionStripeDetails,
@@ -60,18 +61,28 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const { error: claimError } = await admin.from("saas_billing_events").insert({
-    event_id: event.id,
-    event_type: event.type,
-  });
-  if (claimError?.code === "23505") return json({ ok: true, duplicate: true });
-  if (claimError) return json({ error: "event_claim_failed" }, 500);
-
-  const releaseClaim = async () => {
-    await admin.from("saas_billing_events").delete().eq("event_id", event.id);
+  // Older workers stored the raw event ID before processing it. Only a
+  // completion receipt proves this event has been applied by the new handler.
+  const receiptId = `applied:${event.id}`;
+  const finish = async (body: { ok: true; ignored?: true }) => {
+    const { error } = await admin.from("saas_billing_events").insert({
+      event_id: receiptId,
+      event_type: event.type,
+    });
+    if (error?.code === "23505") return json({ ok: true, duplicate: true });
+    if (error) throw error;
+    return json(body);
   };
 
   try {
+    const { data: receipt, error: receiptError } = await admin
+      .from("saas_billing_events")
+      .select("event_id")
+      .eq("event_id", receiptId)
+      .maybeSingle();
+    if (receiptError) throw receiptError;
+    if (receipt) return json({ ok: true, duplicate: true });
+
     const object = event.data?.object ?? {};
     const metadata =
       object.metadata && typeof object.metadata === "object"
@@ -82,12 +93,11 @@ Deno.serve(async (req) => {
     if (checkoutCompleted) {
       // This endpoint must never ingest unrelated Stripe subscriptions from the same account.
       if (object.mode !== "subscription" || metadata.product !== "stayboost") {
-        return json({ ok: true, ignored: true });
+        return await finish({ ok: true, ignored: true });
       }
       const clientReferenceId =
         typeof object.client_reference_id === "string" ? object.client_reference_id : null;
       if (!metadata.owner_id || metadata.owner_id !== clientReferenceId) {
-        await releaseClaim();
         return json({ error: "missing_subscription_binding" }, 422);
       }
     } else if (
@@ -96,21 +106,19 @@ Deno.serve(async (req) => {
       event.type === "customer.subscription.deleted"
     ) {
       if (metadata.product !== "stayboost") {
-        return json({ ok: true, ignored: true });
+        return await finish({ ok: true, ignored: true });
       }
     } else {
-      return json({ ok: true, ignored: true });
+      return await finish({ ok: true, ignored: true });
     }
 
     const ownerId = metadata.owner_id;
     if (!ownerId) {
-      await releaseClaim();
       return json({ error: "missing_owner_metadata" }, 422);
     }
     const subscriptionId = stringId(checkoutCompleted ? object.subscription : object.id);
     const customerId = stringId(object.customer);
     if (!subscriptionId || !customerId) {
-      await releaseClaim();
       return json({ error: "missing_subscription_binding" }, 422);
     }
 
@@ -123,7 +131,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (readError) throw readError;
     if (stored?.stripe_customer_id && stored.stripe_customer_id !== customerId) {
-      await releaseClaim();
       return json({ error: "customer_binding_mismatch" }, 422);
     }
 
@@ -139,11 +146,9 @@ Deno.serve(async (req) => {
       subscription.metadata?.owner_id !== ownerId ||
       stringId(subscription.customer) !== customerId
     ) {
-      await releaseClaim();
       return json({ error: "owner_binding_mismatch" }, 422);
     }
     if (!isAllowedSaasSubscriptionPrice(subscription)) {
-      await releaseClaim();
       return json({ error: "invalid_subscription_price" }, 422);
     }
 
@@ -173,7 +178,7 @@ Deno.serve(async (req) => {
       status: current.status,
       current_period_end: unixToIso(details.currentPeriodEnd),
       cancel_at_period_end: Boolean(current.cancel_at_period_end),
-      updated_at: new Date().toISOString(),
+      updated_at: nextBillingTimestamp(stored?.updated_at),
     };
     if (stored) {
       let update = admin
@@ -193,9 +198,8 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("account_subscriptions").insert(patch);
       if (error) throw error;
     }
-    return json({ ok: true });
+    return await finish({ ok: true });
   } catch (error) {
-    await releaseClaim();
     console.error("SaaS billing webhook failed", error);
     return json({ error: "processing_failed" }, 500);
   }

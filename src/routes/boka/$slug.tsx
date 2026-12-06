@@ -87,6 +87,8 @@ import {
   type EmbedEvent,
 } from "@/lib/glamping-embed";
 import {
+  type ClosedPaymentStatus,
+  canStoreCheckoutReturn,
   followPaidReturn,
   frameStorage,
   guestPaymentStatus,
@@ -223,7 +225,7 @@ function PublicBookingPage() {
     total?: number;
     stay?: { unitName: string; checkin: string; checkout: string };
     /** Set for a guest back from Stripe: whether the guest page has the payment yet. */
-    payment?: "processing" | "paid";
+    payment?: "unknown" | "processing" | "paid" | ClosedPaymentStatus;
     swishNumber?: string;
     paymentRef?: string;
     paymentExpiresAt?: string;
@@ -310,8 +312,9 @@ function PublicBookingPage() {
       signal: controller.signal,
       onState: (state) => {
         setCheckingPayment(false);
-        if (state.status === "unknown") setDone({});
-        else if (state.status === "gone") setDone(null);
+        if (state.status === "unknown") setDone({ payment: "unknown" });
+        else if (state.status === "gone")
+          setDone({ token: state.booking.token, payment: state.reason });
         else
           setDone({
             token: state.booking.token,
@@ -819,6 +822,11 @@ function PublicBookingPage() {
     setSending(true);
     setFormError(null);
     try {
+      const returnStore =
+        embedTarget && window.parent !== window && siteTakesPaidReturn(window.location.search)
+          ? frameStorage()
+          : null;
+      const returnToSite = canStoreCheckoutReturn(returnStore, slug);
       const response = await fetch(`${FUNCTIONS_BASE}/functions/v1/booking-engine`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -857,9 +865,7 @@ function PublicBookingPage() {
           ...(discountApplies ? { discountCode: discountRule!.code } : {}),
           website,
           ...(payMethod ? { paymentMethod: payMethod } : {}),
-          ...(embedTarget && siteTakesPaidReturn(window.location.search)
-            ? { returnTo: "goglamping" }
-            : {}),
+          ...(returnToSite ? { returnTo: "goglamping" } : {}),
         }),
       });
       const payload = await response.json();
@@ -957,8 +963,8 @@ function PublicBookingPage() {
           return;
         }
         if (embedTarget && window.parent !== window) {
-          if (siteTakesPaidReturn(window.location.search))
-            saveCheckoutReturn(frameStorage(), {
+          if (returnToSite)
+            saveCheckoutReturn(returnStore, {
               slug,
               token: payload.guestToken,
               total: payload.grandTotal,
@@ -1071,6 +1077,23 @@ function PublicBookingPage() {
   const guestUrl = done?.token ? `${window.location.origin}/g/${done.token}?lang=${lang}` : null;
 
   if (done) {
+    const paymentMessages = {
+      unknown: [g.unverifiedPayment, g.unverifiedPaymentBody],
+      processing: [g.processing, g.processingBody],
+      paid: [t.thankYou, g.paidBody],
+      cancelled: [g.cancelled, g.closedPaymentBody],
+      expired: [g.expired, g.expiredBody],
+      refunded: [g.refundIssued, g.closedPaymentBody],
+      refund_pending: [g.refundPending, g.refundPendingBody],
+    };
+    const [heading, message] = done.payment
+      ? paymentMessages[done.payment]
+      : done.swishNumber
+        ? [t.reservationSaved, t.confirmationAfterPayment]
+        : [
+            t.thankYou,
+            email.trim() && config.fields.email !== "hidden" ? t.confirmationOnWay : t.thankYou,
+          ];
     return (
       <div className={`sb-booking ${screenHeight} px-5 py-10 sm:py-16`} style={bookingStyle}>
         <div
@@ -1078,12 +1101,14 @@ function PublicBookingPage() {
           style={{ borderColor: C.line }}
         >
           <div className="p-7 sm:p-10">
-            <span
-              className="grid h-14 w-14 place-items-center rounded-full text-white"
-              style={{ background: C.forest }}
-            >
-              <Check size={24} />
-            </span>
+            {(!done.payment || done.payment === "paid") && (
+              <span
+                className="grid h-14 w-14 place-items-center rounded-full text-white"
+                style={{ background: C.forest }}
+              >
+                <Check size={24} />
+              </span>
+            )}
             <p
               className="mt-8 text-[11px] font-bold uppercase tracking-[0.2em]"
               style={{ color: C.brass }}
@@ -1097,11 +1122,7 @@ function PublicBookingPage() {
                 tabIndex={-1}
                 className="mt-2 font-[Fraunces] text-4xl font-semibold outline-none sm:text-5xl"
               >
-                {done.swishNumber
-                  ? t.reservationSaved
-                  : done.payment === "processing"
-                    ? g.processing
-                    : t.thankYou}
+                {heading}
               </h1>
               <p className="mt-4 text-[15px] leading-relaxed" style={{ color: C.muted }}>
                 {done.stay && done.total !== undefined && (
@@ -1111,17 +1132,13 @@ function PublicBookingPage() {
                     <br />
                   </>
                 )}
-                {done.swishNumber
-                  ? t.confirmationAfterPayment
-                  : done.payment === "processing"
-                    ? g.processingBody
-                    : done.payment === "paid"
-                      ? g.paidBody
-                      : email.trim() && config.fields.email !== "hidden"
-                        ? t.confirmationOnWay
-                        : t.thankYou}
+                {message}
               </p>
             </div>
+
+            {done.payment === "unknown" && data?.property && (
+              <BookingContact contact={data.property} slug={slug} lang={lang} />
+            )}
 
             {done.swishNumber ? (
               <div
@@ -1186,6 +1203,11 @@ function PublicBookingPage() {
               </div>
             ) : null}
 
+            {done.payment === "expired" && (
+              <button className="mt-4 min-h-11 underline" onClick={() => setDone(null)}>
+                {g.rebook}
+              </button>
+            )}
             {guestUrl && (
               <>
                 <button

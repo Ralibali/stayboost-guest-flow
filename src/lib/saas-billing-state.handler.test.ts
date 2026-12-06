@@ -7,6 +7,7 @@ import {
 } from "../../supabase/functions/_shared/billing-access";
 import { SaasCheckoutError } from "../../supabase/functions/_shared/saas-checkout";
 import {
+  nextBillingTimestamp,
   selectCurrentSaasSubscription,
   subscriptionPlan,
   subscriptionStripeDetails,
@@ -131,10 +132,11 @@ function fixture(paused = false) {
   };
   const checkout = vi.fn(async () => ({ url: "https://checkout.stripe.com/owner", reused: false }));
   const bindings = {
-    createClient: () => client,
+    createClient: vi.fn(() => client),
     bookingPausedByBilling,
     checkoutTrialEnd,
     SaasCheckoutError,
+    nextBillingTimestamp,
     selectCurrentSaasSubscription,
     subscriptionPlan,
     subscriptionStripeDetails,
@@ -155,14 +157,12 @@ function fixture(paused = false) {
         handler = callback;
       },
       env: {
-        get: (name: string) =>
-          name === "SAAS_CHECKOUT_PAUSED"
-            ? paused
-              ? "true"
-              : undefined
-            : name === "STRIPE_SECRET_KEY"
-              ? "sk_test"
-              : "unused",
+        get: (name: string) => {
+          if (name === "SAAS_CHECKOUT_PAUSED") return paused ? "true" : undefined;
+          if (name === "DENO_DEPLOYMENT_ID") return "project_billing_7";
+          if (name === "SB_REGION") return "eu-north-1";
+          return name === "STRIPE_SECRET_KEY" ? "sk_test" : "unused";
+        },
       },
     },
     ...Object.values(bindings),
@@ -170,12 +170,16 @@ function fixture(paused = false) {
   return {
     state,
     checkout,
+    createClient: bindings.createClient,
     stripeReads: bindings.listOwnerSaasSubscriptions,
-    post: (body: unknown) =>
+    post: (body: unknown, authorized = true) =>
       handler(
         new Request("https://example.test/saas-billing", {
           method: "POST",
-          headers: { Authorization: "Bearer user", "Content-Type": "application/json" },
+          headers: {
+            ...(authorized ? { Authorization: "Bearer user" } : {}),
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify(body),
         }),
       ),
@@ -184,6 +188,30 @@ function fixture(paused = false) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("owner billing API boundaries and synchronization", () => {
+  it.each([false, true])(
+    "reports the worker and pause flag (%s) using only the auth client",
+    async (paused) => {
+      const f = fixture(paused);
+      const response = await f.post({ action: "checkout_readiness" });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        paused,
+        deploymentId: "project_billing_7",
+        region: "eu-north-1",
+      });
+      expect(f.createClient).toHaveBeenCalledTimes(1);
+      expect(f.stripeReads).not.toHaveBeenCalled();
+      expect(f.checkout).not.toHaveBeenCalled();
+      expect(f.state.writes).toEqual([]);
+    },
+  );
+  it("requires authentication for the deployment probe", async () => {
+    const f = fixture(true);
+    const response = await f.post({ action: "checkout_readiness" }, false);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
+    expect(f.createClient).not.toHaveBeenCalled();
+  });
   it("pauses new checkout before Stripe calls or database writes", async () => {
     const f = fixture(true);
     const response = await f.post({ action: "checkout", plan: "booking", interval: "month" });
@@ -270,6 +298,17 @@ describe("owner billing API boundaries and synchronization", () => {
       expect(f.state.writes).toEqual([]);
     },
   );
+  it("preserves the last known status and portal for an owner with an unrecognized live price", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fixture();
+    f.state.stored = { ...initial(), status: "active" };
+    f.stripeReads.mockRejectedValue(new Error("unsupported_subscription_price"));
+    expect((await (await f.post({ action: "status" })).json()).subscription.status).toBe("active");
+    expect((await f.post({ action: "portal" })).status).toBe(200);
+    expect((await f.post({ action: "checkout" })).status).toBe(502);
+    expect(f.checkout).not.toHaveBeenCalled();
+    expect(f.state.writes).toEqual([]);
+  });
   it("stops checkout when a concurrent subscription write wins synchronization", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const f = fixture();

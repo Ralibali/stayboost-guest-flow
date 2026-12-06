@@ -6,6 +6,7 @@ import {
   ensureSaasPortalConfiguration,
   ensureSwedishVatRate,
   listOwnerSaasSubscriptions,
+  nextBillingTimestamp,
   selectCurrentSaasSubscription,
   subscriptionPlan,
   subscriptionStripeDetails,
@@ -20,7 +21,7 @@ import {
   type SaasCheckoutStore,
 } from "../_shared/saas-checkout.ts";
 
-type Action = "status" | "checkout" | "portal";
+type Action = "status" | "checkout" | "portal" | "checkout_readiness";
 type Admin = SupabaseClient;
 
 const corsHeaders = {
@@ -72,7 +73,7 @@ async function persistSubscription(
       status: subscription.status,
       current_period_end: unixToIso(details.currentPeriodEnd),
       cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
-      updated_at: new Date().toISOString(),
+      updated_at: nextBillingTimestamp(observed.updated_at),
     })
     .eq("owner_id", ownerId)
     .eq("updated_at", observed.updated_at);
@@ -197,7 +198,7 @@ Deno.serve(async (req) => {
     !body ||
     typeof body !== "object" ||
     !body.action ||
-    !["status", "checkout", "portal"].includes(body.action)
+    !["status", "checkout", "portal", "checkout_readiness"].includes(body.action)
   ) {
     return json({ error: "invalid_action" }, 400);
   }
@@ -208,8 +209,16 @@ Deno.serve(async (req) => {
   ) {
     return json({ error: "invalid_plan" }, 400);
   }
-  if (body.action === "checkout" && Deno.env.get("SAAS_CHECKOUT_PAUSED") === "true") {
-    return json({ error: "checkout_paused" }, 503);
+  if (body.action === "checkout" || body.action === "checkout_readiness") {
+    const paused = Deno.env.get("SAAS_CHECKOUT_PAUSED") === "true";
+    if (body.action === "checkout_readiness") {
+      return json({
+        paused,
+        deploymentId: Deno.env.get("DENO_DEPLOYMENT_ID") ?? null,
+        region: Deno.env.get("SB_REGION") ?? null,
+      });
+    }
+    if (paused) return json({ error: "checkout_paused" }, 503);
   }
 
   const admin = createClient(
@@ -251,7 +260,7 @@ Deno.serve(async (req) => {
             status: "inactive",
             current_period_end: null,
             cancel_at_period_end: false,
-            updated_at: new Date().toISOString(),
+            updated_at: nextBillingTimestamp(stored.updated_at),
           })
           .eq("owner_id", user.id)
           .eq("updated_at", stored.updated_at)
@@ -265,7 +274,13 @@ Deno.serve(async (req) => {
       }
     } catch (error) {
       console.error("SaaS billing sync failed", error);
-      if (body.action !== "status") return json({ error: "billing_sync_failed" }, 502);
+      // An owner can still manage the bound Stripe customer when this deployment
+      // does not recognize their subscription's price. Checkout remains blocked.
+      const unknownPrice =
+        error instanceof Error && error.message === "unsupported_subscription_price";
+      if (body.action !== "status" && !(body.action === "portal" && unknownPrice)) {
+        return json({ error: "billing_sync_failed" }, 502);
+      }
       if (error instanceof Error && error.message === "billing_state_changed") {
         const { data: latest, error: latestError } = await admin
           .from("account_subscriptions")

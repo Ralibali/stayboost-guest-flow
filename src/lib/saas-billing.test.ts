@@ -68,7 +68,6 @@ describe("StayBoost SaaS billing activation", () => {
     expect(webhook).toContain('Deno.env.get("SAAS_STRIPE_WEBHOOK_SECRET")');
     expect(webhook).toContain("verifyStripeSignature");
     expect(webhook).toContain('from("saas_billing_events").insert');
-    expect(webhook).toContain('claimError?.code === "23505"');
     expect(webhook).toContain('object.mode !== "subscription" || metadata.product !== "stayboost"');
     expect(webhook).toContain("isAllowedSaasSubscriptionPrice");
     expect(webhook).toContain('error: "invalid_subscription_price"');

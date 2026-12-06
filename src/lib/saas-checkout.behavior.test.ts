@@ -5,6 +5,8 @@ import {
   type SaasCheckoutStore,
 } from "../../supabase/functions/_shared/saas-checkout";
 import {
+  ensureSaasPortalConfiguration,
+  ensureSwedishVatRate,
   listOwnerSaasSubscriptions,
   selectCurrentSaasSubscription,
   subscriptionCurrentPeriodEnd,
@@ -231,6 +233,22 @@ describe("one payable SaaS Checkout per owner", () => {
     expect(body.get("line_items[0][tax_rates][0]")).toBe("txr_vat");
   });
 
+  it.each([
+    [2 * 3600, 2 * 3600],
+    [15 * 60, 31 * 60],
+  ])(
+    "bounds the frozen checkout lifetime with %s seconds left in the trial",
+    async (remaining, expectedLifetime) => {
+      fakeStripe();
+      const db = memoryStore();
+      const now = Date.now() / 1000;
+      await startSaasCheckout("key", { ...choice, trialEndUnix: now + remaining }, db.store);
+      const body = new URLSearchParams(db.row()!.request_body);
+      expect(body.get("expires_at")).toBe(String(now + expectedLifetime));
+      expect(body.get("subscription_data[billing_cycle_anchor]")).toBe(String(now + remaining));
+    },
+  );
+
   it("closes every legacy owner checkout across pages and leaves other products and owners alone", async () => {
     const stripe = fakeStripe();
     stripe.state.pageSize = 1;
@@ -399,6 +417,45 @@ describe("one payable SaaS Checkout per owner", () => {
   });
 });
 
+describe("shared Stripe billing configuration", () => {
+  it.each(["vat", "portal"])(
+    "reuses the existing %s configuration on a later page",
+    async (kind) => {
+      const existing =
+        kind === "vat"
+          ? {
+              id: "txr_existing",
+              active: true,
+              percentage: 25,
+              inclusive: false,
+              country: "SE",
+              metadata: { product: "stayboost", purpose: "saas_subscription" },
+            }
+          : {
+              id: "bpc_existing",
+              active: true,
+              metadata: { product: "stayboost", purpose: "customer_self_service" },
+            };
+      const fetcher = vi.fn(async (input: string, options: RequestInit) => {
+        expect(options.method).toBe("GET");
+        const after = new URL(input).searchParams.get("starting_after");
+        return Response.json(
+          after === "other"
+            ? { data: [existing], has_more: false }
+            : { data: [{ id: "other" }], has_more: true },
+        );
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const id =
+        kind === "vat"
+          ? await ensureSwedishVatRate("key")
+          : await ensureSaasPortalConfiguration({ secretKey: "key", returnUrl: choice.successUrl });
+      expect(id).toBe(existing.id);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
 describe("canonical subscription selection", () => {
   it("reads the priced item's billing period and retains the legacy top-level fallback", () => {
     const sub = subscription("sub", "active");
@@ -423,6 +480,23 @@ describe("canonical subscription selection", () => {
       selectCurrentSaasSubscription([subscription("other", "active", 5), active], "active")?.id,
     ).toBe("active");
   });
+  it("blocks checkout for an owner-bound live price outside this deployment's catalog", async () => {
+    const stripe = fakeStripe();
+    const db = memoryStore();
+    const otherPrice = subscription("sub_other_price", "active");
+    otherPrice.items!.data![0].price!.unit_amount = 19_900;
+    stripe.subscriptions.set(otherPrice.id, otherPrice);
+    await expect(startSaasCheckout("key", choice, db.store)).rejects.toThrow(
+      "unsupported_subscription_price",
+    );
+    expect(stripe.state.created).toBe(0);
+    expect(db.row()).toBeNull();
+
+    otherPrice.status = "canceled";
+    await startSaasCheckout("key", choice, db.store);
+    expect(stripe.state.created).toBe(1);
+  });
+
   it("finds the live subscription on a later page and rejects incomplete Stripe results", async () => {
     const stripe = fakeStripe();
     stripe.state.pageSize = 1;
