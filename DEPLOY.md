@@ -47,9 +47,12 @@ webhooks, gästsida, bokningsmotor, cron). Den följer med automatiskt.
 abonnemangshändelser. Den separata rättningen av gästens avbrutna kortbetalning
 kräver att `booking-engine` publiceras om.
 
-Övergången har en serverflagga: `SAAS_CHECKOUT_PAUSED=true` svarar med HTTP 503
-och `checkout_paused` för nya checkoutanrop, före Stripe-anrop och databasändringar.
-Status, kundportalen och gästernas bokningsbetalningar fortsätter att fungera.
+Nyteckning är pausad som standard. För att öppna kassan krävs exakt
+`SAAS_CHECKOUT_PAUSED=false`, en Stripe-API-nyckel i `STRIPE_SECRET_KEY` och
+abonnemangswebhookens signeringsnyckel i `SAAS_STRIPE_WEBHOOK_SECRET`.
+Om flaggan eller någon av nycklarna saknas eller har fel format svarar giltiga
+checkoutanrop med HTTP 503 och `checkout_paused` före Stripe-anrop och
+databasändringar. Pausen gäller bara nyteckning.
 
 1. Identifiera målprojektet från den levererade klientens Supabase-URL och
    bekräfta samma projekt i Dashboard. I den här revisionen är klientens
@@ -83,13 +86,15 @@ Status, kundportalen och gästernas bokningsbetalningar fortsätter att fungera.
 3. Publicera `saas-stripe-webhook`, `booking-engine` och `saas-billing` från
    samma godkända commit med pausen kvar. Rikta varje publicering med
    `supabase functions deploy <funktionsnamn> --project-ref "$STAYBOOST_PROJECT_REF"`.
-   Anteckna de nya funktionsversionerna.
-   Anropa `saas-billing` med en autentiserad POST och kroppen
-   `{"action":"checkout_readiness"}`. Förvänta HTTP 200 med `paused: true`,
-   rätt `deploymentId` och `region`. Äldre kod svarar med 400 för den här
-   åtgärden. Anropet verifierar användaren och läser workerns miljö utan att
-   öppna en kassa. Prova själva checkoutspärrens 503-svar i testmiljön.
-4. Bekräfta att utrullningen är klar och att proben visar rätt version i de
+   Anteckna de nya funktionsversionerna. Varje worker för `saas-billing`
+   skriver sin effektiva pausstatus (`paused`), sitt `deployment_id` och sin
+   `region` som JSON när den startar. Kontrollera i funktionens loggar att
+   `paused` är `true` för rätt version i varje trafikregion. Startloggen kan
+   läsas utan att agera som användare. Med en inloggad testägare kan även en
+   POST med `{"action":"checkout_readiness"}` verifiera aktuell status. Förvänta
+   HTTP 200, `paused: true` och samma `deploymentId` och `region` som i loggen.
+   Prova själva checkoutspärrens 503-svar i testmiljön.
+4. Bekräfta att utrullningen är klar och att rätt version har verifierats i de
    regioner som tar emot trafik. Vänta **minst sju minuter** från den senaste
    av dessa bekräftelser eller senaste loggade aktivitet på äldre version.
    Kontrollera versions-, start- och stopploggar under hela perioden. Vid ny
@@ -103,8 +108,11 @@ Status, kundportalen och gästernas bokningsbetalningar fortsätter att fungera.
    Låt de äldre länkarna löpa ut eller stäng identifierade sessioner efter
    godkännande. Läs tillbaka status och stäm av eventuella slutförda sessioner
    mot aktuella abonnemang. Behåll pausen vid dubbletter eller oklar ägarkoppling.
-6. När dräneringen är bekräftad och öppna äldre sessioner är avstämda, häv
-   flaggan och upprepa proben med förväntat `paused: false` på rätt version.
+6. När dräneringen är bekräftad, äldre sessioner är avstämda och
+   abonnemangswebhooken är verifierad i rätt Stripe-miljö, sätt uttryckligen
+   `SAAS_CHECKOUT_PAUSED=false` i målprojektet. Om flaggan tas bort återgår
+   nyteckningen till paus. Bekräfta den resulterande versionen och
+   `paused: false` i trafikregionerna.
 
 En redan utfärdad gästkassa behåller sina ursprungliga returadresser i Stripe.
 Om glampingens äldre inbäddning bara sparade bokningen i `localStorage` kan
@@ -149,6 +157,7 @@ supabase secrets set \
   STRIPE_SECRET_KEY="sk_live_..." \
   STRIPE_WEBHOOK_SECRET="whsec_..." \
   SAAS_STRIPE_WEBHOOK_SECRET="whsec_..." \
+  SAAS_CHECKOUT_PAUSED="true" \
   PUBLIC_APP_URL="https://stayboost.se" \
   GUEST_PAGE_BASE_URL="https://stayboost.se"
 ```

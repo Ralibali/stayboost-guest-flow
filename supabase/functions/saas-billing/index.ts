@@ -167,6 +167,18 @@ function publicSubscription(
   };
 }
 
+function checkoutPaused() {
+  return (
+    Deno.env.get("SAAS_CHECKOUT_PAUSED") !== "false" ||
+    !/^(?:sk|rk)_(?:live|test)_\S+$/.test(Deno.env.get("STRIPE_SECRET_KEY") ?? "") ||
+    !/^whsec_\S+$/.test(Deno.env.get("SAAS_STRIPE_WEBHOOK_SECRET") ?? "")
+  );
+}
+
+const deploymentId = Deno.env.get("DENO_DEPLOYMENT_ID") ?? null;
+const region = Deno.env.get("SB_REGION") ?? null;
+console.info(JSON.stringify({ paused: checkoutPaused(), deployment_id: deploymentId, region }));
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = (body: unknown, status = 200) =>
@@ -210,16 +222,11 @@ Deno.serve(async (req) => {
   ) {
     return json({ error: "invalid_plan" }, 400);
   }
-  if (body.action === "checkout" || body.action === "checkout_readiness") {
-    const paused = Deno.env.get("SAAS_CHECKOUT_PAUSED") === "true";
-    if (body.action === "checkout_readiness") {
-      return json({
-        paused,
-        deploymentId: Deno.env.get("DENO_DEPLOYMENT_ID") ?? null,
-        region: Deno.env.get("SB_REGION") ?? null,
-      });
-    }
-    if (paused) return json({ error: "checkout_paused" }, 503);
+  if (body.action === "checkout_readiness") {
+    return json({ paused: checkoutPaused(), deploymentId, region });
+  }
+  if (body.action === "checkout" && checkoutPaused()) {
+    return json({ error: "checkout_paused" }, 503);
   }
 
   const admin = createClient(
