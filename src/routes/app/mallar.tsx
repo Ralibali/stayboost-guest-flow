@@ -332,6 +332,14 @@ function TemplateWorkspace({ propertyId }: { propertyId: string }) {
             Redigera innehåll och planering för gästernas meddelanden. Förhandsvisningen använder
             exempeluppgifter och skickar ingenting.
           </p>
+          <a
+            href="/app/installningar#abonnemang"
+            target="_blank"
+            rel="noopener"
+            className="mt-1 inline-block py-2 text-sm font-semibold text-forest underline underline-offset-2"
+          >
+            Visa sms-inställning och pris för ditt abonnemang (ny flik)
+          </a>
         </div>
         <button
           onClick={() => void load()}

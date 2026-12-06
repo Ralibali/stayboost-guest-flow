@@ -55,9 +55,9 @@ describe("billing situation in the operator view", () => {
 
   it("shows the same prices as the landing page", () => {
     expect(priceLabel("all", "month")).toBe("499 kr/mån");
-    expect(priceLabel("booking", "month")).toBe("449 kr/mån");
+    expect(priceLabel("booking", "month")).toBe("199 kr/mån");
     expect(priceLabel("all", "year").replace(/\s/g, " ")).toBe("4 990 kr/år");
-    expect(priceLabel("booking", "year").replace(/\s/g, " ")).toBe("4 490 kr/år");
+    expect(priceLabel("booking", "year").replace(/\s/g, " ")).toBe("1 990 kr/år");
   });
 });
 

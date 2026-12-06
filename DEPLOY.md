@@ -224,9 +224,26 @@ Kontrollera befintliga destinationer i Stripe för rätt konto och miljö före 
 - Aktivera gästbetalningarnas händelser i A samt `account.updated` och `account.application.deauthorized`.
 - Lägg destinationens signeringsnyckel i `STRIPE_CONNECT_WEBHOOK_SECRET`.
 
-I den här versionen kostar Bokningsmotorn 449 kr/mån eller 4 490 kr/år och
-Allt i ett 499 kr/mån eller 4 990 kr/år exklusive moms. Kontrollera beloppen
-för vald plan och period samt svensk moms i Stripe-testkassan före öppning.
+Bokningssystem för nya avtal kostar 199 kr/mån eller 1 990 kr/år exklusive
+moms. Ägaren kan aktivera SMS för 2 kr exklusive moms per bekräftat levererat
+meddelande. Allt i ett kostar 499 kr/mån eller 4 990 kr/år och inkluderar SMS.
+Äldre avtal behåller sitt pris och sina SMS-villkor. Kontrollera båda
+planerna, deras årsbelopp och moms i Stripe-testkassan före öppning.
+
+För denna prisändring ska `20261206114709_owner_sms_billing.sql` installeras
+efter schemaavstämningen och före de nya versionerna av `saas-billing`,
+`saas-stripe-webhook`, `platform-admin` och `ops-cron`. Den inför
+SMS-samtycke, leveranskvitton och fakturaunderlag. Bekräfta i testmiljön att
+ägarens tillval är av från början och går att slå på och av, och att en
+redan betald äldre kund behåller sitt avtal. Publicera den matchande
+frontendversionen före återöppning av nyteckningen.
+
+Jobbet i `ops-cron` kontrollerar leveransstatus hos 46elks och lägger
+avgifterna på nästa ordinarie förnyelsefaktura för samma Stripe-abonnemang.
+På ett årsavtal är det nästa årsförnyelse. Om avtalet avslutas före nästa
+förnyelse kan avgifterna bli ofakturerade. Stäm av underlaget för detta
+abonnemang. Ett osäkert Stripe-svar eller en avvikande momssats ska kunna
+granskas utan att lägga till fakturaraden en andra gång.
 
 ## 7. Plattformsägare
 

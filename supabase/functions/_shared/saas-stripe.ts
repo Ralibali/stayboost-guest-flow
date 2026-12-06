@@ -3,12 +3,15 @@ export type BillingInterval = "month" | "year";
 export type BillingPlan = "booking" | "all";
 
 // Bokningssystem
-export const STAYBOOST_MONTHLY_ORE = 44_900;
-export const STAYBOOST_ANNUAL_ORE = 449_000;
+export const STAYBOOST_MONTHLY_ORE = 19_900;
+export const STAYBOOST_ANNUAL_ORE = 199_000;
 // Allt i ett: bokning och merförsäljning utan avgift per köp
 export const STAYBOOST_ALL_MONTHLY_ORE = 49_900;
 export const STAYBOOST_ALL_ANNUAL_ORE = 499_000;
 export const STAYBOOST_CURRENCY = "sek";
+export const OPTIONAL_SMS_TERMS = "optional_2sek_v1";
+// Existing subscriptions keep the price agreed at checkout.
+const LEGACY_BOOKING_ORE: Record<BillingInterval, number> = { month: 44_900, year: 449_000 };
 
 export type SaasStripeSubscription = {
   id: string;
@@ -141,20 +144,34 @@ export function planForPrice(
 ): BillingPlan | null {
   if (!interval || unitAmount == null) return null;
   if (unitAmount === amountForPlan("all", interval)) return "all";
-  if (unitAmount === amountForPlan("booking", interval)) return "booking";
+  if (
+    unitAmount === amountForPlan("booking", interval) ||
+    unitAmount === LEGACY_BOOKING_ORE[interval]
+  ) {
+    return "booking";
+  }
   return null;
 }
 
 export function subscriptionStripeDetails(subscription: SaasStripeSubscription) {
   const price = subscription.items?.data?.[0]?.price;
+  const interval = price?.recurring?.interval;
+  const planInterval: BillingInterval | null =
+    interval === "year" || interval === "month" ? interval : null;
+  let smsTerms: typeof OPTIONAL_SMS_TERMS | "unavailable" | null = null;
+  if (
+    price?.currency === STAYBOOST_CURRENCY &&
+    planInterval &&
+    price.unit_amount === amountForPlan("booking", planInterval)
+  ) {
+    // A current booking price alone does not grant included SMS or authorize paid SMS.
+    smsTerms =
+      subscription.metadata?.sms_terms === OPTIONAL_SMS_TERMS ? OPTIONAL_SMS_TERMS : "unavailable";
+  }
   return {
     priceId: price?.id ?? null,
-    planInterval:
-      price?.recurring?.interval === "year"
-        ? ("year" as const)
-        : price?.recurring?.interval === "month"
-          ? ("month" as const)
-          : null,
+    planInterval,
+    smsTerms,
     unitAmount: price?.unit_amount ?? null,
     currency: price?.currency ?? null,
     customerId: stringId(subscription.customer),
@@ -293,6 +310,10 @@ export function saasCheckoutBody(
   expiresAtUnix: number,
 ): string {
   const amount = amountForPlan(params.plan, params.interval);
+  const smsDescription =
+    params.plan === "booking"
+      ? "Efter aktivering kostar varje levererat SMS 2 kr exkl. moms. Beloppet läggs på nästa ordinarie abonnemangsfaktura."
+      : "SMS ingår.";
   const body = new URLSearchParams();
   body.set("mode", "subscription");
   body.set("customer", params.customerId);
@@ -313,10 +334,7 @@ export function saasCheckoutBody(
     "line_items[0][price_data][product_data][name]",
     params.plan === "all" ? "StayBoost Allt i ett" : "StayBoost Bokningssystem",
   );
-  body.set(
-    "line_items[0][price_data][product_data][description]",
-    "StayBoost-abonnemang inklusive SMS utan separat SMS-kostnad",
-  );
+  body.set("line_items[0][price_data][product_data][description]", smsDescription);
   body.set("line_items[0][price_data][product_data][metadata][product]", "stayboost");
   body.set("line_items[0][tax_rates][0]", params.taxRateId);
   body.set("line_items[0][quantity]", "1");
@@ -327,6 +345,10 @@ export function saasCheckoutBody(
   body.set("metadata[checkout_attempt]", attemptId);
   body.set("expires_at", String(expiresAtUnix));
   body.set("subscription_data[metadata][plan]", params.plan);
+  if (params.plan === "booking") {
+    body.set("metadata[sms_terms]", OPTIONAL_SMS_TERMS);
+    body.set("subscription_data[metadata][sms_terms]", OPTIONAL_SMS_TERMS);
+  }
   if (params.trialEndUnix) {
     const end = String(params.trialEndUnix);
     body.set("metadata[trial_end]", end);
@@ -346,9 +368,7 @@ export function saasCheckoutBody(
   body.set("subscription_data[metadata][plan_interval]", params.interval);
   body.set(
     "subscription_data[description]",
-    params.interval === "year"
-      ? "StayBoost årsabonnemang — SMS ingår"
-      : "StayBoost månadsabonnemang — SMS ingår",
+    `${params.interval === "year" ? "StayBoost årsabonnemang" : "StayBoost månadsabonnemang"}. ${smsDescription}`,
   );
 
   return body.toString();

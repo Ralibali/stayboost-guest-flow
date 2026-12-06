@@ -29,6 +29,9 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const subscriptionColumns =
+  "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, sms_terms, current_period_end, cancel_at_period_end, updated_at";
+
 const existingSubscriptionStatuses = new Set([
   "trialing",
   "active",
@@ -71,6 +74,7 @@ async function persistSubscription(
       stripe_subscription_id: subscription.id,
       stripe_price_id: details.priceId,
       status: subscription.status,
+      sms_terms: details.smsTerms,
       current_period_end: unixToIso(details.currentPeriodEnd),
       cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
       updated_at: nextBillingTimestamp(observed.updated_at),
@@ -80,11 +84,7 @@ async function persistSubscription(
   query = observed.stripe_subscription_id
     ? query.eq("stripe_subscription_id", observed.stripe_subscription_id)
     : query.is("stripe_subscription_id", null);
-  const { data, error } = await query
-    .select(
-      "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
-    )
-    .maybeSingle();
+  const { data, error } = await query.select(subscriptionColumns).maybeSingle();
   if (error || !data) throw error ?? new Error("billing_state_changed");
   return { row: data, details };
 }
@@ -155,6 +155,7 @@ function publicSubscription(
   const details = stripeSubscription ? subscriptionStripeDetails(stripeSubscription) : null;
   return {
     status: String(row.status ?? "inactive"),
+    smsTerms: row.sms_terms ?? null,
     currentPeriodEnd: (row.current_period_end as string | null | undefined) ?? null,
     cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
     hasCustomer: Boolean(row.stripe_customer_id),
@@ -227,9 +228,7 @@ Deno.serve(async (req) => {
   );
   const { data: stored, error: readError } = await admin
     .from("account_subscriptions")
-    .select(
-      "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
-    )
+    .select(subscriptionColumns)
     .eq("owner_id", user.id)
     .maybeSingle();
   if (readError) return json({ error: "billing_state_unavailable" }, 500);
@@ -258,6 +257,7 @@ Deno.serve(async (req) => {
             stripe_subscription_id: null,
             stripe_price_id: null,
             status: "inactive",
+            sms_terms: null,
             current_period_end: null,
             cancel_at_period_end: false,
             updated_at: nextBillingTimestamp(stored.updated_at),
@@ -265,9 +265,7 @@ Deno.serve(async (req) => {
           .eq("owner_id", user.id)
           .eq("updated_at", stored.updated_at)
           .eq("stripe_subscription_id", stored.stripe_subscription_id)
-          .select(
-            "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
-          )
+          .select(subscriptionColumns)
           .maybeSingle();
         if (clearError || !cleared) throw clearError ?? new Error("billing_state_changed");
         subscriptionState = cleared;
@@ -284,9 +282,7 @@ Deno.serve(async (req) => {
       if (error instanceof Error && error.message === "billing_state_changed") {
         const { data: latest, error: latestError } = await admin
           .from("account_subscriptions")
-          .select(
-            "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
-          )
+          .select(subscriptionColumns)
           .eq("owner_id", user.id)
           .maybeSingle();
         if (latestError) return json({ error: "billing_state_unavailable" }, 503);

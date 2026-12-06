@@ -8,9 +8,9 @@ describe("direct-booking scenario", () => {
         bookings: 8,
         bookingValue: 2500,
         commissionPercent: 15,
-        monthlyFee: 449,
+        monthlyFee: 199,
       }),
-    ).toEqual({ avoidedCommission: 3000, monthlyFee: 449, differenceBeforeOtherCosts: 2551 });
+    ).toEqual({ avoidedCommission: 3000, monthlyFee: 199, differenceBeforeOtherCosts: 2801 });
   });
   it("does not imply savings when no booking is moved or no commission is charged", () => {
     for (const input of [
@@ -18,9 +18,9 @@ describe("direct-booking scenario", () => {
       { bookings: 8, commissionPercent: 0 },
     ]) {
       expect(
-        calculateDirectBookingScenario({ ...input, bookingValue: 2500, monthlyFee: 449 })
+        calculateDirectBookingScenario({ ...input, bookingValue: 2500, monthlyFee: 199 })
           .differenceBeforeOtherCosts,
-      ).toBe(-449);
+      ).toBe(-199);
     }
   });
   it("handles fractional amounts and rejects invalid numerical inputs", () => {
@@ -29,7 +29,7 @@ describe("direct-booking scenario", () => {
         bookings: 1,
         bookingValue: 1999.95,
         commissionPercent: 12.5,
-        monthlyFee: 449,
+        monthlyFee: 199,
       }).avoidedCommission,
     ).toBe(249.99);
     expect(
@@ -37,8 +37,8 @@ describe("direct-booking scenario", () => {
         bookings: NaN,
         bookingValue: Infinity,
         commissionPercent: -15,
-        monthlyFee: 449,
+        monthlyFee: 199,
       }),
-    ).toEqual({ avoidedCommission: 0, monthlyFee: 449, differenceBeforeOtherCosts: -449 });
+    ).toEqual({ avoidedCommission: 0, monthlyFee: 199, differenceBeforeOtherCosts: -199 });
   });
 });

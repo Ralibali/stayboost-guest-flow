@@ -8,6 +8,7 @@ import {
   ensureSaasPortalConfiguration,
   ensureSwedishVatRate,
   listOwnerSaasSubscriptions,
+  saasCheckoutBody,
   selectCurrentSaasSubscription,
   subscriptionCurrentPeriodEnd,
   type SaasCheckoutChoice,
@@ -249,6 +250,47 @@ describe("one payable SaaS Checkout per owner", () => {
     },
   );
 
+  it.each([
+    ["month", "44900", "19900"],
+    ["year", "449000", "199000"],
+  ] as const)(
+    "expires the prior %s quote before issuing the current price",
+    async (interval, oldAmount, currentAmount) => {
+      const stripe = fakeStripe();
+      const db = memoryStore();
+      const oldAttempt = crypto.randomUUID();
+      const selected = { ...choice, interval };
+      const expiry = Math.floor(Date.now() / 1000) + 3600;
+      const oldBody = new URLSearchParams(saasCheckoutBody(selected, oldAttempt, expiry));
+      oldBody.set("line_items[0][price_data][unit_amount]", oldAmount);
+      oldBody.delete("metadata[sms_terms]");
+      oldBody.delete("subscription_data[metadata][sms_terms]");
+      await db.store.claim({
+        owner_id: OWNER,
+        attempt_id: oldAttempt,
+        stripe_customer_id: choice.customerId,
+        request_body: oldBody.toString(),
+        expires_at: new Date(expiry * 1000).toISOString(),
+      });
+      await db.store.bind(OWNER, oldAttempt, "cs_quoted");
+      stripe.sessions.set("cs_quoted", {
+        id: "cs_quoted",
+        customer: choice.customerId,
+        mode: "subscription",
+        client_reference_id: OWNER,
+        status: "open",
+        url: "https://checkout.stripe.com/cs_quoted",
+        metadata: { product: "stayboost", owner_id: OWNER, checkout_attempt: oldAttempt },
+      });
+      const checkout = await startSaasCheckout("key", selected, db.store);
+      expect(checkout.reused).toBe(false);
+      expect(stripe.sessions.get("cs_quoted")?.status).toBe("expired");
+      expect(
+        new URLSearchParams(db.row()!.request_body).get("line_items[0][price_data][unit_amount]"),
+      ).toBe(currentAmount);
+    },
+  );
+
   it("closes every legacy owner checkout across pages and leaves other products and owners alone", async () => {
     const stripe = fakeStripe();
     stripe.state.pageSize = 1;
@@ -484,7 +526,7 @@ describe("canonical subscription selection", () => {
     const stripe = fakeStripe();
     const db = memoryStore();
     const otherPrice = subscription("sub_other_price", "active");
-    otherPrice.items!.data![0].price!.unit_amount = 19_900;
+    otherPrice.items!.data![0].price!.unit_amount = 18_900;
     stripe.subscriptions.set(otherPrice.id, otherPrice);
     await expect(startSaasCheckout("key", choice, db.store)).rejects.toThrow(
       "unsupported_subscription_price",

@@ -13,27 +13,16 @@ const customerFacing = [
 ];
 
 describe("StayBoost commercial policy", () => {
-  it("treats SMS as included, never a separate usage charge", () => {
+  it("explains the optional per-message charge for booking and included SMS for Allt i ett", () => {
     const faq = read("src/components/landing/FAQ.tsx");
-    const terms = read("src/routes/villkor.tsx");
-
-    expect(faq).toContain("Sms ingår och kostar inget extra per skickat meddelande.");
-    expect(terms).toContain("Sms ingår i abonnemangsavgiften och debiteras inte separat");
-  });
-
-  it("does not reintroduce SMS credits, caps or per-message billing in customer-facing copy", () => {
-    const corpus = customerFacing.map(read).join("\n").toLowerCase();
-    const forbidden = [
-      "självkostnadspris per sms",
-      "överskjutande sms",
-      "sms-krediter",
-      "sms credits",
-      "månadsgräns",
-      "extra kostnad per sms",
-      "debiteras per sms",
-    ];
-
-    for (const phrase of forbidden) expect(corpus).not.toContain(phrase);
+    const terms = read("src/routes/villkor.tsx").replace(/\s+/g, " ");
+    expect(faq).toContain("Efter aktivering kostar varje levererat sms 2 kr");
+    expect(faq).toContain("I Allt i ett ingår sms");
+    expect(terms).toContain("2 kr exkl. moms per sms med bekräftad leverans");
+    expect(terms).toContain("Äldre abonnemang följer sina avtalade sms-villkor");
+    for (const source of customerFacing.map(read)) {
+      expect(source).not.toMatch(/449 (kr|kronor)|sms-krediter|överskjutande sms/i);
+    }
   });
 
   it("keeps live marketing honest: trial, demo and walkthrough CTAs, no channel manager", () => {
@@ -73,8 +62,8 @@ describe("StayBoost commercial policy", () => {
     expect(comparison).toMatch(
       /label:\s*"Kanalhanterare \(Booking\.com, Airbnb\)"[\s\S]*stayboost:\s*"nej"/,
     );
-    expect(homepage).toMatch(/449/);
-    expect(homepage).toMatch(/499/);
+    expect(homepage).toContain('amountForPlan("booking", "month")');
+    expect(homepage).toContain('amountForPlan("all", "month")');
     expect(homepage).toContain("2 %");
     expect(homepage).not.toMatch(/\b399\b|\b549\b/);
   });

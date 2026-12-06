@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/legal/LegalLayout";
+import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
 import { legalPageUrl } from "@/lib/site-url";
 
 const CANONICAL = legalPageUrl("/villkor");
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/villkor")({
 
 function Terms() {
   return (
-    <LegalLayout title="Användarvillkor" updated="1 december 2026">
+    <LegalLayout title="Användarvillkor" updated="6 december 2026">
       <p>
         Dessa villkor gäller när <strong>Aurora Media AB</strong> (”StayBoost”) tillhandahåller
         tjänsten StayBoost till dig som kund. Genom att skapa konto eller använda tjänsten godkänner
@@ -52,17 +53,25 @@ function Terms() {
         bokningar kommer in. Dina uppgifter och befintliga bokningar finns kvar.
       </p>
       <p>
-        Tjänsten abonneras till aktuellt listpris, f.n. Bokningssystem 449 kr/mån och Allt i ett 499
-        kr/mån exkl. moms, eller årsvis med två månader gratis. Väljer du ett abonnemang under
-        provperioden drar vi den första betalningen när provperioden är slut. Abonnemanget löper
-        utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
+        Vid nyteckning kostar Bokningssystem {amountForPlan("booking", "month") / 100} kr/mån och
+        Allt i ett {amountForPlan("all", "month") / 100} kr/mån exkl. moms. Vid årsbetalning betalar
+        du för tio månader. Har du ett äldre abonnemang gäller ditt avtalade pris. Väljer du ett
+        abonnemang under provperioden drar vi den första betalningen när provperioden är slut.
+        Abonnemanget löper utan bindningstid och kan sägas upp när som helst enligt avsnitt 5.
       </p>
 
       <h2>4. Pris och betalning</h2>
       <ul>
         <li>Priser anges exklusive moms i SEK och löper per månad eller år, efter ditt val.</li>
         <li>Betalning sker i förskott via kort eller faktura (14 dagars netto).</li>
-        <li>Sms ingår i abonnemangsavgiften och debiteras inte separat.</li>
+        <li>
+          I Bokningssystem med aktuellt listpris är sms ett frivilligt tillval. Efter aktivering
+          betalar du 2 kr exkl. moms per sms med bekräftad leverans. Varje meddelande räknas en gång
+          även om operatören delar upp det i flera delar. Avgiften tas upp på nästa ordinarie
+          abonnemangsfaktura. För årsabonnemang sker det vid den årliga förnyelsen. Du kan stänga av
+          tillvalet i Inställningar. I Allt i ett ingår sms. Äldre abonnemang följer sina avtalade
+          sms-villkor.
+        </li>
         <li>
           Kopplar du ditt eget Stripe-konto betalar gästerna med kort direkt till det kontot.
           Stripes villkor och avgifter gäller mellan dig och Stripe, och pengarna passerar aldrig

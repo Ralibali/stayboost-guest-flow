@@ -241,6 +241,47 @@ describe("owner billing API boundaries and synchronization", () => {
     expect(f.state.stored?.current_period_end).toBe(period);
   });
   it.each([
+    ["month", 19_900, "optional_2sek_v1", "booking", "optional_2sek_v1"],
+    ["year", 199_000, "optional_2sek_v1", "booking", "optional_2sek_v1"],
+    ["month", 19_900, undefined, "booking", "unavailable"],
+    ["year", 199_000, "unknown", "booking", "unavailable"],
+    ["month", 44_900, "optional_2sek_v1", "booking", null],
+    ["year", 449_000, undefined, "booking", null],
+    ["month", 49_900, "optional_2sek_v1", "all", null],
+  ] as const)(
+    "returns the contracted %s price %i and reconciles its SMS terms",
+    async (interval, amount, marker, plan, terms) => {
+      const f = fixture();
+      const sub = subscription("sub_contract", "active", 2);
+      sub.items!.data![0].price = {
+        id: "price_original",
+        unit_amount: amount,
+        currency: "sek",
+        recurring: { interval },
+      };
+      if (marker) sub.metadata!.sms_terms = marker;
+      f.state.subscriptions = [sub];
+      const response = await f.post({ action: "status" });
+      expect((await response.json()).subscription).toMatchObject({
+        plan,
+        planInterval: interval,
+        unitAmount: amount,
+        smsTerms: terms,
+      });
+      expect(f.state.stored).toMatchObject({ stripe_price_id: "price_original", sms_terms: terms });
+    },
+  );
+  it("clears prior SMS terms when the linked subscription is no longer present", async () => {
+    const f = fixture();
+    f.state.stored!.sms_terms = "optional_2sek_v1";
+    const response = await f.post({ action: "status" });
+    expect((await response.json()).subscription).toMatchObject({
+      status: "inactive",
+      smsTerms: null,
+    });
+    expect(f.state.stored?.sms_terms).toBeNull();
+  });
+  it.each([
     { plan: "upsell" },
     { plan: "" },
     { plan: null },

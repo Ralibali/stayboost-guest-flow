@@ -263,8 +263,6 @@ function HowItWorks() {
   );
 }
 
-// Current live prices: 449 kr for booking, 499 kr for all-in-one. Read from
-// billing so an approved price change cannot leave stale marketing cards.
 const PLANS = [
   {
     key: "booking",
@@ -277,6 +275,7 @@ const PLANS = [
       "Kalender, priser och kampanjkoder",
       "Gästuppgifter och digital incheckning",
       "Dagsöversikt och bokföringsexport",
+      "Valfria sms till gästerna, 2 kr per levererat sms",
     ],
   },
   {
@@ -323,7 +322,10 @@ function Pricing() {
                 <strong>{plan.price}</strong>
                 <span>{plan.unit}</span>
               </div>
-              <p className="sales-plan-tax">Exkl. moms · månadsvis betalning</p>
+              <p className="sales-plan-tax">
+                Exkl. moms. Vid årsbetalning{" "}
+                {(amountForPlan(plan.key, "year") / 100).toLocaleString("sv-SE")} kr/år.
+              </p>
               <ul>
                 {plan.features.map((feature) => (
                   <li key={feature}>

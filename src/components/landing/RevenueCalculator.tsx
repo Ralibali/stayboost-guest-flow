@@ -103,7 +103,7 @@ export function RevenueCalculator() {
         </div>
         <p className="sales-calculator-disclaimer">
           Ett räkneexempel, ingen prognos eller garanti. Det förutsätter att angivet antal bokningar
-          flyttas till din egen hemsida. Alla belopp är exklusive moms. Betalavgifter,
+          flyttas till din egen hemsida. Alla belopp är exklusive moms. Valfria sms, betalavgifter,
           marknadsföring och andra kostnader ingår inte. Använd samma beräkningsgrund som i ditt
           kanalavtal.
         </p>
