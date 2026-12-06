@@ -20,6 +20,11 @@ const mocks = vi.hoisted(() => ({
   pathname: "/app",
   searchStr: "",
   loginSearch: {} as Record<string, unknown>,
+  trackOnboarding: vi.fn(),
+}));
+vi.mock("./owner-funnel", () => ({
+  trackOwnerSignupSucceeded: vi.fn(),
+  trackOwnerOnboardingSucceeded: mocks.trackOnboarding,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -325,6 +330,7 @@ it("mounts the real onboarding form and reloads the layout before routing to the
   mocks.rpc.mockResolvedValue({ data: "property-a", error: null });
   await act(async () => root.render(<AppLayout />));
   await act(async () => propertyQuery.resolve({ data: [], error: null }));
+  expect(mocks.trackOnboarding).not.toHaveBeenCalled();
   for (const [placeholder, text] of [
     ["Bergs Slussar Glamping", "Min gård"],
     ["Sjöbrisretreatet", "Tält"],
@@ -345,5 +351,35 @@ it("mounts the real onboarding form and reloads the layout before routing to the
     p_units: [expect.objectContaining({ name: "Tält", max_guests: 2 })],
   });
   expect(mocks.properties).toHaveBeenCalledTimes(2);
+  expect(mocks.trackOnboarding).toHaveBeenCalledExactlyOnceWith();
   expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/app/startklart", replace: true });
+});
+
+it.each([
+  { data: null, error: { code: "22023" } },
+  { data: null, error: null },
+])("does not record an onboarding conversion when creation fails: %j", async (response) => {
+  mocks.pathname = "/app/onboarding";
+  mocks.showOnboarding = true;
+  mocks.getSession.mockResolvedValue({ data: { session: owner } });
+  mocks.rpc.mockResolvedValue(response);
+  await act(async () => root.render(<AppLayout />));
+  await act(async () => propertyQuery.resolve({ data: [], error: null }));
+  for (const [placeholder, text] of [
+    ["Bergs Slussar Glamping", "Min gård"],
+    ["Sjöbrisretreatet", "Tält"],
+  ]) {
+    const input = container.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(),
+  );
+  expect(mocks.rpc).toHaveBeenCalledOnce();
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(mocks.trackOnboarding).not.toHaveBeenCalled();
+  expect(mocks.navigate).not.toHaveBeenCalled();
 });

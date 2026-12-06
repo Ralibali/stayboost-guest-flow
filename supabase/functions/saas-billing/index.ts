@@ -1,19 +1,24 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { bookingPausedByBilling, checkoutTrialEnd } from "../_shared/billing-access.ts";
 import {
-  createSaasCheckout,
   createSaasCustomer,
   createSaasPortal,
   ensureSaasPortalConfiguration,
   ensureSwedishVatRate,
-  findOpenSaasCheckout,
   listOwnerSaasSubscriptions,
+  selectCurrentSaasSubscription,
   subscriptionPlan,
   subscriptionStripeDetails,
   type BillingInterval,
   type BillingPlan,
   type SaasStripeSubscription,
 } from "../_shared/saas-stripe.ts";
+import {
+  SaasCheckoutError,
+  startSaasCheckout,
+  type SaasCheckoutAttempt,
+  type SaasCheckoutStore,
+} from "../_shared/saas-checkout.ts";
 
 type Action = "status" | "checkout" | "portal";
 type Admin = SupabaseClient;
@@ -52,30 +57,34 @@ async function persistSubscription(
   admin: Admin,
   ownerId: string,
   subscription: SaasStripeSubscription,
+  observed: { updated_at: string; stripe_subscription_id: string | null },
 ) {
   const details = subscriptionStripeDetails(subscription);
   if (!details.customerId) throw new Error("Stripe-abonnemanget saknar customer");
 
-  const { data, error } = await admin
+  let query = admin
     .from("account_subscriptions")
-    .upsert(
-      {
-        owner_id: ownerId,
-        stripe_customer_id: details.customerId,
-        stripe_subscription_id: subscription.id,
-        stripe_price_id: details.priceId,
-        status: subscription.status,
-        current_period_end: unixToIso(subscription.current_period_end),
-        cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "owner_id" },
-    )
+    .update({
+      owner_id: ownerId,
+      stripe_customer_id: details.customerId,
+      stripe_subscription_id: subscription.id,
+      stripe_price_id: details.priceId,
+      status: subscription.status,
+      current_period_end: unixToIso(details.currentPeriodEnd),
+      cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("owner_id", ownerId)
+    .eq("updated_at", observed.updated_at);
+  query = observed.stripe_subscription_id
+    ? query.eq("stripe_subscription_id", observed.stripe_subscription_id)
+    : query.is("stripe_subscription_id", null);
+  const { data, error } = await query
     .select(
       "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
     )
-    .single();
-  if (error) throw error;
+    .maybeSingle();
+  if (error || !data) throw error ?? new Error("billing_state_changed");
   return { row: data, details };
 }
 
@@ -84,6 +93,7 @@ async function syncFromStripe(
   stripeKey: string,
   ownerId: string,
   customerId: string | null,
+  observed: { updated_at: string; stripe_subscription_id: string | null },
 ) {
   if (!customerId) return null;
   const subscriptions = await listOwnerSaasSubscriptions({
@@ -91,10 +101,49 @@ async function syncFromStripe(
     customerId,
     ownerId,
   });
-  const subscription = subscriptions[0] ?? null;
+  const subscription = selectCurrentSaasSubscription(
+    subscriptions,
+    observed.stripe_subscription_id,
+  );
   if (!subscription) return null;
-  const persisted = await persistSubscription(admin, ownerId, subscription);
+  const persisted = await persistSubscription(admin, ownerId, subscription, observed);
   return { subscription, ...persisted };
+}
+
+function checkoutStore(admin: Admin): SaasCheckoutStore {
+  return {
+    async claim(draft, previous) {
+      const { data, error } = await admin.rpc("claim_saas_checkout", {
+        p_owner_id: draft.owner_id,
+        p_attempt_id: draft.attempt_id,
+        p_customer_id: draft.stripe_customer_id,
+        p_request_body: draft.request_body,
+        p_expires_at: draft.expires_at,
+        p_expected_attempt_id: previous?.attemptId ?? null,
+        p_closed_session_id: previous?.closedSessionId ?? null,
+      });
+      if (error || !data) throw error ?? new Error("checkout_state_unavailable");
+      return data as SaasCheckoutAttempt;
+    },
+    async bind(ownerId, attemptId, sessionId) {
+      const { data, error } = await admin.rpc("bind_saas_checkout", {
+        p_owner_id: ownerId,
+        p_attempt_id: attemptId,
+        p_session_id: sessionId,
+      });
+      if (error) throw error;
+      return data === true;
+    },
+    async current(ownerId, attemptId) {
+      const { data, error } = await admin
+        .from("saas_checkout_intents")
+        .select("attempt_id")
+        .eq("owner_id", ownerId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.attempt_id === attemptId;
+    },
+  };
 }
 
 function publicSubscription(
@@ -144,8 +193,23 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: "invalid_body" }, 400);
   }
-  if (!body.action || !["status", "checkout", "portal"].includes(body.action)) {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !body.action ||
+    !["status", "checkout", "portal"].includes(body.action)
+  ) {
     return json({ error: "invalid_action" }, 400);
+  }
+  if (
+    body.action === "checkout" &&
+    ((body.plan !== undefined && body.plan !== "booking" && body.plan !== "all") ||
+      (body.interval !== undefined && body.interval !== "month" && body.interval !== "year"))
+  ) {
+    return json({ error: "invalid_plan" }, 400);
+  }
+  if (body.action === "checkout" && Deno.env.get("SAAS_CHECKOUT_PAUSED") === "true") {
+    return json({ error: "checkout_paused" }, 503);
   }
 
   const admin = createClient(
@@ -168,7 +232,13 @@ Deno.serve(async (req) => {
 
   if (stripeKey && stored?.stripe_customer_id) {
     try {
-      const synced = await syncFromStripe(admin, stripeKey, user.id, stored.stripe_customer_id);
+      const synced = await syncFromStripe(
+        admin,
+        stripeKey,
+        user.id,
+        stored.stripe_customer_id,
+        stored,
+      );
       if (synced) {
         subscriptionState = synced.row;
         stripeSubscription = synced.subscription;
@@ -184,16 +254,29 @@ Deno.serve(async (req) => {
             updated_at: new Date().toISOString(),
           })
           .eq("owner_id", user.id)
+          .eq("updated_at", stored.updated_at)
+          .eq("stripe_subscription_id", stored.stripe_subscription_id)
           .select(
             "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
           )
-          .single();
-        if (clearError) throw clearError;
+          .maybeSingle();
+        if (clearError || !cleared) throw clearError ?? new Error("billing_state_changed");
         subscriptionState = cleared;
       }
     } catch (error) {
       console.error("SaaS billing sync failed", error);
       if (body.action !== "status") return json({ error: "billing_sync_failed" }, 502);
+      if (error instanceof Error && error.message === "billing_state_changed") {
+        const { data: latest, error: latestError } = await admin
+          .from("account_subscriptions")
+          .select(
+            "owner_id, stripe_customer_id, stripe_subscription_id, stripe_price_id, status, current_period_end, cancel_at_period_end, updated_at",
+          )
+          .eq("owner_id", user.id)
+          .maybeSingle();
+        if (latestError) return json({ error: "billing_state_unavailable" }, 503);
+        subscriptionState = latest;
+      }
     }
   }
 
@@ -223,6 +306,7 @@ Deno.serve(async (req) => {
   if (!stripeKey) return json({ error: "billing_not_configured" }, 503);
 
   if (body.action === "checkout") {
+    // Older clients omit these fields: keep their Allt i ett/month default.
     const interval: BillingInterval = body.interval === "year" ? "year" : "month";
     const plan: BillingPlan = body.plan === "booking" ? "booking" : "all";
     if (subscriptionState && existingSubscriptionStatuses.has(subscriptionState.status)) {
@@ -230,53 +314,65 @@ Deno.serve(async (req) => {
     }
     if (!user.email) return json({ error: "email_required" }, 400);
 
-    let customerId = subscriptionState?.stripe_customer_id ?? null;
-    if (!customerId) {
-      const customer = await createSaasCustomer({
-        secretKey: stripeKey,
-        email: user.email,
-        ownerId: user.id,
-      });
-      customerId = customer.id;
-      const { error: upsertError } = await admin.from("account_subscriptions").upsert(
-        {
-          owner_id: user.id,
-          stripe_customer_id: customerId,
-          status: subscriptionState?.status ?? "inactive",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "owner_id" },
-      );
-      if (upsertError) return json({ error: "billing_state_write_failed" }, 500);
-    }
-
-    const trialEndUnix = checkoutTrialEnd(trialEndsAt);
-    const openCheckout = await findOpenSaasCheckout({
-      secretKey: stripeKey,
-      customerId,
-      ownerId: user.id,
-      interval,
-      plan,
-      trialEndUnix,
-    });
-    if (openCheckout?.url) return json({ url: openCheckout.url, reused: true });
-
     try {
+      let customerId = subscriptionState?.stripe_customer_id ?? null;
+      if (!customerId) {
+        const customer = await createSaasCustomer({
+          secretKey: stripeKey,
+          email: user.email,
+          ownerId: user.id,
+        });
+        customerId = customer.id;
+        const { error: upsertError } = await admin.from("account_subscriptions").upsert(
+          {
+            owner_id: user.id,
+            stripe_customer_id: customerId,
+          },
+          { onConflict: "owner_id", ignoreDuplicates: true },
+        );
+        if (upsertError) return json({ error: "billing_state_write_failed" }, 500);
+        const { error: bindError } = await admin
+          .from("account_subscriptions")
+          .update({ stripe_customer_id: customerId })
+          .eq("owner_id", user.id)
+          .is("stripe_customer_id", null);
+        if (bindError) return json({ error: "billing_state_write_failed" }, 500);
+        const { data: current, error: currentError } = await admin
+          .from("account_subscriptions")
+          .select("stripe_customer_id,status")
+          .eq("owner_id", user.id)
+          .single();
+        if (currentError || !current?.stripe_customer_id)
+          return json({ error: "billing_state_unavailable" }, 503);
+        if (existingSubscriptionStatuses.has(current.status))
+          return json({ error: "already_subscribed", status: current.status }, 409);
+        customerId = current.stripe_customer_id;
+      }
+
       const taxRateId = await ensureSwedishVatRate(stripeKey);
-      const checkout = await createSaasCheckout({
-        secretKey: stripeKey,
-        customerId,
-        ownerId: user.id,
-        interval,
-        plan,
-        // Choosing a plan during the free trial keeps the remaining free days.
-        trialEndUnix,
-        taxRateId,
-        successUrl: `${publicAppUrl}/app/installningar?billing=success`,
-        cancelUrl: `${publicAppUrl}/app/installningar?billing=cancelled`,
-      });
-      return json({ url: checkout.url });
+      const checkout = await startSaasCheckout(
+        stripeKey,
+        {
+          customerId,
+          ownerId: user.id,
+          interval,
+          plan,
+          // Choosing a plan during the free trial keeps the remaining free days.
+          trialEndUnix: checkoutTrialEnd(trialEndsAt),
+          taxRateId,
+          successUrl: `${publicAppUrl}/app/installningar?billing=success`,
+          cancelUrl: `${publicAppUrl}/app/installningar?billing=cancelled`,
+        },
+        checkoutStore(admin),
+      );
+      return json(checkout);
     } catch (error) {
+      if (error instanceof SaasCheckoutError && error.code === "already_subscribed") {
+        return json({ error: "already_subscribed" }, 409);
+      }
+      if (error instanceof SaasCheckoutError && error.code === "checkout_changed") {
+        return json({ error: "checkout_changed" }, 409);
+      }
       console.error("SaaS checkout failed", error);
       return json({ error: "checkout_failed" }, 502);
     }

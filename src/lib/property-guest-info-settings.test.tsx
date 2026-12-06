@@ -44,6 +44,16 @@ vi.mock("./supabase", () => ({
   useProperty: () => ({ property, units: [], reload: mocks.reload }),
   icalExportUrl: () => "",
   supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: "owner-a" } } }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    functions: {
+      invoke: async (name: string) =>
+        name === "saas-billing"
+          ? { data: { enabled: false, subscription: null }, error: null }
+          : { data: null, error: { message: "Function unavailable in this settings fixture" } },
+    },
     rpc: mocks.rpc,
     from: () => ({
       select: () => ({

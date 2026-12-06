@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { ReloadOwnerProperty, supabase } from "@/lib/supabase";
+import { trackOwnerOnboardingSucceeded } from "@/lib/owner-funnel";
 
 export const Route = createFileRoute("/app/onboarding")({
   component: OnboardingPage,
@@ -58,6 +59,7 @@ function OnboardingPage() {
             : "Anläggningen kunde inte bekräftas. Dina uppgifter finns kvar. Försök igen.",
         );
       } else {
+        trackOwnerOnboardingSucceeded();
         reload();
       }
     } catch {

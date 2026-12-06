@@ -1,8 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   isAllowedSaasSubscriptionPrice,
+  listOwnerSaasSubscriptions,
   retrieveSaasSubscription,
-  type SaasStripeSubscription,
+  selectCurrentSaasSubscription,
+  subscriptionStripeDetails,
 } from "../_shared/saas-stripe.ts";
 import { verifyStripeSignature } from "../_shared/stripe.ts";
 
@@ -76,51 +78,19 @@ Deno.serve(async (req) => {
         ? (object.metadata as Record<string, string>)
         : {};
 
-    if (event.type === "checkout.session.completed") {
+    const checkoutCompleted = event.type === "checkout.session.completed";
+    if (checkoutCompleted) {
       // This endpoint must never ingest unrelated Stripe subscriptions from the same account.
       if (object.mode !== "subscription" || metadata.product !== "stayboost") {
         return json({ ok: true, ignored: true });
       }
-      const ownerId = metadata.owner_id;
       const clientReferenceId =
         typeof object.client_reference_id === "string" ? object.client_reference_id : null;
-      const subscriptionId = stringId(object.subscription);
-      if (!ownerId || !clientReferenceId || ownerId !== clientReferenceId || !subscriptionId) {
+      if (!metadata.owner_id || metadata.owner_id !== clientReferenceId) {
         await releaseClaim();
         return json({ error: "missing_subscription_binding" }, 422);
       }
-
-      const subscription = await retrieveSaasSubscription(stripeKey, subscriptionId);
-      if (
-        subscription.metadata?.product !== "stayboost" ||
-        subscription.metadata?.owner_id !== ownerId
-      ) {
-        await releaseClaim();
-        return json({ error: "owner_binding_mismatch" }, 422);
-      }
-      if (!isAllowedSaasSubscriptionPrice(subscription)) {
-        await releaseClaim();
-        return json({ error: "invalid_subscription_price" }, 422);
-      }
-      const priceId = subscription.items?.data?.[0]?.price?.id ?? null;
-      const { error } = await admin.from("account_subscriptions").upsert(
-        {
-          owner_id: ownerId,
-          stripe_customer_id: stringId(subscription.customer),
-          stripe_subscription_id: subscription.id,
-          stripe_price_id: priceId,
-          status: subscription.status,
-          current_period_end: unixToIso(subscription.current_period_end),
-          cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "owner_id" },
-      );
-      if (error) throw error;
-      return json({ ok: true });
-    }
-
-    if (
+    } else if (
       event.type === "customer.subscription.created" ||
       event.type === "customer.subscription.updated" ||
       event.type === "customer.subscription.deleted"
@@ -128,45 +98,102 @@ Deno.serve(async (req) => {
       if (metadata.product !== "stayboost") {
         return json({ ok: true, ignored: true });
       }
-      const ownerId = metadata.owner_id;
-      if (!ownerId) {
-        await releaseClaim();
-        return json({ error: "missing_owner_metadata" }, 422);
-      }
-      const subscriptionId = stringId(object.id);
-      const customerId = stringId(object.customer);
-      if (!subscriptionId || !customerId) {
-        await releaseClaim();
-        return json({ error: "missing_subscription_binding" }, 422);
-      }
-      if (!isAllowedSaasSubscriptionPrice(object as unknown as SaasStripeSubscription)) {
-        await releaseClaim();
-        return json({ error: "invalid_subscription_price" }, 422);
-      }
-      const items = object.items as
-        | { data?: Array<{ price?: { id?: string } }> }
-        | undefined;
-      const { error } = await admin.from("account_subscriptions").upsert(
-        {
-          owner_id: ownerId,
-          stripe_customer_id: customerId,
-          stripe_subscription_id: subscriptionId,
-          stripe_price_id: items?.data?.[0]?.price?.id ?? null,
-          status:
-            event.type === "customer.subscription.deleted"
-              ? "canceled"
-              : String(object.status ?? "inactive"),
-          current_period_end: unixToIso(object.current_period_end),
-          cancel_at_period_end: Boolean(object.cancel_at_period_end),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "owner_id" },
-      );
-      if (error) throw error;
-      return json({ ok: true });
+    } else {
+      return json({ ok: true, ignored: true });
     }
 
-    return json({ ok: true, ignored: true });
+    const ownerId = metadata.owner_id;
+    if (!ownerId) {
+      await releaseClaim();
+      return json({ error: "missing_owner_metadata" }, 422);
+    }
+    const subscriptionId = stringId(checkoutCompleted ? object.subscription : object.id);
+    const customerId = stringId(object.customer);
+    if (!subscriptionId || !customerId) {
+      await releaseClaim();
+      return json({ error: "missing_subscription_binding" }, 422);
+    }
+
+    // Read before consulting Stripe so a concurrent newer synchronization can
+    // invalidate this write. A signed event must also match the owner's customer.
+    const { data: stored, error: readError } = await admin
+      .from("account_subscriptions")
+      .select("owner_id, stripe_customer_id, stripe_subscription_id, updated_at")
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (stored?.stripe_customer_id && stored.stripe_customer_id !== customerId) {
+      await releaseClaim();
+      return json({ error: "customer_binding_mismatch" }, 422);
+    }
+
+    const subscriptions = await listOwnerSaasSubscriptions({
+      secretKey: stripeKey,
+      customerId,
+      ownerId,
+    });
+    const subscription = await retrieveSaasSubscription(stripeKey, subscriptionId);
+    if (
+      subscription.id !== subscriptionId ||
+      subscription.metadata?.product !== "stayboost" ||
+      subscription.metadata?.owner_id !== ownerId ||
+      stringId(subscription.customer) !== customerId
+    ) {
+      await releaseClaim();
+      return json({ error: "owner_binding_mismatch" }, 422);
+    }
+    if (!isAllowedSaasSubscriptionPrice(subscription)) {
+      await releaseClaim();
+      return json({ error: "invalid_subscription_price" }, 422);
+    }
+
+    // Events can arrive out of order or refer to an older, canceled plan.
+    // Use current Stripe resources, retaining the current live subscription
+    // before considering a different one. Checkout completion alone never
+    // marks an account paid: Stripe's actual subscription status is persisted.
+    const current = selectCurrentSaasSubscription(
+      [subscription, ...subscriptions.filter((item) => item.id !== subscription.id)],
+      stored?.stripe_subscription_id,
+    );
+    if (
+      !current ||
+      current.metadata?.product !== "stayboost" ||
+      current.metadata?.owner_id !== ownerId ||
+      stringId(current.customer) !== customerId ||
+      !isAllowedSaasSubscriptionPrice(current)
+    )
+      throw new Error("current_subscription_binding_mismatch");
+
+    const details = subscriptionStripeDetails(current);
+    const patch = {
+      owner_id: ownerId,
+      stripe_customer_id: customerId,
+      stripe_subscription_id: current.id,
+      stripe_price_id: details.priceId,
+      status: current.status,
+      current_period_end: unixToIso(details.currentPeriodEnd),
+      cancel_at_period_end: Boolean(current.cancel_at_period_end),
+      updated_at: new Date().toISOString(),
+    };
+    if (stored) {
+      let update = admin
+        .from("account_subscriptions")
+        .update(patch)
+        .eq("owner_id", ownerId)
+        .eq("updated_at", stored.updated_at);
+      update = stored.stripe_subscription_id
+        ? update.eq("stripe_subscription_id", stored.stripe_subscription_id)
+        : update.is("stripe_subscription_id", null);
+      const { data: written, error } = await update.select("owner_id").maybeSingle();
+      if (error) throw error;
+      // Retry from fresh Stripe state instead of overwriting a newer write.
+      if (!written) throw new Error("billing_state_changed");
+    } else {
+      // Do not upsert over a row created by another request after our read.
+      const { error } = await admin.from("account_subscriptions").insert(patch);
+      if (error) throw error;
+    }
+    return json({ ok: true });
   } catch (error) {
     await releaseClaim();
     console.error("SaaS billing webhook failed", error);

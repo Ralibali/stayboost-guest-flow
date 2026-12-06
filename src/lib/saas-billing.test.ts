@@ -7,6 +7,7 @@ const migration = read("supabase/migrations/20260831130000_saas_billing_foundati
 const endpoint = read("supabase/functions/saas-billing/index.ts");
 const webhook = read("supabase/functions/saas-stripe-webhook/index.ts");
 const stripe = read("supabase/functions/_shared/saas-stripe.ts");
+const checkout = read("supabase/functions/_shared/saas-checkout.ts");
 const config = read("supabase/config.toml");
 const card = read("src/components/app/SubscriptionCard.tsx");
 const env = read(".env.example");
@@ -47,9 +48,9 @@ describe("StayBoost SaaS billing activation", () => {
 
   it("reuses customers and open checkout sessions instead of creating duplicates", () => {
     expect(stripe).toContain("stayboost-customer-${params.ownerId}");
-    expect(stripe).toContain("findOpenSaasCheckout");
-    expect(stripe).toContain('status: "open"');
-    expect(endpoint).toContain("openCheckout?.url");
+    expect(stripe).toContain("listOwnerSaasCheckouts");
+    expect(checkout).toContain("expireSaasCheckout");
+    expect(endpoint).toContain("startSaasCheckout");
     expect(endpoint).toContain('error: "already_subscribed"');
   });
 

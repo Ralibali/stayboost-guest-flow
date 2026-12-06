@@ -25,7 +25,7 @@ const PLANS: Array<{ key: BillingPlan; blurb: string; recommended?: boolean }> =
 
 /** The owner's plan, free trial and payment, at the top of the settings page. */
 export function SubscriptionCard() {
-  const { data: status, isPending } = useBillingStatus();
+  const { data: status, isPending, error: statusError, retry } = useBillingStatus();
   const [billingInterval, setBillingInterval] = useState<PlanInterval>("month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +34,20 @@ export function SubscriptionCard() {
   useEffect(() => {
     setReturned(new URLSearchParams(window.location.search).get("billing"));
   }, []);
+
+  if (statusError) {
+    return (
+      <section id="abonnemang" className="card-surface mt-6 p-6">
+        <h2 className="font-semibold">Abonnemang</h2>
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {statusError}
+        </p>
+        <button type="button" className="btn-primary mt-4 !py-2.5" onClick={retry}>
+          Försök igen
+        </button>
+      </section>
+    );
+  }
 
   if (isPending || !status) {
     return <section id="abonnemang" className="card-surface mt-6 h-40 animate-pulse p-6" />;
@@ -86,7 +100,7 @@ export function SubscriptionCard() {
         </span>
       </div>
 
-      {returned === "success" ? (
+      {returned === "success" && ["active", "trialing"].includes(subscription?.status ?? "") ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
           {subscription?.status === "trialing" && subscription.currentPeriodEnd
@@ -94,9 +108,24 @@ export function SubscriptionCard() {
             : "Klart! Abonnemanget är igång."}
         </p>
       ) : null}
+      {returned === "success" && !["active", "trialing"].includes(subscription?.status ?? "") ? (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p>
+            Abonnemanget är inte bekräftat ännu. Uppdatera statusen om du nyss slutförde
+            betalningen.
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-2 min-h-11 font-semibold underline underline-offset-2"
+          >
+            Uppdatera betalningsstatus
+          </button>
+        </div>
+      ) : null}
       {returned === "cancelled" && !hasPortal ? (
         <p className="mt-4 rounded-xl bg-[color:var(--forest)]/[0.05] px-4 py-3 text-sm text-[color:var(--ink)]/70">
-          Du avbröt betalningen. Vi har inte dragit något.
+          Du lämnade betalningen. Välj en plan nedan om du vill fortsätta.
         </p>
       ) : null}
 

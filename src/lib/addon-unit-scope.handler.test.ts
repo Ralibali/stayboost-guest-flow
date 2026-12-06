@@ -9,6 +9,10 @@ import * as pricing from "../../supabase/functions/_shared/pricing";
 import * as rules from "../../supabase/functions/_shared/rate-rules";
 import * as addons from "../../supabase/functions/_shared/addons";
 import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
+import {
+  resumeCheckout,
+  type ResumeBooking,
+} from "../../supabase/functions/_shared/guest-checkout";
 import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-contact";
 import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
@@ -504,7 +508,7 @@ it.each(["da", "no"])(
   },
 );
 
-it("brands glamping checkout and returns to the matching booking page", async () => {
+it("brands glamping checkout", async () => {
   const f = fixture("all");
   f.tables.properties[0].slug = "anlaggning-c96440";
   const response = await f.post("tent1", { slug: "anlaggning-c96440", language: "en" });
@@ -513,9 +517,58 @@ it("brands glamping checkout and returns to the matching booking page", async ()
     expect.objectContaining({
       locale: "en",
       displayName: "Bergs Slussar Glamping",
-      cancelUrl: "https://goglampingsweden.se/en/boka?payment=cancelled#boka",
     }),
   );
+});
+
+it.each([
+  { slug: "glamping", language: "sv", returnTo: undefined },
+  { slug: "anlaggning-c96440", language: "en", returnTo: undefined },
+  { slug: "anlaggning-c96440", language: "de", returnTo: "goglamping" },
+])("keeps cancelled checkout resumable for $slug in $language", async (request) => {
+  const appBase = "https://booking.example.test";
+  const f = fixture("all", [], { PUBLIC_APP_URL: appBase });
+  f.tables.properties[0].slug = request.slug;
+  const response = await f.post("tent1", { ...request, expectedTotal: 1499 });
+  expect(response.status).toBe(200);
+  const payload = await response.json();
+  const params = f.createCheckoutSession.mock.calls[0][0];
+
+  // The cancel destination must retain the booking token and reach the existing
+  // guest-page recovery flow, even when paid guests return to the host's site.
+  expect(params.cancelUrl).toBe(
+    `${appBase}/g/${payload.guestToken}?cancelled=1&lang=${request.language}`,
+  );
+  const booking = f.tables.bookings[0] as unknown as ResumeBooking;
+  expect(booking).toMatchObject({
+    id: payload.bookingId,
+    status: "confirmed",
+    payment_status: "pending",
+    payment_amount: 1499,
+    stripe_session_id: "cs_mock",
+  });
+  const fetchSession = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        id: booking.stripe_session_id,
+        client_reference_id: booking.id,
+        metadata: { booking_id: booking.id, payment_ref: booking.payment_ref },
+        currency: "sek",
+        amount_total: 149900,
+        status: "open",
+        payment_status: "unpaid",
+        expires_at: Date.parse(booking.payment_expires_at!) / 1000,
+        url: payload.checkoutUrl,
+      }),
+    ),
+  );
+  await expect(resumeCheckout(booking, "sk_test_mock", fetchSession)).resolves.toBe(
+    payload.checkoutUrl,
+  );
+  expect(fetchSession.mock.calls[0][0]).toBe("https://api.stripe.com/v1/checkout/sessions/cs_mock");
+  expect(f.tables.bookings).toHaveLength(1);
+  expect(f.tables.booking_addons).toHaveLength(1);
+  expect(f.createCheckoutSession).toHaveBeenCalledTimes(1);
 });
 
 it("sends a guest from the glamping frame back to the site after payment", async () => {

@@ -7,7 +7,7 @@ import {
   trialReminderDue,
 } from "../../supabase/functions/_shared/billing-access";
 
-import { createSaasCheckout } from "../../supabase/functions/_shared/saas-stripe";
+import { createSaasCheckout, saasCheckoutBody } from "../../supabase/functions/_shared/saas-stripe";
 
 const now = new Date("2026-12-01T12:00:00Z");
 const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
@@ -72,7 +72,6 @@ describe("the first charge sent to Stripe Checkout", () => {
     vi.stubGlobal("fetch", request);
     const trialEndUnix = checkoutTrialEnd(inDays(days), now);
     const choice = {
-      secretKey: "test",
       customerId: "customer",
       ownerId: "owner",
       interval: "month" as const,
@@ -81,8 +80,17 @@ describe("the first charge sent to Stripe Checkout", () => {
       successUrl: "https://example.com/ok",
       cancelUrl: "https://example.com/cancel",
     };
-    await createSaasCheckout({ ...choice, plan: "booking" });
-    await createSaasCheckout({ ...choice, plan: "all" });
+    const expiresAt = now.getTime() / 1000 + 23 * 3600;
+    await createSaasCheckout({
+      secretKey: "test",
+      attemptId: "first-attempt",
+      requestBody: saasCheckoutBody({ ...choice, plan: "booking" }, "first-attempt", expiresAt),
+    });
+    await createSaasCheckout({
+      secretKey: "test",
+      attemptId: "second-attempt",
+      requestBody: saasCheckoutBody({ ...choice, plan: "all" }, "second-attempt", expiresAt),
+    });
     const [first, second] = request.mock.calls.map(([, options]) => options);
     expect(new Headers(first.headers).get("Idempotency-Key")).not.toBe(
       new Headers(second.headers).get("Idempotency-Key"),

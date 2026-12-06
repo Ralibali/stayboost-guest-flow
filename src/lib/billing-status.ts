@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   PAYING_SUBSCRIPTION_STATUSES,
   trialDaysLeft,
 } from "../../supabase/functions/_shared/billing-access";
 import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
+import { isHostedStripeCheckout } from "./glamping-embed";
+import { trackSubscriptionCheckoutOpened } from "./owner-funnel";
 
 export type PlanInterval = "month" | "year";
 export type BillingPlan = "booking" | "all";
@@ -35,23 +37,157 @@ const NO_BILLING: BillingStatus = {
 
 async function fetchBillingStatus(): Promise<BillingStatus> {
   if (!supabase) return NO_BILLING;
-  try {
-    const { data, error } = await supabase.functions.invoke("saas-billing", {
-      body: { action: "status" },
-    });
-    // Billing must never block the operator view.
-    return error || !data ? NO_BILLING : (data as BillingStatus);
-  } catch {
-    return NO_BILLING;
-  }
+  const { data, error } = await supabase.functions.invoke("saas-billing", {
+    body: { action: "status" },
+  });
+  if (
+    error ||
+    !data ||
+    typeof data.enabled !== "boolean" ||
+    (data.subscription !== null && typeof data.subscription?.status !== "string")
+  )
+    throw new Error("billing_status_unavailable");
+  return data as BillingStatus;
 }
 
 const FRESH_FOR_MS = 5 * 60_000;
-let cached: { at: number; status: Promise<BillingStatus> } | null = null;
+type BillingSnapshot = {
+  ownerId: string | null | undefined;
+  data: BillingStatus | undefined;
+  error: string | null;
+  isPending: boolean;
+};
+const EMPTY_BILLING: BillingSnapshot = {
+  ownerId: undefined,
+  data: undefined,
+  error: null,
+  isPending: true,
+};
+let snapshot = EMPTY_BILLING;
+let cached: { ownerId: string; at: number; pending: boolean } | null = null;
+const listeners = new Set<() => void>();
+let unsubscribeAuth: (() => void) | null = null;
+let authGeneration = 0;
+let authRevision = 0;
+
+function publishBilling(next: BillingSnapshot) {
+  snapshot = next;
+  for (const listener of listeners) listener();
+}
+
+function setBillingOwner(ownerId: string | null) {
+  if (snapshot.ownerId === ownerId) return;
+  cached = null;
+  publishBilling({ ownerId, data: undefined, error: null, isPending: ownerId !== null });
+}
+
+function readBillingOwner() {
+  if (!supabase) return;
+  const generation = authGeneration;
+  const revision = authRevision;
+  void supabase.auth.getSession().then(
+    ({ data, error }) => {
+      // An auth event is newer evidence than an earlier getSession request.
+      if (generation !== authGeneration || revision !== authRevision) return;
+      if (error) {
+        publishBilling({
+          ...EMPTY_BILLING,
+          isPending: false,
+          error: "Inloggningen kunde inte kontrolleras. Försök igen.",
+        });
+        return;
+      }
+      setBillingOwner(data.session?.user.id ?? null);
+    },
+    () => {
+      if (generation !== authGeneration || revision !== authRevision) return;
+      publishBilling({
+        ...EMPTY_BILLING,
+        isPending: false,
+        error: "Inloggningen kunde inte kontrolleras. Försök igen.",
+      });
+    },
+  );
+}
+
+function watchBillingOwner() {
+  if (!supabase) {
+    publishBilling({ ownerId: null, data: NO_BILLING, error: null, isPending: false });
+    return;
+  }
+  const generation = ++authGeneration;
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (generation !== authGeneration) return;
+    authRevision += 1;
+    setBillingOwner(session?.user.id ?? null);
+  });
+  unsubscribeAuth = () => data.subscription.unsubscribe();
+  readBillingOwner();
+}
+
+function subscribeBilling(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) watchBillingOwner();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size) return;
+    authGeneration += 1;
+    unsubscribeAuth?.();
+    unsubscribeAuth = null;
+    cached = null;
+    // Auth can change while no billing view is mounted. Never paint the prior
+    // owner's snapshot before checking the session on the next mount.
+    snapshot = EMPTY_BILLING;
+  };
+}
+
+function requestBillingStatus(force = false) {
+  const ownerId = snapshot.ownerId;
+  if (!ownerId) return;
+  if (
+    cached?.ownerId === ownerId &&
+    (cached.pending || (!force && Date.now() - cached.at < FRESH_FOR_MS))
+  )
+    return;
+  const request = { ownerId, at: Date.now(), pending: true };
+  cached = request;
+  publishBilling({ ownerId, data: undefined, error: null, isPending: true });
+  void fetchBillingStatus().then(
+    (data) => {
+      // Every owner change, logout or newer request invalidates older replies.
+      if (cached !== request || snapshot.ownerId !== ownerId) return;
+      request.at = Date.now();
+      request.pending = false;
+      publishBilling({ ownerId, data, error: null, isPending: false });
+    },
+    () => {
+      if (cached !== request || snapshot.ownerId !== ownerId) return;
+      // A failed read is not evidence that Stripe is disabled. It is not a
+      // successful cache entry, so a retry or the next mounted view asks again.
+      cached = null;
+      publishBilling({
+        ownerId,
+        data: undefined,
+        error: "Abonnemanget kunde inte hämtas. Kontrollera anslutningen och försök igen.",
+        isPending: false,
+      });
+    },
+  );
+}
+
+const retryBillingStatus = () => {
+  if (snapshot.ownerId) requestBillingStatus(true);
+  else readBillingOwner();
+};
 
 /** Drops the shared status, for example when the owner logs out. */
 export function forgetBillingStatus() {
   cached = null;
+  publishBilling({
+    ...EMPTY_BILLING,
+    ownerId: snapshot.ownerId,
+    isPending: snapshot.ownerId !== null,
+  });
 }
 
 /**
@@ -60,20 +196,15 @@ export function forgetBillingStatus() {
  * more than five minutes old asks again.
  */
 export function useBillingStatus() {
-  const [data, setData] = useState<BillingStatus | undefined>(undefined);
+  const state = useSyncExternalStore(
+    subscribeBilling,
+    () => snapshot,
+    () => EMPTY_BILLING,
+  );
   useEffect(() => {
-    let alive = true;
-    if (!cached || Date.now() - cached.at > FRESH_FOR_MS) {
-      cached = { at: Date.now(), status: fetchBillingStatus() };
-    }
-    void cached.status.then((status) => {
-      if (alive) setData(status);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return { data, isPending: data === undefined };
+    requestBillingStatus();
+  }, [state.ownerId]);
+  return { ...state, retry: retryBillingStatus };
 }
 
 /** Opens Stripe Checkout or the customer portal; returns an error text on failure. */
@@ -82,12 +213,25 @@ export async function openBilling(
   choice?: { plan: BillingPlan; interval: PlanInterval },
 ): Promise<string | null> {
   if (!supabase) return "Kunde inte öppna Stripe just nu.";
-  const { data, error } = await supabase.functions.invoke("saas-billing", {
-    body: { action, ...choice },
-  });
-  if (error || !data?.url) return "Kunde inte öppna Stripe just nu. Försök igen om en stund.";
-  window.location.assign(data.url as string);
-  return null;
+  try {
+    const { data, error } = await supabase.functions.invoke("saas-billing", {
+      body: { action, ...choice },
+    });
+    if (error || typeof data?.url !== "string" || !data.url.trim())
+      return "Kunde inte öppna Stripe just nu. Försök igen om en stund.";
+    if (action === "checkout") {
+      if (!isHostedStripeCheckout(data.url))
+        return "Kunde inte öppna Stripe just nu. Försök igen om en stund.";
+      // Let the consent-gated event finish before leaving this document. The
+      // transport immediately continues without consent, or after at most 750 ms.
+      // Opening Checkout is not evidence that a subscription has been paid.
+      await new Promise<void>((resolve) => trackSubscriptionCheckoutOpened(choice, resolve));
+    }
+    window.location.assign(data.url);
+    return null;
+  } catch {
+    return "Kunde inte öppna Stripe just nu. Försök igen om en stund.";
+  }
 }
 
 export const PLAN_NAMES: Record<BillingPlan, string> = {
