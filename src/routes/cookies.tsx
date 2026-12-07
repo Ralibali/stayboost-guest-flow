@@ -32,34 +32,34 @@ function Cookies() {
       </p>
 
       <h2>Vad vi använder</h2>
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse text-sm [overflow-wrap:anywhere]">
         <thead>
           <tr className="border-b border-[color:var(--line)] text-left">
-            <th className="py-2 pr-4">Namn</th>
-            <th className="py-2 pr-4">Syfte</th>
-            <th className="py-2 pr-4">Typ</th>
+            <th className="py-2 pr-2 sm:pr-4">Namn</th>
+            <th className="py-2 pr-2 sm:pr-4">Syfte</th>
+            <th className="py-2 pr-2 sm:pr-4">Typ</th>
             <th className="py-2">Livstid</th>
           </tr>
         </thead>
         <tbody className="align-top">
           <tr className="border-b border-[color:var(--line)]/60">
-            <td className="py-2 pr-4">sb-*-auth-token</td>
-            <td className="py-2 pr-4">Inloggad session i tjänsten</td>
-            <td className="py-2 pr-4">Nödvändig</td>
+            <td className="py-2 pr-2 sm:pr-4">sb-*-auth-token</td>
+            <td className="py-2 pr-2 sm:pr-4">Inloggad session i tjänsten</td>
+            <td className="py-2 pr-2 sm:pr-4">Nödvändig</td>
             <td className="py-2">Tills du loggar ut eller rensar lokal lagring</td>
           </tr>
           <tr className="border-b border-[color:var(--line)]/60">
-            <td className="py-2 pr-4">stayboost:stats:v1 (sessionStorage)</td>
-            <td className="py-2 pr-4">
+            <td className="py-2 pr-2 sm:pr-4">stayboost:stats:v1 (sessionStorage)</td>
+            <td className="py-2 pr-2 sm:pr-4">
               Mellanlagrar publik statistik lokalt så att sidan inte visar nollor vid nätfel
             </td>
-            <td className="py-2 pr-4">Nödvändig</td>
+            <td className="py-2 pr-2 sm:pr-4">Nödvändig</td>
             <td className="py-2">Tills fliken stängs</td>
           </tr>
           <tr>
-            <td className="py-2 pr-4">_ga, _ga_*</td>
-            <td className="py-2 pr-4">Besöksstatistik via Google Analytics 4</td>
-            <td className="py-2 pr-4">Valfri statistik</td>
+            <td className="py-2 pr-2 sm:pr-4">_ga, _ga_*</td>
+            <td className="py-2 pr-2 sm:pr-4">Besöksstatistik via Google Analytics 4</td>
+            <td className="py-2 pr-2 sm:pr-4">Valfri statistik</td>
             <td className="py-2">Upp till 2 år</td>
           </tr>
         </tbody>
