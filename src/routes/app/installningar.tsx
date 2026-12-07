@@ -245,9 +245,7 @@ function SettingsPage() {
           ))}
         </div>
       </nav>
-      <div id="abonnemang">
-        <SubscriptionCard />
-      </div>
+      <SubscriptionCard />
       <div id="betalning">
         <StripeConnectCard propertyId={property.id} />
       </div>
