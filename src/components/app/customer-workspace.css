@@ -58,7 +58,7 @@
   transition: background-color 140ms;
 }
 .stayboost-admin .workspace-nav-link:hover {
-  background: #f2f2ef;
+  background: #eaeae5;
   color: var(--ink);
 }
 .stayboost-admin .workspace-nav-link[aria-current="page"] {
@@ -370,5 +370,15 @@
   .stayboost-admin .workspace-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+}
+
+/* Keep section headings below the admin toolbar and the section selector. */
+.stayboost-admin .workspace-settings [id] {
+  scroll-margin-top: 12rem;
+}
+@media (min-width: 1024px) {
+  .stayboost-admin .workspace-settings [id] {
+    scroll-margin-top: 8rem;
   }
 }

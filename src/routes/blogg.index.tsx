@@ -2,23 +2,27 @@ import { createFileRoute } from "@tanstack/react-router";
 import articles from "@/content/editorial/articles.json";
 import { EditorialLayout } from "@/components/EditorialLayout";
 import { canonicalUrl } from "@/lib/site-url";
+const title = "Gästinformation för små boenden – guider och mallar | StayBoost";
+const description =
+  "Guider och mallar för dig som driver stugor, glamping eller B&B. Förbered ankomstinformation, besvara gästfrågor och förenkla personalens skiftbyten.";
+
 export const Route = createFileRoute("/blogg/")({
   head: () => ({
     meta: [
-      { title: "Blogg för små boenden | StayBoost" },
+      { title: title },
       {
         name: "description",
-        content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
+        content: description,
       },
-      { property: "og:title", content: "Blogg för små boenden | StayBoost" },
+      { property: "og:title", content: title },
       {
         property: "og:description",
-        content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
+        content: description,
       },
-      { name: "twitter:title", content: "Blogg för små boenden | StayBoost" },
+      { name: "twitter:title", content: title },
       {
         name: "twitter:description",
-        content: "Praktiska mallar för gästinformation och dagliga rutiner på små boenden.",
+        content: description,
       },
       { name: "robots", content: "index,follow" },
       { property: "og:url", content: canonicalUrl("/blogg") },
@@ -30,9 +34,9 @@ export const Route = createFileRoute("/blogg/")({
 function Blog() {
   return (
     <EditorialLayout>
-      <h1 className="text-3xl sm:text-4xl font-semibold mb-5">Blogg för små boenden</h1>
+      <h1 className="text-3xl sm:text-4xl font-semibold mb-5">Gästinformation för små boenden</h1>
       <p className="text-lg leading-8 mb-10">
-        Praktiska mallar för gästinformation och dagliga rutiner.
+        Guider och mallar för ankomstbesked, gästfrågor och personalens skiftbyten.
       </p>
       <div className="space-y-8">
         {articles.map((article) => (

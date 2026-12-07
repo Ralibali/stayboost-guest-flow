@@ -11,6 +11,7 @@ import {
   ContactRound,
   Croissant,
   Globe,
+  Gift,
   KeyRound,
   LayoutDashboard,
   ShieldCheck,
@@ -25,6 +26,7 @@ const DEMO_GROUPS = [
   {
     label: "Gäst",
     views: [
+      { to: "/produkten/presentkort", label: "Presentkort", icon: Gift },
       { to: "/produkten/gast", label: "Gästhubb", icon: BedDouble },
       { to: "/produkten/boka", label: "Boka", icon: CalendarDays },
       { to: "/produkten/min-sida", label: "Min sida", icon: CircleUserRound },
@@ -54,23 +56,24 @@ const DEMO_GROUPS = [
 
 export function DemoShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [chosenGroup, setChosenGroup] = useState<string | null>(null);
+  const currentPath = pathname.replace(/\/$/, "");
+  const [selection, setSelection] = useState<{ path: string; group: string } | null>(null);
 
   const pathGroup =
-    DEMO_GROUPS.find((g) => g.views.some((v) => pathname.startsWith(v.to)))?.label ?? null;
-  const activeGroup = chosenGroup ?? pathGroup ?? "Gäst";
+    DEMO_GROUPS.find((g) => g.views.some((v) => currentPath === v.to))?.label ?? null;
+  const activeGroup = (selection?.path === currentPath ? selection.group : pathGroup) ?? "Gäst";
   const views = DEMO_GROUPS.find((g) => g.label === activeGroup)?.views ?? DEMO_GROUPS[0].views;
   const mobileDock = demoHasMobileDock(pathname);
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-[color:var(--bg)]">
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[color:var(--forest)] text-white">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#191d19] text-white">
         <div className="mx-auto flex min-h-11 max-w-6xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6 sm:py-2.5">
           <Link to="/produkten" className="flex min-h-11 items-center gap-2">
-            <span className="font-[Fraunces] text-xl font-semibold tracking-tight">StayBoost</span>
-            <span className="hidden rounded-full bg-[color:var(--brass)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide sm:inline">
-              Produkten
+            <span className="public-wordmark">
+              StayBoost<span aria-hidden="true">.</span>
             </span>
+            <span className="hidden text-xs font-medium text-white/75 sm:inline">Produktdemo</span>
           </Link>
           <div className="flex items-center gap-2">
             {/* The demo's way forward: try it with your own place. */}
@@ -84,7 +87,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
                   location: "demo_header",
                 })
               }
-              className="inline-flex min-h-11 items-center rounded-full bg-[color:var(--brass)] px-4 text-[13px] font-semibold text-white transition hover:brightness-110"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#d7ff00] px-4 text-[13px] font-semibold text-[#191d19] transition hover:bg-[#e4ff50]"
             >
               Prova gratis
             </Link>
@@ -106,10 +109,11 @@ export function DemoShell({ children }: { children: ReactNode }) {
                 <button
                   key={g.label}
                   type="button"
-                  onClick={() => setChosenGroup(g.label === activeGroup ? null : g.label)}
+                  onClick={() => setSelection({ path: currentPath, group: g.label })}
+                  aria-pressed={g.label === activeGroup}
                   className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[12px] font-semibold uppercase tracking-[0.08em] transition ${
                     activeGroup === g.label
-                      ? "bg-[color:var(--brass)] text-[color:var(--forest)]"
+                      ? "bg-white text-[#191d19]"
                       : "text-white/70 hover:text-white"
                   }`}
                 >
@@ -120,12 +124,14 @@ export function DemoShell({ children }: { children: ReactNode }) {
             <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" />
             <div className="scrollbar-none -mx-1 flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-1">
               {views.map((v) => {
-                const active = pathname.startsWith(v.to);
+                const active = currentPath === v.to;
                 const Icon = v.icon;
                 return (
                   <Link
                     key={v.to}
                     to={v.to}
+                    activeOptions={{ exact: true }}
+                    aria-current={active ? "page" : undefined}
                     className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition ${
                       active
                         ? "bg-white text-[color:var(--forest)]"
@@ -141,7 +147,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        <div className="border-t border-[color:var(--brass)]/30 bg-[#f3e8c8] text-[color:var(--forest)]">
+        <div className="border-t border-black/10 bg-[#f2f2ef] text-[#191d19]">
           <p className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-3 py-1 text-center text-[11px] leading-snug font-semibold sm:px-6 sm:py-1.5 sm:text-[13px]">
             <ShieldCheck size={14} className="hidden shrink-0 sm:block" aria-hidden />
             {DEMO_TRUST_LINE}
@@ -149,9 +155,9 @@ export function DemoShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className="mx-auto min-w-0 max-w-6xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8">
+      <main className="mx-auto min-w-0 max-w-6xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8">
         {children}
-      </div>
+      </main>
 
       <footer
         className={`border-t border-[color:var(--line)] px-4 py-6 text-center text-[13px] text-[color:var(--ink)]/55 ${

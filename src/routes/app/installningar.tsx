@@ -33,7 +33,20 @@ import {
 
 export const Route = createFileRoute("/app/installningar")({
   component: SettingsPage,
+  head: () => ({ meta: [{ title: "Inställningar | StayBoost" }] }),
 });
+
+const SETTINGS_SECTIONS = [
+  ["anlaggning", "Anläggning"],
+  ["boenden", "Boenden"],
+  ["bokningsformular", "Bokningsformulär"],
+  ["betalning", "Betalning"],
+  ["abonnemang", "Abonnemang"],
+  ["gastinfo", "Gästinfo"],
+  ["hemsida", "Hemsida"],
+  ["chatt", "Chatt"],
+  ["import", "Import"],
+] as const;
 
 function SettingsPage() {
   const session = useSession();
@@ -189,7 +202,7 @@ function SettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="workspace-settings mx-auto max-w-4xl">
       <div>
         <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Inställningar</h1>
         <p className="mt-1 text-[14px] text-[color:var(--ink)]/60">
@@ -199,27 +212,38 @@ function SettingsPage() {
 
       <nav
         aria-label="Delar av inställningar"
-        className="settings-nav sticky top-[125px] z-20 flex gap-1 overflow-x-auto border-y border-line bg-[#f8f7f3] py-1 lg:top-[61px]"
+        className="sticky top-[125px] z-20 border-y border-line bg-white py-1 lg:top-[61px]"
       >
-        {[
-          ["anlaggning", "Anläggning"],
-          ["boenden", "Boenden"],
-          ["bokningsformular", "Bokningsformulär"],
-          ["betalning", "Betalning"],
-          ["abonnemang", "Abonnemang"],
-          ["gastinfo", "Gästinfo"],
-          ["hemsida", "Hemsida"],
-          ["chatt", "Chatt"],
-          ["import", "Import"],
-        ].map(([id, label]) => (
-          <a
-            key={id}
-            href={"#" + id}
-            className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium underline-offset-4 hover:underline"
-          >
-            {label}
-          </a>
-        ))}
+        <select
+          className="min-h-11 w-full rounded-lg px-3 text-base font-medium md:hidden"
+          aria-label="Hoppa till en del av inställningarna"
+          value=""
+          onChange={(event) => {
+            const id = event.target.value;
+            if (window.location.hash === "#" + id) document.getElementById(id)?.scrollIntoView();
+            else window.location.hash = id;
+          }}
+        >
+          <option value="" disabled>
+            Hoppa till en inställning
+          </option>
+          {SETTINGS_SECTIONS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <div className="hidden gap-1 overflow-x-auto md:flex">
+          {SETTINGS_SECTIONS.map(([id, label]) => (
+            <a
+              key={id}
+              href={"#" + id}
+              className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium underline-offset-4 hover:underline"
+            >
+              {label}
+            </a>
+          ))}
+        </div>
       </nav>
       <div id="abonnemang">
         <SubscriptionCard />

@@ -200,6 +200,40 @@
   color: var(--ink);
 }
 
+/* Public account, editorial and legal pages share the sales-page palette. */
+.public-brand {
+  --bg: #ffffff;
+  --ink: #191d19;
+  --forest: #191d19;
+  --brass: #596700;
+  --card: #f2f2ef;
+  --line: #dddddd;
+}
+.public-wordmark {
+  font-family: var(--font-sans);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.public-brand .btn-primary {
+  min-height: 44px;
+  border-radius: 999px;
+}
+.public-brand .inp {
+  min-height: 46px;
+  font-size: 1rem;
+}
+.public-brand .inp:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 /* Dölj scrollbar i horisontella filterrader */
 .scrollbar-none {
   scrollbar-width: none;

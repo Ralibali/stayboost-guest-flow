@@ -219,6 +219,7 @@ function GuestPage() {
   if (state === "loading" || (state === "ok" && !data))
     return (
       <div
+        lang={lang}
         className="grid min-h-screen place-items-center"
         style={{ background: C.bg }}
         role="status"
@@ -233,6 +234,7 @@ function GuestPage() {
   if (!data || state === "notfound" || state === "error")
     return (
       <div
+        lang={lang}
         className="grid min-h-screen place-items-center px-6 text-center"
         style={{ background: C.bg, color: C.ink }}
       >
@@ -276,7 +278,7 @@ function GuestPage() {
   );
 
   return (
-    <div className="min-h-screen pb-20" style={{ background: C.bg, color: C.ink }}>
+    <div lang={lang} className="min-h-screen pb-20" style={{ background: C.bg, color: C.ink }}>
       <motion.main
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -286,6 +288,8 @@ function GuestPage() {
           {LANGS.map((language) => (
             <button
               key={language.id}
+              lang={language.id}
+              aria-label={language.name}
               aria-pressed={lang === language.id}
               onClick={() => {
                 setLang(language.id);
