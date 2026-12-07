@@ -16,6 +16,7 @@ const TERMS_VERSION = "2026-12-01";
 
 export const Route = createFileRoute("/app/login")({
   component: LoginPage,
+  head: () => ({ meta: [{ title: "Ditt konto | StayBoost" }] }),
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     mode: search.mode === "up" ? "up" : undefined,
     email: typeof search.email === "string" ? search.email.slice(0, 255) : undefined,
@@ -128,10 +129,10 @@ function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[color:var(--bg)]">
+    <main className="public-brand min-h-screen bg-white">
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-6 sm:px-8">
-        <Link to="/" className="font-[Fraunces] text-2xl font-semibold text-[color:var(--forest)]">
-          StayBoost
+        <Link to="/" className="public-wordmark">
+          StayBoost<span aria-hidden="true">.</span>
         </Link>
         <Link
           to="/produkten"
@@ -142,7 +143,9 @@ function LoginPage() {
       </header>
       <div className="mx-auto grid max-w-5xl items-start gap-8 px-5 pb-12 pt-5 sm:px-8 md:grid-cols-[1fr_1.05fr] md:gap-16 md:pt-12">
         <section className="md:pt-6">
-          <p className="eyebrow">{mode === "in" ? "Din anläggning" : "30 dagar gratis"}</p>
+          <p className="text-sm font-semibold text-[color:var(--brass)]">
+            {mode === "in" ? "Din anläggning" : "30 dagar gratis"}
+          </p>
           <h1 className="mt-3 font-[Fraunces] text-3xl font-semibold leading-tight sm:text-4xl">
             {mode === "in" ? "Välkommen tillbaka." : "Börja med ditt boende."}
           </h1>
@@ -175,7 +178,7 @@ function LoginPage() {
           )}
         </section>
         <section
-          className="card-surface p-6 sm:p-8"
+          className="rounded-3xl bg-[color:var(--card)] p-5 sm:p-8"
           aria-label={mode === "in" ? "Logga in" : "Skapa konto"}
         >
           {notice ? (

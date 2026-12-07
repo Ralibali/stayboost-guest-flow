@@ -52,6 +52,7 @@ import { DemoEmptyState } from "@/components/produkten/DemoEmptyState";
 
 export const Route = createFileRoute("/produkten/admin")({
   component: AdminDashboard,
+  head: () => ({ meta: [{ title: "Ägaröversikt i produktdemon | StayBoost" }] }),
 });
 
 function AdminDashboard() {

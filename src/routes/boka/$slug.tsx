@@ -145,11 +145,11 @@ function PublicBookingPage() {
   // A framed page is sized to its content by the parent; viewport units would
   // otherwise keep the frame from ever shrinking.
   const screenHeight = embedded ? "min-h-[560px]" : "min-h-screen";
-  const [lang, setLangState] = useState<Lang>(detectLang);
+  const [lang, setLangState] = useState<Lang>("sv");
 
   useEffect(() => {
     const requested = bookingLanguage(window.location.search);
-    if (requested) setLangState(requested);
+    setLangState(requested ?? detectLang());
   }, []);
   const t = getStrings(lang);
   const g = getGuestStrings(lang);
@@ -660,7 +660,7 @@ function PublicBookingPage() {
         if (top < framed.top || top > framed.top + framed.height * 0.5)
           scrollParent(Math.max(0, top - 12));
       } else if (rect.top < 0 || rect.top > window.innerHeight * 0.5) {
-        window.scrollTo({ top: Math.max(0, top - 12), behavior: "smooth" });
+        window.scrollTo({ top: Math.max(0, top - 12), behavior: "auto" });
       }
       headingRef.current?.focus({ preventScroll: true });
     });
@@ -991,7 +991,7 @@ function PublicBookingPage() {
           paymentRef: payload.paymentRef,
           paymentExpiresAt: payload.paymentExpiresAt,
         });
-        if (!scrollParent(0)) window.scrollTo({ top: 0, behavior: "smooth" });
+        if (!scrollParent(0)) window.scrollTo({ top: 0, behavior: "auto" });
       }
     } catch {
       setFormError(t.errGeneric);
@@ -1095,7 +1095,11 @@ function PublicBookingPage() {
             email.trim() && config.fields.email !== "hidden" ? t.confirmationOnWay : t.thankYou,
           ];
     return (
-      <div className={`sb-booking ${screenHeight} px-5 py-10 sm:py-16`} style={bookingStyle}>
+      <div
+        className={`sb-booking ${screenHeight} px-5 py-10 sm:py-16`}
+        lang={lang}
+        style={bookingStyle}
+      >
         <div
           className="mx-auto max-w-2xl overflow-hidden rounded-[34px] border bg-white shadow-[0_24px_80px_rgba(23,35,29,0.08)]"
           style={{ borderColor: C.line }}
@@ -1242,7 +1246,11 @@ function PublicBookingPage() {
   }
 
   const spinner = (
-    <div className={`sb-booking grid ${screenHeight} place-items-center`} style={bookingStyle}>
+    <div
+      className={`sb-booking grid ${screenHeight} place-items-center`}
+      lang={lang}
+      style={bookingStyle}
+    >
       <Loader2 className="animate-spin" style={{ color: C.forest }} size={30} />
     </div>
   );
@@ -1252,6 +1260,7 @@ function PublicBookingPage() {
     return (
       <div
         className={`sb-booking grid ${screenHeight} place-items-center px-6 text-center`}
+        lang={lang}
         style={bookingStyle}
       >
         <div
@@ -1294,6 +1303,7 @@ function PublicBookingPage() {
     return (
       <main
         className={`sb-booking grid ${screenHeight} place-items-center p-6`}
+        lang={lang}
         style={bookingStyle}
       >
         <div className="max-w-md rounded-3xl border bg-white p-8 text-center">
@@ -1353,7 +1363,7 @@ function PublicBookingPage() {
           style={{ borderColor: C.line, color: C.ink }}
         >
           {LANGS.map((language) => (
-            <option key={language.id} value={language.id}>
+            <option key={language.id} lang={language.id} value={language.id}>
               {language.name}
             </option>
           ))}
@@ -1375,6 +1385,7 @@ function PublicBookingPage() {
             type="button"
             onClick={() => setLang(language.id)}
             aria-pressed={lang === language.id}
+            lang={language.id}
             aria-label={language.name}
             className="min-h-9 rounded-full px-3 text-[11px] font-bold transition"
             style={{
@@ -1402,6 +1413,7 @@ function PublicBookingPage() {
   return (
     <div
       className={`sb-booking ${screenHeight} ${embedded ? "pb-6" : "pb-28 lg:pb-16"}`}
+      lang={lang}
       style={bookingStyle}
     >
       {embedded ? (

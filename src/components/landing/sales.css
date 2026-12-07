@@ -381,9 +381,6 @@
   text-decoration-color: #a4a8a0;
 }
 
-.sales-hero-footnote > span {
-  flex-shrink: 0;
-}
 
 /* A working example inside the dark tablet frame from the Juice design. */
 .sales-booking-preview {
@@ -454,12 +451,6 @@
   color: white;
 }
 
-.sales-preview-photo span {
-  display: block;
-  margin-bottom: 5px;
-  color: #e6e8df;
-  font-size: 11px;
-}
 
 .sales-preview-photo strong {
   display: block;
@@ -1543,6 +1534,37 @@
   font-size: 11px;
 }
 
+/* Show the working booking example next to the trial offer on larger screens. */
+@media (min-width: 1024px) {
+  .sales-hero-grid {
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: clamp(28px, 3.6vw, 58px);
+    padding-block: clamp(46px, 5vw, 80px);
+  }
+
+  .sales-hero-copy { text-align: left; }
+  .sales-hero .sales-kicker,
+  .sales-hero .sales-signup > div { justify-content: flex-start; }
+  .sales-hero h1 { font-size: clamp(45px, 4.45vw, 61px); }
+  .sales-hero-description,
+  .sales-hero .sales-signup,
+  .sales-hero .sales-signup-note { margin-inline: 0; }
+  .sales-hero-description { max-width: 38ch; }
+  .sales-hero-stage { padding: clamp(14px, 1.7vw, 25px); }
+  .sales-booking-preview { grid-template-columns: minmax(128px, .57fr) minmax(0, 1fr); border-width: 7px; border-radius: 18px; }
+  .sales-preview-photo { min-height: 0; }
+  .sales-preview-photo img { position: absolute; inset: 0; object-position: 52% center; }
+  .sales-preview-photo > div {
+    right: 14px; bottom: 18px; left: 14px; max-width: none;
+    padding: 0; background: transparent; text-shadow: 0 1px 5px #000;
+  }
+  .sales-preview-photo strong { font-size: clamp(22px, 2vw, 28px); }
+  .sales-preview-body { padding: clamp(14px, 1.4vw, 22px); }
+  .sales-preview-stay { gap: 8px; }
+  .sales-preview-extras > label { gap: 8px; padding-inline: 9px; }
+}
+
 @media (max-width: 1023px) {
   .sales-hero-grid {
     gap: 44px;
@@ -1652,8 +1674,8 @@
   }
 
   .sales-hero-grid {
-    gap: 36px;
-    padding-block: 46px 28px;
+    gap: 24px;
+    padding-block: 32px 24px;
   }
 
   .sales-hero h1 {
@@ -1934,7 +1956,7 @@
   }
 
   .sales-hero-grid {
-    padding-top: 36px;
+    padding-top: 24px;
   }
 
   .sales-hero h1 {

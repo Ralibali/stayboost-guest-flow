@@ -32,8 +32,7 @@ export function BookingPreview() {
           fetchPriority="high"
         />
         <div>
-          <span>En helg vid vattnet</span>
-          <strong>Här börjar vistelsen.</strong>
+          <strong>En helg vid vattnet</strong>
         </div>
       </div>
       <div className="sales-preview-body">

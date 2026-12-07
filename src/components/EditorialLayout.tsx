@@ -3,14 +3,14 @@ import { ANALYTICS_CTAS, trackCtaClicked } from "@/lib/analytics";
 
 export function EditorialLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[color:var(--bg)] text-[color:var(--ink)]">
+    <div className="public-brand min-h-screen bg-white text-[color:var(--ink)]">
       <header className="border-b border-[color:var(--line)]">
         <nav
           aria-label="Huvudmeny"
           className="max-w-5xl mx-auto flex flex-wrap gap-x-6 gap-y-4 items-center px-5 py-5 text-sm"
         >
-          <a href="/" className="font-semibold text-xl">
-            StayBoost
+          <a href="/" className="public-wordmark">
+            StayBoost<span aria-hidden="true">.</span>
           </a>
           <a className="underline" href="/blogg">
             Blogg
@@ -37,7 +37,7 @@ export function EditorialLayout({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="max-w-3xl mx-auto px-5 py-12">{children}</main>
-      <aside className="border-t border-[color:var(--line)] bg-white/60 px-5 py-12">
+      <aside className="border-t border-[color:var(--line)] bg-[color:var(--card)] px-5 py-12">
         <div className="mx-auto flex max-w-3xl flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div className="max-w-md">
             <h2 className="font-[Fraunces] text-2xl">Låt gästen boka på din hemsida.</h2>

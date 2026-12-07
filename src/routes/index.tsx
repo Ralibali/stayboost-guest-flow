@@ -192,7 +192,6 @@ function Hero() {
         <p>
           Utvecklat utifrån vår egen vardag på <a href="#case-study">Bergs Slussar Glamping</a>.
         </p>
-        <span>Små boenden. Hela gästresan.</span>
       </div>
     </section>
   );

@@ -79,26 +79,28 @@ export function SignupCta({
       <p className={`sales-signup-note mt-3 text-xs ${muted}`}>
         Inget kort behövs · Ingen bindningstid
       </p>
-      <p className={`sales-signup-note mt-2 text-xs ${muted}`}>
-        Vill du ha hjälp?{" "}
-        <a
-          href="/#boka-samtal"
-          className={link}
-          onClick={() =>
-            trackCtaClicked({
-              surface: ANALYTICS_SURFACES.LANDING,
-              cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
-              location,
-            })
-          }
-        >
-          Boka 20 min
-        </a>{" "}
-        · Har du konto?{" "}
-        <Link to="/app/login" className={link}>
-          Logga in
-        </Link>
-      </p>
+      {location !== "hero" && (
+        <p className={`sales-signup-note mt-2 text-xs ${muted}`}>
+          Vill du ha hjälp?{" "}
+          <a
+            href="/#boka-samtal"
+            className={link}
+            onClick={() =>
+              trackCtaClicked({
+                surface: ANALYTICS_SURFACES.LANDING,
+                cta: ANALYTICS_CTAS.BOKA_GENOMGANG,
+                location,
+              })
+            }
+          >
+            Boka 20 min
+          </a>{" "}
+          · Har du konto?{" "}
+          <Link to="/app/login" className={link}>
+            Logga in
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

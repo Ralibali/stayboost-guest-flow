@@ -11,11 +11,11 @@ export function LegalLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-[color:var(--bg)]">
+    <main className="public-brand min-h-screen bg-white">
       <header className="border-b border-[color:var(--line)] bg-[color:var(--bg)]/85 backdrop-blur">
         <div className="mx-auto flex max-w-[900px] items-center justify-between px-6 py-4">
-          <Link to="/" className="font-[Fraunces] text-2xl font-semibold tracking-tight">
-            StayBoost
+          <Link to="/" className="public-wordmark">
+            StayBoost<span aria-hidden="true">.</span>
           </Link>
           <Link to="/" className="text-sm hover:text-[color:var(--brass)]">
             ← Till startsidan
