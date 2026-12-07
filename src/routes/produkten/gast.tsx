@@ -409,7 +409,8 @@ function GuestHub() {
               </motion.span>
               <h3 className="mt-5 text-2xl">Klart, Anna!</h3>
               <p className="mt-2 text-[15px] text-[color:var(--ink)]/65">
-                Det här är ett exempelkvitto. På ditt eget boende väljer du vilka tillval gästen kan köpa.
+                Det här är ett exempelkvitto. På ditt eget boende väljer du vilka tillval gästen kan
+                köpa.
               </p>
               <div className="mt-5 rounded-2xl bg-[color:var(--bg)] p-4 text-left text-[14px]">
                 <div className="flex items-center gap-2 font-semibold">

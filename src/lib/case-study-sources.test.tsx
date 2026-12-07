@@ -26,7 +26,9 @@ describe("public results from Bergs Slussar Glamping", () => {
     const report = renderReport();
     expect(report).toContain("13 904 kr i merförsäljning");
     expect(report).toContain("32 betalda beställningar");
-    expect(report).toMatch(/4 september 2026.*156 registrerade bokningar.*139 digitala incheckningar/);
+    expect(report).toMatch(
+      /4 september 2026.*156 registrerade bokningar.*139 digitala incheckningar/,
+    );
     expect(report).toMatch(/Sirvoy den 3 september 2026.*152 bokningar och 27 953 kr/);
     expect(report).not.toMatch(/41 857 kr|308 bokningar|av bokningarna ledde till/);
   });
