@@ -21,6 +21,9 @@ export const Route = createFileRoute("/blogg/$slug")({
             { property: "og:url", content: canonicalUrl(`/blogg/${article.slug}`) },
             { property: "og:type", content: "article" },
             { property: "article:published_time", content: article.publishedDate },
+            ...(article.updatedDate
+              ? [{ property: "article:modified_time", content: article.updatedDate }]
+              : []),
             { name: "twitter:title", content: article.title },
             { name: "twitter:description", content: article.metaDescription },
           ],
@@ -36,6 +39,7 @@ export const Route = createFileRoute("/blogg/$slug")({
                 url: canonicalUrl(`/blogg/${article.slug}`),
                 inLanguage: "sv-SE",
                 datePublished: article.publishedDate,
+                ...(article.updatedDate ? { dateModified: article.updatedDate } : {}),
                 mainEntityOfPage: canonicalUrl(`/blogg/${article.slug}`),
                 author: { "@type": "Organization", name: "StayBoost", url: canonicalUrl("/") },
                 publisher: { "@type": "Organization", name: "StayBoost", url: canonicalUrl("/") },
@@ -86,7 +90,8 @@ function BlogPost() {
           {article.title}
         </h1>
         <p className="text-sm mb-8">
-          <time dateTime={article.publishedDate}>{article.publishedDate}</time> · AI-assisterad
+          Publicerad <time dateTime={article.publishedDate}>{article.publishedDate}</time>
+          {article.updatedDate && <> · Uppdaterad <time dateTime={article.updatedDate}>{article.updatedDate}</time></>} · AI-assisterad
           guide
         </p>
         <EditorialBody article={article} />

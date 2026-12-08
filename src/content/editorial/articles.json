@@ -539,7 +539,7 @@
   {
     "slug": "ankomstinformation-gaster-mall",
     "title": "Ankomstinformation till gäster: en mall för små boenden",
-    "metaDescription": "När en gäst är på väg ska det vara lätt att hitta rätt information. Ett tydligt ankomstmeddelande samlar det som behövs för nästa steg, medan övriga tips k",
+    "metaDescription": "Kopiera en mall för gästernas ankomstmeddelande. Se hur adress, parkering, incheckning och kontaktväg ryms i ett kort meddelande för mobilen.",
     "publishedDate": "2026-09-07",
     "intro": "När en gäst är på väg ska det vara lätt att hitta rätt information. Ett tydligt ankomstmeddelande samlar det som behövs för nästa steg, medan övriga tips kan vänta. Använd den här mallen för att granska ert eget underlag innan ni börjar skicka det.",
     "sections": [
@@ -556,6 +556,10 @@
         "content": "Det här är en mall, inte ett färdigt gästmeddelande. Fyll i och kontrollera samtliga fält före användning.\n\n- Välkommen till [boendets namn].\n- Din vistelse gäller [bekräftade datum och boende].\n- Ankomst: [adress och kontrollerad anvisning].\n- Incheckning: [bekräftad tid och aktuell rutin].\n- Inför ankomsten behöver du [endast relevant nästa steg].\n- Om något är oklart: [kontaktväg och bekräftad tillgänglighet].\n- Mer praktisk information: [kontrollerad länk].\n\nTa bort rader som inte behövs. Lägg aldrig ut personliga åtkomstuppgifter i en offentlig mall. Om sådana uppgifter ska delas med en gäst, använd verksamhetens beslutade kanal och rutiner."
       },
       {
+        "heading": "Exempel från en tältvistelse i Berg",
+        "content": "Så här kan en värd skriva till den som kommer med bil till Bergs slussar. Fyll i namnet och tältet från gästens egen bekräftelse innan meddelandet skickas.\n\n”Hej [namn]! Du har bokat [tält] vid Oscars sluss. Sök på Oscars Slussar 2, Vreta Kloster. Parkera på den skyltade besöksparkeringen vid Bergs slussar och gå sista biten till tältet. Du kan checka in från kl. 15. Länken till incheckningen finns i din bokningsbekräftelse. Om du behöver hjälp på vägen hittar du värdens nummer på kontaktsidan.”\n\nAnvänd den kontaktväg som faktiskt är bemannad för din anläggning. För det här exemplet finns [värdens telefon och vägbeskrivning](https://goglampingsweden.se/kontakt) samt [uppgifterna om incheckning](https://goglampingsweden.se/bokningsvillkor) på boendets egen webbplats."
+      },
+      {
         "heading": "Provläs i mobil och följ varje länk",
         "content": "Öppna den färdiga texten i det format gästen får. Kontrollera att adress och nästa steg går att hitta utan att läsa långa stycken. Testa länkarna i en miljö som motsvarar gästens, inte bara när du själv är inloggad som administratör.\n\nLåt gärna någon som inte skrev texten återberätta hur ankomsten går till. Frågorna som uppstår är ett bra underlag för nästa version. Dokumentera konkreta oklarheter i stället för att nöja er med att texten känns tydlig."
       },
@@ -568,21 +572,24 @@
         "content": "StayBoost arbetar med gästresa och drift för små boenden. Använd produktdemon för att jämföra ert eget informationsbehov med det som visas. Demon är ett exempel och ersätter inte kontroll av den egna installationen.\n\nBörja med ett genomarbetat meddelande och följ upp vilka frågor gästerna faktiskt ställer. Det ger ett konkret underlag för förbättring. Den här mallen visar inte i sig att antalet frågor minskar eller att intäkter ökar; sådana resultat behöver mätas i den egna verksamheten."
       },
       {
-        "heading": "Underlag och nästa steg",
-        "content": "AI-assisterad originalguide. Arbetsmallen är ett förslag att anpassa till din situation. Produktinformationen kontrollerades den 7 september 2026 mot webbplatsens aktuella innehåll. Läs mer hos [Öppna StayBoosts produktdemo](/produkten)."
+        "heading": "Prova med gästvyn öppen",
+        "content": "Öppna [gästvyn i StayBoosts demo](/produkten/gast) på mobilen. Där visas bland annat vistelsedatum, incheckningstid och länken till incheckningen med exempeldata. Läs ditt meddelande bredvid vyn och kontrollera att du använder samma ord för nästa steg. Om gästen till exempel ska öppna bokningsbekräftelsen behöver det framgå vilket mejl du menar."
       }
     ],
-    "ctaHref": "/produkten",
-    "ctaLabel": "Öppna StayBoosts produktdemo",
+    "ctaHref": "/produkten/gast",
+    "ctaLabel": "Öppna gästvyn i demon",
     "editorial": {
       "createdWith": "ChatGPT",
       "aiAssisted": true,
       "publishedAt": "2026-09-07T11:15:50.299501+00:00",
-      "sourceCheckedAt": "2026-09-07T11:15:50.299501+00:00",
+      "sourceCheckedAt": "2026-12-08T12:21:34+00:00",
       "sourceUrls": [
-        "https://stayboost.se"
+        "https://stayboost.se/produkten/gast",
+        "https://goglampingsweden.se/kontakt",
+        "https://goglampingsweden.se/bokningsvillkor"
       ],
       "searchIntent": "Skriva och kontrollera tydlig ankomstinformation för gäster på små boenden"
-    }
+    },
+    "updatedDate": "2026-12-08"
   }
 ]
