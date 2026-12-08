@@ -175,8 +175,8 @@ function Hero() {
             <em>Dina bokningar.</em>
           </h1>
           <p className="sales-hero-description">
-            StayBoost är ett bokningssystem för dig som driver glamping, stugor eller B&B.
-            Gästerna kan boka på din hemsida, välja tillval och betala med kort.
+            StayBoost är ett bokningssystem för dig som driver glamping, stugor eller B&B. Gästerna
+            kan boka på din hemsida, välja tillval och betala med kort.
           </p>
           <SignupCta location="hero" />
           <a href="#pris" className="sales-hero-price">

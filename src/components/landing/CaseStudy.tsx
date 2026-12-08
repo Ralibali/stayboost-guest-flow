@@ -82,7 +82,8 @@ export function CaseStudy() {
             StayBoost för 2026 på vår egen anläggning,{" "}
             <a href="https://goglampingsweden.se/" className="underline underline-offset-2">
               Bergs Slussar Glamping vid Göta kanal
-            </a>.
+            </a>
+            .
           </p>
         </div>
 
