@@ -35,7 +35,7 @@ function StatusPill() {
 
 function buildHeadlineStats(stats: StayBoostStats) {
   return [
-    { value: formatInt(stats.bookings2026), label: "bokningar" },
+    { value: formatInt(stats.bookings2026), label: "registrerade bokningar" },
     { value: formatSek(stats.bookingValueSek), label: "bokningsvärde" },
     { value: formatSek(stats.paidAddonRevenueSek), label: "sålda tillval" },
     { value: formatInt(stats.digitalCheckIns), label: "digitala incheckningar" },
@@ -161,7 +161,7 @@ export function CaseStudy() {
             förekomma i båda systemen, så exporten redovisas separat.
           </p>
         </details>
-        <SignupCta location="case-study" className="mt-5" />
+        <SignupCta location="case-study" demo="addons" className="mt-5" />
       </div>
     </section>
   );
