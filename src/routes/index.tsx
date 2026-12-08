@@ -175,8 +175,8 @@ function Hero() {
             <em>Dina bokningar.</em>
           </h1>
           <p className="sales-hero-description">
-            Låt gästen boka på din egen hemsida, välja det lilla extra och betala direkt. Ett
-            bokningssystem som ger dig tid att vara värd.
+            StayBoost är ett bokningssystem för dig som driver glamping, stugor eller B&B.
+            Gästerna kan boka på din hemsida, välja tillval och betala med kort.
           </p>
           <SignupCta location="hero" />
           <a href="#pris" className="sales-hero-price">
@@ -422,6 +422,12 @@ function Footer() {
             Öppna produktdemon
           </Link>
           <Link to="/blogg">Guider för små boenden</Link>
+          <Link to="/blogg/$slug" params={{ slug: "ankomstinformation-gaster-mall" }}>
+            Mall för ankomstinformation
+          </Link>
+          <Link to="/blogg/$slug" params={{ slug: "felanmalan-litet-boende-arbetsmall" }}>
+            Mall för felanmälan på boendet
+          </Link>
           <Link to="/app/login">Logga in</Link>
         </nav>
         <nav aria-label="Villkor och integritet">

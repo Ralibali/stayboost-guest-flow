@@ -79,7 +79,10 @@ export function CaseStudy() {
           </div>
           <p className="mt-5 max-w-2xl text-[color:var(--ink)]/75">
             Siffrorna kommer från bokningar, incheckningar och betalda tillval som registrerats i
-            StayBoost för 2026 på vår egen anläggning, Bergs Slussar Glamping vid Göta kanal.
+            StayBoost för 2026 på vår egen anläggning,{" "}
+            <a href="https://goglampingsweden.se/" className="underline underline-offset-2">
+              Bergs Slussar Glamping vid Göta kanal
+            </a>.
           </p>
         </div>
 
