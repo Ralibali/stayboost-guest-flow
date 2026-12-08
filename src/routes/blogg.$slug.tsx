@@ -91,8 +91,13 @@ function BlogPost() {
         </h1>
         <p className="text-sm mb-8">
           Publicerad <time dateTime={article.publishedDate}>{article.publishedDate}</time>
-          {article.updatedDate && <> · Uppdaterad <time dateTime={article.updatedDate}>{article.updatedDate}</time></>} · AI-assisterad
-          guide
+          {article.updatedDate && (
+            <>
+              {" "}
+              · Uppdaterad <time dateTime={article.updatedDate}>{article.updatedDate}</time>
+            </>
+          )}{" "}
+          · AI-assisterad guide
         </p>
         <EditorialBody article={article} />
         <a className="btn-primary inline-block mt-8" href={article.ctaHref}>
