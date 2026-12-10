@@ -16,8 +16,7 @@ import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
 import "@/components/landing/sales.css";
 
 const TITLE = "Bokningssystem för glamping, stugor & B&B | StayBoost";
-const DESCRIPTION =
-  "Ta emot direktbokningar på din hemsida, sälj tillval och samla gästinformation i StayBoost. Bokningssystem för små boenden. Prova gratis i 30 dagar utan kort.";
+const DESCRIPTION = `Bokningssystem för glamping, stugor och B&B från ${amountForPlan("booking", "month") / 100} kr/mån exkl. moms. Ta emot direktbokningar och prova gratis i 30 dagar utan kort.`;
 
 export const Route = createFileRoute("/")({
   component: Index,

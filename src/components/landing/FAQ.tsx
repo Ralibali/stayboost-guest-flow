@@ -1,9 +1,17 @@
 import { Plus } from "lucide-react";
+import { amountForPlan } from "../../../supabase/functions/_shared/saas-stripe";
+
+const price = (plan: "booking" | "all", interval: "month" | "year") =>
+  (amountForPlan(plan, interval) / 100).toLocaleString("sv-SE");
 
 const ITEMS = [
   {
     q: "Kan gästen boka direkt på min egen hemsida?",
     a: "Ja. Du kan bädda in StayBoosts bokningsformulär på din hemsida. Gästen väljer datum, boende och tillval i flödet. Vid kortbetalning öppnas Stripe Checkout och gästen kommer sedan tillbaka till bokningen.",
+  },
+  {
+    q: "Vad kostar StayBoost per månad eller år?",
+    a: `För nya avtal kostar Bokningssystem ${price("booking", "month")} kr per månad eller ${price("booking", "year")} kr per år. Allt i ett kostar ${price("all", "month")} kr per månad eller ${price("all", "year")} kr per år. Priserna är exklusive moms. Du väljer månads- eller årsbetalning. Betalleverantörens avgifter tillkommer. Äldre abonnemang behåller sitt avtalade pris.`,
   },
   {
     q: "Kan jag anpassa bokningsformuläret?",
@@ -12,6 +20,10 @@ const ITEMS = [
   {
     q: "Hur fungerar de 30 gratis dagarna?",
     a: "Du startar provperioden genom att registrera dig och lägga upp din anläggning. Inget betalkort behövs vid registreringen. När du är redo väljer du abonnemang i inställningarna. Produktdemon visar exempeldata. Den går att prova direkt utan konto.",
+  },
+  {
+    q: "Vad händer när provperioden tar slut?",
+    a: "Om du inte har valt ett abonnemang pausas bokningssidan för nya bokningar efter provperioden. Dina uppgifter och befintliga bokningar finns kvar. Väljer du ett abonnemang under provperioden sker den första betalningen när provperioden är slut. Du kan säga upp abonnemanget till nästa faktureringsperiod; en redan betald period återbetalas inte.",
   },
   {
     q: "Kan jag behålla mitt nuvarande bokningssystem?",
@@ -75,6 +87,15 @@ export function FAQ() {
             </details>
           ))}
         </div>
+        <p className="mt-6 text-sm">
+          <a href="#pris" className="underline underline-offset-4">
+            Jämför planerna och vad som ingår
+          </a>
+          {" · "}
+          <a href="/villkor" className="underline underline-offset-4">
+            Läs abonnemangsvillkoren
+          </a>
+        </p>
       </div>
       <script
         type="application/ld+json"
