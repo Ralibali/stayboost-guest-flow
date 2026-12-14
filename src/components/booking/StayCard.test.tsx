@@ -68,6 +68,8 @@ it("opens the right photo, retains the quoted price and chooses once from detail
   await click(".sb-tent-thumbs button:nth-child(3)");
   expect(container.querySelector("img")?.alt).toBe("Vy 3");
   await click(".sb-tent-main");
+  const descriptionId = document.querySelector("[role=dialog]")?.getAttribute("aria-describedby");
+  expect(document.getElementById(descriptionId ?? "")?.textContent).toBe(tent.description);
   expect(document.querySelector("[role=dialog] img")?.getAttribute("alt")).toBe("Vy 3");
   await click('[aria-label="Nästa bild"]');
   expect(document.querySelector("[role=dialog] img")?.getAttribute("alt")).toBe("Vy 4");
@@ -105,6 +107,24 @@ it("keeps a room without photos bookable and shows only genuinely shared ameniti
   expect(last.textContent).toContain("Bastu");
   await act(async () => last.querySelector<HTMLButtonElement>(".sb-tent-select")!.click());
   expect(choose).toHaveBeenCalledWith("b");
+});
+it("omits an empty details dialog when the host only supplies a name and a price", async () => {
+  const choose = vi.fn();
+  await act(async () =>
+    root.render(
+      <StayCard
+        unit={{ ...tent, gallery: [], description: null, amenities: [] }}
+        lang="sv"
+        price="1 500 kr"
+        caption="1 natt"
+        selected={false}
+        onChoose={choose}
+      />,
+    ),
+  );
+  expect(container.querySelector("[aria-haspopup=dialog]")).toBeNull();
+  await act(async () => container.querySelector<HTMLButtonElement>(".sb-tent-select")!.click());
+  expect(choose).toHaveBeenCalledTimes(1);
 });
 it("shows the same price from calendar to demo cards, respecting capacity and included cleaning", () => {
   const date = addDays(new Date(), 60);

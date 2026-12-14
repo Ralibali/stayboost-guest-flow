@@ -89,21 +89,22 @@ export function UnitDetails({
   const image = images[selected];
   const text = labels[lang];
   const move = (delta: number) => setIndex((selected + delta + images.length) % images.length);
-  const trigger = (
-    <button
-      type="button"
-      className="sb-read-more min-h-11 text-left text-[13px] font-semibold underline underline-offset-4"
-      style={{ color: "var(--booking-accent, #173D2E)" }}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={(event) => {
-        opener.current = event.currentTarget;
-        setOpen(true);
-      }}
-    >
-      {image ? text.photosAndDetails : text.details}
-    </button>
-  );
+  const trigger =
+    image || unit.description || unit.amenities.length ? (
+      <button
+        type="button"
+        className="sb-read-more min-h-11 text-left text-[13px] font-semibold underline underline-offset-4"
+        style={{ color: "var(--booking-accent, #173D2E)" }}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          setOpen(true);
+        }}
+      >
+        {image ? text.photosAndDetails : text.details}
+      </button>
+    ) : null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -161,7 +162,7 @@ export function UnitDetails({
           }
         }}
         className="sb-tent-dialog top-[calc(var(--sb-vp-top,0px)_+_var(--sb-vp-height,100dvh)/2)] max-h-[calc(var(--sb-vp-height,100dvh)*0.9)] w-[calc(100%-24px)] max-w-3xl overflow-y-auto overscroll-contain rounded-[18px] bg-white p-4 sm:p-6"
-        aria-describedby={unit.description ? `unit-description-${unit.id}` : undefined}
+        {...(unit.description ? {} : { "aria-describedby": undefined })}
       >
         <DialogTitle className="pr-7 font-[Fraunces] text-2xl leading-snug">
           {unit.name}
@@ -261,10 +262,7 @@ export function UnitDetails({
           </div>
         )}
         {unit.description && (
-          <DialogDescription
-            id={`unit-description-${unit.id}`}
-            className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#17231D]"
-          >
+          <DialogDescription className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#17231D]">
             {unit.description}
           </DialogDescription>
         )}
