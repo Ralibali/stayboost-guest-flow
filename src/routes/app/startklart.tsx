@@ -11,6 +11,7 @@ import { StripeCheckoutCheck } from "@/components/app/StripeCheckoutCheck";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
 import {
   isLaunchReadiness,
+  paymentCheckText,
   smsLaunchReadiness,
   type LaunchReadiness,
 } from "@/lib/launch-readiness";
@@ -42,7 +43,7 @@ function LaunchPage() {
     setConnectionError(null);
     try {
       const { data, error: loadError } = await supabase.functions.invoke("booking-import", {
-        body: { propertyId, action: "readiness" },
+        body: { propertyId, action: "readiness", includePaymentCheck: true },
       });
       if (loadError || !isLaunchReadiness(data))
         throw new Error(
@@ -305,6 +306,20 @@ function LaunchPage() {
         {ready && (
           <>
             <div className="mt-4 grid gap-2 text-sm">
+              {connections?.paymentCheck && (
+                <p
+                  role="status"
+                  className={
+                    connections.paymentCheck.status === "verified" ||
+                    connections.paymentCheck.status === "waiting"
+                      ? "max-w-2xl leading-relaxed text-ink/80"
+                      : "rounded-lg bg-[#fdf3d7] p-3 text-[#6e4e06]"
+                  }
+                >
+                  <strong className="block text-ink">Senaste betalningen via Stripe</strong>
+                  {paymentCheckText(connections.paymentCheck)}
+                </p>
+              )}
               {blockers.length > 0 && (
                 <p className="rounded-lg bg-[#faeae6] p-3 text-[#8a2c17]">
                   <strong>Hindrar bokning</strong> · {blockers.join(" ")}
@@ -322,7 +337,11 @@ function LaunchPage() {
               )}
             </div>
             <h2 className="mt-4 font-[Fraunces] text-2xl font-semibold">
-              {nextCheck ? nextCheck.label : "Dags att prova bokningen"}
+              {nextCheck
+                ? nextCheck.label
+                : connections?.paymentCheck?.status === "verified"
+                  ? "Bokning och betalning"
+                  : "Dags att prova bokningen"}
             </h2>
             {nextCheck ? (
               <Link
@@ -388,8 +407,9 @@ function LaunchPage() {
           </button>
         </div>
         <p className="mt-2 text-sm text-ink/60">
-          Kontrollen visar sparade inställningar. Betalning och meddelandeleverans verifieras med en
-          genomförd provbokning.
+          Poängen gäller inställningarna. Den senaste betalda direktbokningen via Stripe
+          kontrolleras separat när du öppnar eller uppdaterar sidan. Kontrollera även att gästmejlet
+          kommer fram.
         </p>
         {connectionError ? (
           <p role="alert" className="mt-3 text-sm text-red-700">
