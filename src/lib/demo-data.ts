@@ -211,7 +211,7 @@ export const ADDONS: Addon[] = [
   {
     id: "sen-utcheckning",
     name: "Sen utcheckning",
-    description: "Stanna till kl 13:00 i stället för 11:00. Sovmorgon på riktigt.",
+    description: "Stanna till kl 12:00 i stället för 11:00.",
     price: 150,
     emoji: "😴",
     category: "praktiskt",
@@ -542,7 +542,7 @@ export const CLEANING: CleaningTask[] = [
     window: "11:00–15:00",
     status: "väntar",
     estMin: 45,
-    note: "Gästen köpt sen utcheckning — ledigt först 13:00",
+    note: "Sen utcheckning. Ledigt först 12:00.",
     checklist: [
       { label: "Bädda rent & byta handdukar", done: false },
       { label: "Dammsug & våttorka golv", done: false },

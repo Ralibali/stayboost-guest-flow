@@ -439,7 +439,8 @@ function Footer() {
         </nav>
       </div>
       <div className="sales-container sales-footer-bottom">
-        © {new Date().getFullYear()} Aurora Media AB · Org.nr 559272-0220 · Linköping, Sverige
+        © {new Date().getFullYear()} Aurora Media AB · Org.nr 559272-0220 · Stjärnorp skolan 1, 585
+        78 Vreta Kloster, Sverige
       </div>
     </footer>
   );

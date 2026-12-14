@@ -321,7 +321,7 @@ function LoginPage() {
               </fieldset>
               {mode === "up" && (
                 <p className="text-xs text-ink/70">
-                  Aurora Media AB · Org.nr 559272-0220 · Linköping
+                  Aurora Media AB · Org.nr 559272-0220 · Stjärnorp skolan 1, 585 78 Vreta Kloster
                 </p>
               )}
               {error && (

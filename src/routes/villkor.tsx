@@ -144,7 +144,7 @@ function Terms() {
 
       <h2>13. Kontakt</h2>
       <p>
-        Aurora Media AB, org.nr 559272-0220, Linköping ·{" "}
+        Aurora Media AB, org.nr 559272-0220 · Stjärnorp skolan 1, 585 78 Vreta Kloster ·{" "}
         <a href="mailto:info@auroramedia.se">info@auroramedia.se</a>
       </p>
     </LegalLayout>

@@ -26,7 +26,7 @@ const unit = unitOf(guest.unitId);
 const RULES = [
   "Lugnt efter kl 22:00 — vi är många som vill höra kanalen, inte grannarna.",
   "Eld endast i markerade eldstäder. Släck alltid ordentligt.",
-  "Utcheckning senast kl 11:00 (eller 13:00 med tillvalet sen utcheckning).",
+  "Utcheckning senast kl 11:00 (eller 12:00 med tillvalet sen utcheckning).",
   "Husdjur är välkomna i kopplet, men inte i sängen.",
 ];
 
