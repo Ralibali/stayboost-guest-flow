@@ -1,3 +1,4 @@
+import { reviewCalendar } from "@/lib/ical-review";
 import { createFileRoute } from "@tanstack/react-router";
 import { BedDouble, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -64,7 +65,7 @@ function RevenuePage() {
           .order("id")
           .range(from, to),
       );
-      setBookings(data);
+      setBookings((await reviewCalendar(data, property.id)).visible);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Bokningarna kunde inte hämtas.");
     } finally {

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Clock3, Save, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useProperty, useSession } from "@/lib/supabase";
+import { supabase, useProperty, useSession } from "@/lib/supabase";
 
 export const Route = createFileRoute("/app/telefon")({
   component: VoicePilotPage,
@@ -51,23 +51,64 @@ const defaults = (propertyName: string, phone: string | null): VoicePilotConfig 
 function VoicePilotPage() {
   const session = useSession();
   const { property } = useProperty(session);
+  return property ? <VoiceDraft key={property.id} property={property} /> : null;
+}
+function VoiceDraft({
+  property,
+}: {
+  property: { id: string; name: string; contact_phone: string | null };
+}) {
   const [config, setConfig] = useState<VoicePilotConfig | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+  const [local, setLocal] = useState(false);
+  const key = "stayboost:voice-pilot:" + property.id;
+  const { id, name, contact_phone: phone } = property;
   useEffect(() => {
-    if (!property) return;
-    const key = `stayboost:voice-pilot:${property.id}`;
-    try {
-      const stored = window.localStorage.getItem(key);
-      setConfig(
-        stored
-          ? { ...defaults(property.name, property.contact_phone), ...JSON.parse(stored) }
-          : defaults(property.name, property.contact_phone),
-      );
-    } catch {
-      setConfig(defaults(property.name, property.contact_phone));
+    let active = true;
+    async function read() {
+      setError("");
+      try {
+        if (!supabase) throw Error();
+        const { data, error } = await supabase
+          .from("property_voice_drafts")
+          .select("config,updated_at")
+          .eq("property_id", id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!active) return;
+        let value = data?.config;
+        if (!value) {
+          try {
+            value = JSON.parse(window.localStorage.getItem(key) ?? "null");
+            setLocal(Boolean(value));
+          } catch {
+            value = null;
+          }
+        }
+        const next = { ...defaults(name, phone), ...value };
+        if (
+          !["greeting", "handoffPhone", "knowledge"].every((k) => typeof next[k] === "string") ||
+          !Array.isArray(next.languages) ||
+          !next.intents ||
+          typeof next.intents !== "object"
+        )
+          throw Error();
+        setConfig(next);
+        setSavedAt(data?.updated_at ?? null);
+      } catch {
+        if (active)
+          setError("Samtalsunderlaget kunde inte hämtas. Försök igen innan du redigerar.");
+      }
     }
-  }, [property]);
+    void read();
+    return () => {
+      active = false;
+    };
+  }, [id, key, name, phone, reload]);
 
   const readiness = useMemo(() => {
     if (!config) return [];
@@ -82,13 +123,48 @@ function VoicePilotPage() {
   const readyCount = readiness.filter((item) => item.ok).length;
   const pilotReady = readiness.length > 0 && readyCount === readiness.length;
 
-  if (!property || !config) return null;
+  if (!config)
+    return (
+      <div role="status" className="space-y-3 py-6">
+        {error || "Hämtar samtalsunderlaget…"}
+        {error && (
+          <button className="workspace-secondary" onClick={() => setReload((n) => n + 1)}>
+            Försök igen
+          </button>
+        )}
+      </div>
+    );
 
-  const save = () => {
-    window.localStorage.setItem(`stayboost:voice-pilot:${property.id}`, JSON.stringify(config));
-    setSavedAt(new Date().toISOString());
+  const save = async () => {
+    if (!supabase || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const payload = { property_id: id, config, updated_at: new Date().toISOString() };
+      const table = supabase.from("property_voice_drafts");
+      const { data, error } = await (
+        savedAt
+          ? table.update(payload).eq("property_id", id).eq("updated_at", savedAt)
+          : table.insert(payload)
+      )
+        .select("updated_at")
+        .single();
+      if (error || !data) throw Error();
+      setSavedAt(data.updated_at);
+      setLocal(false);
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        /* Browsers can disable local storage. */
+      }
+    } catch {
+      setError(
+        "Kunde inte spara. Kontrollera anslutningen och om underlaget ändrats på en annan enhet. Dina ändringar finns kvar här.",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
-
   const toggleLanguage = (language: string) => {
     setConfig((current) => {
       if (!current) return current;
@@ -114,10 +190,11 @@ function VoicePilotPage() {
         </div>
         <button
           type="button"
-          onClick={save}
+          disabled={busy}
+          onClick={() => void save()}
           className="inline-flex items-center gap-2 self-start rounded-xl bg-[#173c2b] px-4 py-2.5 text-[11px] font-bold text-white transition hover:bg-[#214e39]"
         >
-          <Save size={14} /> Spara samtalsunderlag
+          <Save size={14} /> {busy ? "Sparar…" : "Spara samtalsunderlag"}
         </button>
       </div>
 
@@ -163,9 +240,20 @@ function VoicePilotPage() {
           </label>
         </div>
         <p className="mt-3 text-[12px] leading-relaxed text-[color:var(--ink)]/50">
-          Markeringen sparas i den här webbläsaren. För att ta emot samtal behöver anläggningen
+          Underlaget sparas på anläggningens konto. För att ta emot samtal behöver anläggningen
           sedan ansluta och testa en telefontjänst.
         </p>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-red-800">
+            {error}
+          </p>
+        )}
+        {local && (
+          <p className="mt-3 text-sm">
+            Ett äldre utkast finns på den här enheten. Välj Spara samtalsunderlag för att göra det
+            tillgängligt på kontot.
+          </p>
+        )}
         {savedAt ? (
           <p className="mt-2 text-[11px] font-semibold text-[#2d684c]">
             Sparat{" "}
@@ -173,7 +261,7 @@ function VoicePilotPage() {
               hour: "2-digit",
               minute: "2-digit",
             })}{" "}
-            i den här webbläsaren.
+            på kontot.
           </p>
         ) : null}
       </section>

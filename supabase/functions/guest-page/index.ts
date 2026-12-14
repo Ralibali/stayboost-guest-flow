@@ -77,12 +77,22 @@ Deno.serve(async (req) => {
       // Tom body är okej.
     }
   }
-  if (!["view", "resume_payment", "cancel"].includes(action))
+  if (!["view", "resume_payment", "cancel", "arrival"].includes(action))
     return json({ error: "invalid_action" }, 400);
   if (!/^[0-9a-f]{24}$/.test(token)) return json({ error: "invalid_token" }, 400);
 
   const env = (name: string) => Deno.env.get(name);
   const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!);
+  if (action === "arrival") {
+    if (req.method !== "POST") return json({ error: "invalid_action" }, 400);
+    const { data: reported, error: reportError } = await admin.rpc("report_guest_arrival", {
+      p_token: token,
+    });
+    if (reportError) return json({ error: "arrival_unavailable" }, 503);
+    return reported === true
+      ? json({ reported: true })
+      : json({ error: "arrival_unavailable" }, 409);
+  }
   // deno-lint-ignore no-explicit-any
   let data: any = null;
   let error: { code?: string; message?: string } | null = null;
@@ -229,7 +239,26 @@ Deno.serve(async (req) => {
   const access = guestAccessAllowed(data);
   const refunding = ["refund_pending", "refunded"].includes(data.payment_status);
 
+  let arrival: "reported" | "available" | null = null;
+  if (
+    access &&
+    data.unit_id &&
+    data.stay_status === "expected" &&
+    data.source !== "ical" &&
+    data.checkin_date === stockholmDay() &&
+    data.checkout_date > data.checkin_date
+  ) {
+    const { data: notice, error: noticeError } = await admin
+      .from("guest_arrival_notices")
+      .select("booking_id")
+      .eq("booking_id", data.id)
+      .eq("property_id", data.property_id)
+      .eq("arrival_day", data.checkin_date)
+      .maybeSingle();
+    if (!noticeError) arrival = notice ? "reported" : "available";
+  }
   return json({
+    arrival,
     bookingStatus: data.status,
     phase: stayPhase(data.checkin_date, data.checkout_date, data.stay_status),
     accessAvailable: access,
