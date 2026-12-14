@@ -1,3 +1,6 @@
+import { buildReceipt, type ReceiptBooking } from "../../supabase/functions/_shared/receipt";
+import { bookkeepingRows, bookkeepingCsv, type BookkeepingBooking } from "./bookkeeping-export";
+import { bookkeepingSie, defaultAccounts } from "./bookkeeping-sie";
 import { stripeConfigForProperty } from "../../supabase/functions/_shared/stripe-config";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -379,6 +382,85 @@ async function signedRequest(
 }
 
 describe("signed webhook delivery and ledger retries", () => {
+  it.each([
+    [1995, 1, 0],
+    [2395, 1, 400],
+    [3990, 2, 0],
+    [4390, 2, 400],
+  ])(
+    "carries a %i SEK payment through to the guest receipt, CSV and balanced SIE",
+    async (amount, nights, fee) => {
+      const db = mockDatabase();
+      const handler = await webhookHandler(db);
+      const property = {
+        legal_name: "Test AB",
+        org_number: "123456-7890",
+        vat_number: "SE123456789001",
+        legal_address: "Testgatan 1",
+        accommodation_vat_rate: 12,
+      };
+      const item = db.bookings.get(BOOKING.id)!;
+      Object.assign(item, {
+        guest_name: "Test Guest",
+        checkin_date: "2027-06-04",
+        checkout_date: nights === 2 ? "2027-06-06" : "2027-06-05",
+        payment_amount: amount,
+        payment_paid_at: null,
+        quote_snapshot: {
+          version: 1,
+          currency: "SEK",
+          nights,
+          subtotal: 1995 * nights,
+          cleaningFee: 0,
+          addons: fee
+            ? [
+                {
+                  name: "Sen utcheckning",
+                  quantity: 1,
+                  unitPrice: fee,
+                  lineTotal: fee,
+                  vatRate: 12,
+                },
+              ]
+            : [],
+          addonsTotal: fee,
+          grandTotal: amount,
+        },
+      });
+      const booking = item as unknown as ReceiptBooking & BookkeepingBooking;
+      const receipt = () => buildReceipt({ booking, property, unitName: "Tält 1" });
+      expect(receipt()).toBeNull();
+      const session = { ...SESSION, amount_total: amount * 100 };
+      const wrong = await handler(
+        await signedRequest("evt_diff", { ...session, amount_total: amount * 100 + 100 }),
+      );
+      expect(wrong.status).toBe(400);
+      expect(receipt()).toBeNull();
+      expect((await handler(await signedRequest("evt_paid", session))).status).toBe(200);
+      expect(
+        (await (await handler(await signedRequest("evt_paid", session))).json()).duplicate,
+      ).toBe(true);
+      const result = receipt()!;
+      expect(result.seller.address).toBe(property.legal_address);
+      expect(result.total).toBe(amount);
+      expect(result.lines).toHaveLength(fee ? 2 : 1);
+      const rows = bookkeepingRows(
+        [booking],
+        { from: "2026-09-01", to: "2026-10-01" },
+        property.accommodation_vat_rate,
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0].amount).toBe(amount);
+      expect(rows[0].vat?.[12].vat).toBe(result.vat[0].vat);
+      expect(rows[0].vat?.[12].net).toBe(result.vat[0].net);
+      expect(bookkeepingCsv(rows)).toContain(BOOKING.payment_ref);
+      const sie = new TextDecoder().decode(
+        bookkeepingSie(rows, property.legal_name, defaultAccounts, "2026-09-29"),
+      );
+      expect(sie).toContain("#VER ");
+      expect(sie.match(/#TRANS /g)).toHaveLength(3);
+    },
+  );
   it("acknowledges unpaid completion without fulfillment, then applies asynchronous success once", async () => {
     const db = mockDatabase();
     const handler = await webhookHandler(db);
