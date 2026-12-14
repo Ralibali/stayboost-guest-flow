@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useRef, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Images } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -64,26 +64,103 @@ const labels = {
   },
 };
 
-export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
+export type StayContent = Pick<
+  EngineUnit,
+  "id" | "name" | "imageUrl" | "gallery" | "description" | "amenities"
+>;
+
+export function UnitDetails({
+  unit,
+  lang,
+  children,
+  action,
+}: {
+  unit: StayContent;
+  lang: Lang;
+  children?: (details: ReactNode) => ReactNode;
+  action?: { label: string; price: string; select: () => void };
+}) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState(0);
   const images = unitDisplayImages(unit);
   const selected = Math.min(index, Math.max(0, images.length - 1));
   const image = images[selected];
   const text = labels[lang];
   const move = (delta: number) => setIndex((selected + delta + images.length) % images.length);
+  const trigger = (
+    <button
+      type="button"
+      className="sb-read-more min-h-11 text-left text-[13px] font-semibold underline underline-offset-4"
+      style={{ color: "var(--booking-accent, #173D2E)" }}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        setOpen(true);
+      }}
+    >
+      {image ? text.photosAndDetails : text.details}
+    </button>
+  );
+
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="min-h-11 w-full border-t px-4 py-3 text-left text-[13px] font-semibold underline underline-offset-4"
-          style={{ color: "var(--booking-accent, #173D2E)" }}
-        >
-          {image ? text.photosAndDetails : text.details}
-        </button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      {children && image && (
+        <div className="sb-tent-media">
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="sb-tent-main"
+              aria-label={text.gallery + " · " + unit.name}
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+              }}
+            >
+              <img src={image.url} alt={image.altText || unit.name} loading="lazy" />
+              <span>
+                <Images size={15} aria-hidden="true" />
+                {selected + 1} / {images.length}
+              </span>
+            </button>
+          </DialogTrigger>
+          {images.length > 1 && (
+            <div className="sb-tent-thumbs">
+              {images.slice(0, 3).map((photo, i) => (
+                <button
+                  type="button"
+                  key={photo.id}
+                  onClick={() => setIndex(i)}
+                  aria-pressed={i === selected}
+                  aria-label={
+                    unit.name +
+                    " · " +
+                    text.image +
+                    " " +
+                    (i + 1) +
+                    " " +
+                    text.of +
+                    " " +
+                    images.length
+                  }
+                >
+                  <img alt="" src={photo.url} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {children ? children(trigger) : trigger}
       <DialogContent
-        className="top-[calc(var(--sb-vp-top,0px)_+_var(--sb-vp-height,100dvh)/2)] max-h-[calc(var(--sb-vp-height,100dvh)*0.9)] max-w-2xl overflow-y-auto rounded-[24px] bg-white p-5 sm:p-7"
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus({ preventScroll: true });
+          }
+        }}
+        className="sb-tent-dialog top-[calc(var(--sb-vp-top,0px)_+_var(--sb-vp-height,100dvh)/2)] max-h-[calc(var(--sb-vp-height,100dvh)*0.9)] w-[calc(100%-24px)] max-w-3xl overflow-y-auto overscroll-contain rounded-[18px] bg-white p-4 sm:p-6"
         aria-describedby={unit.description ? `unit-description-${unit.id}` : undefined}
       >
         <DialogTitle className="pr-7 font-[Fraunces] text-2xl leading-snug">
@@ -118,6 +195,23 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
             <img
               src={image.url}
               alt={image.altText || `${unit.name} · ${text.image} ${selected + 1}`}
+              onTouchStart={(event) => {
+                const point = event.touches[0];
+                touch.current =
+                  event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+              }}
+              onTouchCancel={() => {
+                touch.current = null;
+              }}
+              onTouchEnd={(event) => {
+                const start = touch.current;
+                touch.current = null;
+                if (!start || images.length < 2) return;
+                const end = event.changedTouches[0];
+                const dx = end.clientX - start.x;
+                if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y) * 1.5)
+                  move(dx < 0 ? 1 : -1);
+              }}
               className="max-h-[calc(var(--sb-vp-height,100dvh)*0.5)] w-full rounded-xl bg-[#F4F2ED] object-contain"
             />
             <div className="mt-2 flex items-center justify-between gap-3">
@@ -188,6 +282,21 @@ export function UnitDetails({ unit, lang }: { unit: EngineUnit; lang: Lang }) {
               ))}
             </ul>
           </section>
+        )}
+        {action && (
+          <div className="sb-dialog-book">
+            <strong>{action.price}</strong>
+            <button
+              type="button"
+              className="sb-tent-select"
+              onClick={() => {
+                setOpen(false);
+                action.select();
+              }}
+            >
+              {action.label}
+            </button>
+          </div>
         )}
       </DialogContent>
     </Dialog>

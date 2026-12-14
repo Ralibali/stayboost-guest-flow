@@ -1,0 +1,245 @@
+/* Accommodation chooser, Juice gen_-JrtsOVl0C91iW5eWm_vgLw-.
+   Use the venue's accent in place of the default selection colour when configured. */
+.sb-tent-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  container-type: inline-size;
+}
+.sb-tent-common,
+.sb-tent-common span,
+.sb-tent-specs span,
+.sb-tent-top span,
+.sb-tent-select,
+.sb-tent-main span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-tent-common {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 12px 16px;
+  background: #fffdf4;
+  border: 1px solid #e8e5d9;
+  border-radius: 13px;
+  color: #51564b;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+.sb-tent-common strong {
+  color: #111;
+}
+.sb-tent-common svg,
+.sb-tent-specs svg {
+  flex-shrink: 0;
+  color: var(--booking-accent, #17432a);
+}
+.sb-tent-card {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  background: white;
+  color: #080907;
+  border: 1px solid #e8e5d9;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgb(8 9 7 / 6%);
+  overflow-wrap: anywhere;
+  transition: border-color 160ms ease;
+}
+.sb-tent-card.is-selected {
+  border-color: var(--booking-accent, #111);
+  box-shadow: 0 14px 36px rgb(8 9 7 / 9%);
+}
+.sb-tent-media {
+  padding: 12px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sb-tent-main,
+.sb-tent-thumbs button {
+  position: relative;
+  aspect-ratio: 4/3;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #394638;
+}
+.sb-tent-main {
+  flex: 1 0 auto;
+}
+.sb-tent-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sb-tent-main span {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  background: rgb(8 9 7 / 76%);
+  color: white;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sb-tent-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sb-tent-thumbs button {
+  border-radius: 8px;
+  min-height: 44px;
+}
+.sb-tent-thumbs [aria-pressed="true"] {
+  outline: 2px solid var(--booking-accent, #111);
+  outline-offset: 1px;
+}
+.sb-tent-body {
+  min-width: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.sb-tent-top,
+.sb-tent-specs > div,
+.sb-tent-footer,
+.sb-dialog-book {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sb-tent-top h3 {
+  margin: 0;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+}
+.sb-tent-top span {
+  padding: 5px 10px;
+  background: #f9f8f4;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sb-tent-copy {
+  margin: 6px 0 0;
+  color: #65675e;
+  font-size: 14px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sb-tent-specs {
+  border-block: 1px solid #eee;
+  font-size: 14px;
+}
+.sb-tent-specs > div {
+  justify-content: flex-start;
+  padding: 9px 0;
+  border-bottom: 1px solid #eee;
+}
+.sb-tent-footer strong,
+.sb-dialog-book strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sb-tent-footer small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  color: #65675e;
+}
+.sb-tent-select {
+  min-height: 46px;
+  padding: 10px 20px;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 13px;
+  border: 1px solid var(--booking-accent, #e8e5d9);
+  background: var(--booking-accent, #ffe36e);
+  color: var(--sb-action-ink, #111);
+  font-weight: 600;
+  font-size: 15px;
+}
+.sb-booking .sb-tent-select {
+  --sb-action-ink: white;
+  background: var(--booking-accent, #173d2e);
+}
+.sb-tent-select:hover {
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 20%);
+}
+.sb-tent-dialog {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.sb-dialog-book {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  background: white;
+  border-top: 1px solid #e8e5d9;
+  padding: 12px 0;
+}
+.sb-tent-dialog > button:last-child {
+  min-height: 44px;
+  min-width: 44px;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  background: white;
+  border-radius: 50%;
+}
+@container (min-width:580px) {
+  .sb-tent-card.has-media {
+    grid-template-columns: min(44%, 300px) minmax(0, 1fr);
+  }
+  .sb-tent-media {
+    padding: 14px 0 14px 14px;
+  }
+  .sb-tent-body {
+    padding: 20px 22px;
+    gap: 16px;
+  }
+}
+@container (max-width:340px) {
+  .sb-tent-body {
+    padding: 13px;
+  }
+  .sb-tent-select {
+    padding: 10px 14px;
+  }
+}
+@media (min-width: 640px) {
+  .sb-dialog-book {
+    bottom: -24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .sb-tent-main img {
+    transition: transform 250ms ease;
+  }
+  .sb-tent-main:hover img {
+    transform: scale(1.03);
+  }
+}

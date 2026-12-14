@@ -52,9 +52,22 @@ export function StayCalendar({
   const [focusIso, setFocusIso] = useState<string | null>(null);
   const focusAfterRender = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  // Match the container, not the top-level viewport. A hidden day must
+  // never own the only tab stop when a second month no longer fits.
+  const [monthCount, setMonthCount] = useState(1);
+  useEffect(() => {
+    const node = root.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const update = () =>
+      setMonthCount(node.querySelector<HTMLElement>("[data-second-month]")?.offsetParent ? 2 : 1);
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    update();
+    return () => observer.disconnect();
+  }, []);
   const months = [monthOffset, monthOffset + 1].map((offset) => calendarMonthStart(today, offset));
   const visibleFrom = months[0];
-  const visibleTo = addIsoDays(calendarMonthStart(today, monthOffset + 2), -1);
+  const visibleTo = addIsoDays(calendarMonthStart(today, monthOffset + monthCount), -1);
 
   const choosingCheckout = Boolean(checkin && !checkout);
   const previewEnd =
@@ -140,7 +153,7 @@ export function StayCalendar({
         >
           <ChevronLeft size={18} />
         </button>
-        <div className="grid flex-1 text-center text-[15px] font-bold capitalize @xl:grid-cols-2">
+        <div className="grid min-w-0 flex-1 text-center text-[14px] font-bold capitalize @xl:grid-cols-2">
           <span aria-live="polite">{monthTitle(months[0])}</span>
           <span className="hidden @xl:block">{monthTitle(months[1])}</span>
         </div>
@@ -160,6 +173,7 @@ export function StayCalendar({
         {months.map((start, monthIndex) => (
           <div
             key={start}
+            data-second-month={monthIndex === 1 ? "" : undefined}
             role="group"
             aria-label={monthTitle(start)}
             className={monthIndex === 1 ? "hidden @xl:block" : undefined}
@@ -246,7 +260,7 @@ export function StayCalendar({
                         {Number(iso.slice(8))}
                       </span>
                       <span
-                        className="mt-1 h-3.5 text-[11px] font-semibold leading-[14px] tabular-nums"
+                        className="mt-1 h-3.5 text-[clamp(9px,3.55cqi,11px)] font-semibold leading-[14px] tabular-nums"
                         style={{
                           color: filled
                             ? "rgba(255,255,255,.78)"

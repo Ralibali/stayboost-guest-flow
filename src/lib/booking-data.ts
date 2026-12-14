@@ -11,6 +11,8 @@ export type BookingUnit = Unit & {
   basePrice: number;
   blurb: string;
   imageEmoji: string;
+  photo: string;
+  bedDescription: string;
 };
 
 export type Booking = {
@@ -27,33 +29,36 @@ export type Booking = {
 };
 
 export const BOOKING_UNITS: BookingUnit[] = UNITS.map((u) => {
-  const extra: Record<
-    string,
-    { capacity: number; basePrice: number; blurb: string; imageEmoji: string }
-  > = {
+  const extra: Record<string, Omit<BookingUnit, keyof Unit>> = {
     sjobris: {
       capacity: 4,
       basePrice: 1695,
-      blurb: "Rakt fram vid kanalen — dubbelsäng, bäddsoffa, värme och kylskåp.",
+      blurb: "Tältet till höger med utsikt över slussarna och plats för fyra.",
+      photo: "/demo/cozy.webp",
+      bedDescription: "Dubbelsäng och bäddsoffa",
       imageEmoji: "⛺",
     },
     naturkarnan: {
       capacity: 4,
       basePrice: 1495,
-      blurb: "Längst till vänster — familjetält med dubbelsäng och bäddsoffa.",
+      blurb: "Längst till vänster med plats för hela familjen. Bäddsoffan rymmer två.",
+      photo: "/demo/wide.webp",
+      bedDescription: "Dubbelsäng och bäddsoffa",
       imageEmoji: "🌿",
     },
     lugnetsyta: {
-      capacity: 4,
+      capacity: 2,
       basePrice: 1395,
-      blurb: "I mitten — lugnt läge med dubbelsäng, bäddsoffa och värme.",
+      blurb: "Mittentältet för en eller två. Här sover ni i en 180 cm bred dubbelsäng.",
+      photo: "/demo/beds.webp",
+      bedDescription: "Dubbelsäng",
       imageEmoji: "🌲",
     },
   };
   return { ...u, ...extra[u.id] };
 });
 
-export const CLEANING_FEE = 295;
+export const CLEANING_FEE = 0; // Bergs Slussar inkluderar slutstädning i nattpriset.
 export const WEEKEND_UPLIFT = 1.25; // fre & lör
 export const PROMO_CODES: Record<string, number> = { KANAL10: 0.1 }; // 10 % rabatt
 
@@ -196,10 +201,10 @@ export const isRangeAvailable = (unitId: string, start: Date, nights: number) =>
 };
 
 /** Lägsta tillgängliga nattpris en viss natt (null = fullt). */
-export const minAvailablePrice = (date: Date) => {
+export const minAvailablePrice = (date: Date, guests = 1) => {
   let min: number | null = null;
   for (const u of BOOKING_UNITS) {
-    if (!isNightBooked(u.id, date)) {
+    if (u.capacity >= guests && !isNightBooked(u.id, date)) {
       const p = nightlyPrice(u, date);
       if (min === null || p < min) min = p;
     }
@@ -261,3 +266,12 @@ export const resourceLeft = (resourceId: string, date: Date) => {
   const r = RESOURCES.find((x) => x.id === resourceId)!;
   return Math.max(0, r.total - resourceBooked(resourceId, date));
 };
+
+/** En enda pris- och kapacitetskontroll för demots kort, summering och fortsättknapp. */
+export function demoOffers(start: Date, nights: number, guests: number) {
+  return BOOKING_UNITS.map((unit) => {
+    const fits = guests <= unit.capacity;
+    const available = nights > 0 && fits && isRangeAvailable(unit.id, start, nights);
+    return { unit, fits, total: available ? rangeTotal(unit, start, nights) + CLEANING_FEE : null };
+  }).sort((a, b) => Number(a.total === null) - Number(b.total === null));
+}
