@@ -13,6 +13,12 @@ async function overflow(page){
   const [w,s]=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]);
   assert.ok(s<=w+1,'Horizontal overflow '+s+' / '+w);
 }
+async function snap(page, name, widget) {
+  const width=page.viewportSize().width;
+  if(![390,1440].includes(width))return;
+  const data = (await (widget||page).screenshot({type:'jpeg',quality:68, animations:'disabled'})).toString('base64');
+  for(const part of data.match(/.{1,6400}/g))console.log('DEMOIMG'+name+width+' '+part);
+}
 async function sales(page){
   const r=await page.goto(base,{waitUntil:'domcontentloaded'});
   assert.equal(r.status(),200);
@@ -24,6 +30,9 @@ async function sales(page){
   await page.waitForLoadState('load');
   await cookies(page);
   await overflow(page);
+  await page.evaluate(()=>document.fonts.ready);
+  await snap(page,'home');
+  if (page.viewportSize().width===390)await snap(page,'example',widget);
   const total=widget.locator('.preview-price-amount'),tents=widget.locator('.mini-tent-grid button');
   assert.equal(await tents.count(),3);
   const controls=await widget.locator('button, a').evaluateAll(nodes=>nodes.map(el=>[el.innerText.replace(/\n/g," "),el.offsetHeight,el.scrollWidth-el.clientWidth]));
@@ -55,6 +64,7 @@ async function sales(page){
   await page.waitForURL(/\/produkten\/boka/);
   await button(page,'Nästa månad').waitFor();
   await button(page,'Rensa val').waitFor();
+  await snap(page,'calendar');
   const body=page.locator('body');
   assert.match((await body.innerText()).replace(/\s+/g,' '),/Lugnets yta · 2 nätter · Sen utcheckning · Fikapaket|Lugnets yta · 2 nätter · Fikapaket · Sen utcheckning/);
   await overflow(page);
@@ -65,6 +75,19 @@ async function sales(page){
   await button(page,'Fortsätt').click();
   await button(page,/Välj: .*Naturkärnan/).first().waitFor();
   await overflow(page);
+  const mobile=page.viewportSize().width<600;
+  await button(page,/Se alla bilder och läs mer/).first().click();
+  const dialog=page.getByRole('dialog');
+  await dialog.waitFor();
+  const close=button(dialog,'Stäng');
+  await close.waitFor();
+  await dialog.locator('.sb-tent-scroll').evaluate(el=>el.scrollTop=el.scrollHeight);
+  const rect=await close.boundingBox();
+  console.log('QA gallery size',JSON.stringify(rect));
+  assert.ok(rect && rect.height>=44 && rect.width>=44 && rect.y>=0 && rect.y+rect.height<=844);
+  await close[mobile?'tap':'click']();
+  await dialog.waitFor({state:'hidden'});
+  console.log('QA gallery closed by',mobile?'tap':'mouse');
   console.log('QA dates, tent, price, two extras carried to demo');
   await button(page,'Fortsätt').click();
   await button(page,'Till betalning').waitFor();
