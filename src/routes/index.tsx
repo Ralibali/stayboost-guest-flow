@@ -10,6 +10,7 @@ import { CaseStudy } from "@/components/landing/CaseStudy";
 import { BookFounder } from "@/components/landing/BookFounder";
 import { RevenueCalculator } from "@/components/landing/RevenueCalculator";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
+import { openConsentSettings } from "@/lib/statisticsConsent";
 import { canonicalUrl } from "@/lib/site-url";
 import { getSoftwareApplicationSchema } from "@/lib/seo";
 import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
@@ -169,8 +170,8 @@ function Hero() {
           </p>
           <h1>Låt gästerna boka direkt hos dig.</h1>
           <p className="sales-hero-description">
-            Med StayBoost får du en egen bokningssida för ditt boende. Dela länken på Instagram
-            eller lägg kalendern på din hemsida. Gästen väljer datum, ser hela priset och betalar.
+            Dela din bokningssida på Instagram eller lägg den på din hemsida. Gästen väljer datum
+            och tillval, ser hela priset och betalar direkt.
           </p>
           <SignupCta location="hero" />
           <a href="#pris" className="sales-hero-price">
@@ -184,7 +185,8 @@ function Hero() {
       </div>
       <div className="sales-container sales-hero-footnote">
         <p>
-          Utvecklat utifrån vår egen vardag på <a href="#case-study">Bergs Slussar Glamping</a>.
+          Vi byggde StayBoost för våra tre tält på <a href="#case-study">Bergs Slussar Glamping</a>{" "}
+          vid Göta kanal.
         </p>
       </div>
     </section>
@@ -429,6 +431,9 @@ function Footer() {
           <Link to="/villkor">Användarvillkor</Link>
           <Link to="/integritetspolicy">Integritetspolicy</Link>
           <Link to="/cookies">Cookies</Link>
+          <button type="button" onClick={openConsentSettings}>
+            Cookieinställningar
+          </button>
           <Link to="/dpa">Personuppgiftsbiträdesavtal</Link>
           <a href="#boka-samtal">Boka en genomgång</a>
         </nav>
