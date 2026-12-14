@@ -19,7 +19,7 @@ import {
 export const Route = createFileRoute("/app/startklart")({ component: LaunchPage });
 function LaunchPage() {
   const session = useSession();
-  const { property, units } = useProperty(session);
+  const { property, units, unitsPending, error: propertyError, reload } = useProperty(session);
   const [content, setContent] = useState("");
   const [basic, setBasic] = useState("");
   const [guestCounts, setGuestCounts] = useState<Record<string, number>>({});
@@ -179,16 +179,31 @@ function LaunchPage() {
       setBusy(false);
     }
   };
+  if (!property && propertyError)
+    return (
+      <div role="alert" className="space-y-3">
+        <p>{propertyError}</p>
+        <button type="button" className="workspace-secondary" onClick={reload}>
+          Försök igen
+        </button>
+      </div>
+    );
   if (!property) return null;
   const smsReadiness = smsLaunchReadiness(connections);
   const pending =
+    unitsPending ||
     calendar.loading ||
     checking ||
     (!connections && !connectionError) ||
     cardReadiness?.propertyId !== propertyId ||
     cardReadiness?.ownerId !== ownerId ||
     cardReadiness?.revision !== calendarRefresh;
-  const unavailable = !!(connectionError || calendar.error || cardReadiness?.failed);
+  const unavailable = !!(
+    propertyError ||
+    connectionError ||
+    calendar.error ||
+    cardReadiness?.failed
+  );
   const seller = receiptSeller(property);
   const checks = [
     {
@@ -372,7 +387,8 @@ function LaunchPage() {
         )}
         {!pending && unavailable && (
           <p role="alert" className="mt-2">
-            Alla svar gick inte att hämta. Uppdatera startkontrollen innan du öppnar bokningen.
+            {propertyError ??
+              "Alla svar gick inte att hämta. Uppdatera startkontrollen innan du öppnar bokningen."}
           </p>
         )}
       </section>
@@ -396,11 +412,12 @@ function LaunchPage() {
           <button
             type="button"
             onClick={() => {
+              reload();
               setCalendarRefresh((value) => value + 1);
               void refresh();
             }}
-            disabled={checking}
-            aria-busy={checking}
+            disabled={checking || unitsPending}
+            aria-busy={checking || unitsPending}
             className="inline-flex min-h-11 items-center gap-2 text-sm text-forest disabled:opacity-50"
           >
             <RefreshCw size={16} className={checking ? "animate-spin" : undefined} /> Uppdatera

@@ -6,6 +6,9 @@ import { Route } from "../routes/app/startklart";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  reload: vi.fn(),
+  unitsPending: false,
+  propertyError: null as string | null,
   session: { user: { id: "owner-a" } },
   property: {
     id: "property-a",
@@ -22,9 +25,35 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("./supabase", () => ({
-  supabase: { functions: { invoke: mocks.invoke } },
+  supabase: {
+    functions: { invoke: mocks.invoke },
+    from: (table: string) => {
+      if (table !== "stripe_accounts") throw new Error("Unexpected table");
+      const q = {
+        select: () => q,
+        eq: () => q,
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return q;
+    },
+  },
   useSession: () => mocks.session,
-  useProperty: () => ({ property: mocks.property, units: mocks.units }),
+  useProperty: () => ({
+    property: mocks.property,
+    units: mocks.unitsPending ? [] : mocks.units,
+    unitsPending: mocks.unitsPending,
+    error: mocks.propertyError,
+    reload: mocks.reload,
+  }),
+}));
+vi.mock("../components/app/CalendarReadiness", () => ({
+  useCalendarReadiness: () => ({
+    loading: false,
+    error: false,
+    ok: true,
+    clashes: 0,
+    detail: "Kontrollerat",
+  }),
 }));
 vi.mock("../components/app/SirvoyArchive", () => ({ SirvoyArchive: () => null }));
 vi.mock("../components/app/SirvoySourceRecords", () => ({ SirvoySourceRecords: () => null }));
@@ -58,6 +87,9 @@ beforeEach(() => {
     vi.fn(() => true),
   );
   mocks.invoke.mockReset();
+  mocks.reload.mockReset();
+  mocks.unitsPending = false;
+  mocks.propertyError = null;
   mocks.session = { user: { id: "owner-a" } };
   mocks.property = { ...mocks.property, id: "property-a" };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -74,6 +106,28 @@ afterEach(async () => {
 });
 
 describe("Startklart Stripe controls retain distinct component identities", () => {
+  it("withholds the score until rooms and prices arrive, reports failures and retries", async () => {
+    mocks.unitsPending = true;
+    mocks.invoke.mockResolvedValue({
+      data: { ...readiness, paymentCheck: { status: "waiting" } },
+      error: null,
+    });
+    await mount();
+    expect(container.textContent).toContain("Hämtar aktuella uppgifter");
+    expect(container.textContent).not.toContain("av 10 kontroller klara");
+    expect(container.textContent).not.toContain("Fyll i boenden och priser");
+    mocks.unitsPending = false;
+    mocks.propertyError = "Boendena kunde inte hämtas.";
+    await mount();
+    expect(container.textContent).toContain("Kontrollen är ofullständig");
+    expect(container.textContent).not.toContain("av 10 kontroller klara");
+    await refresh();
+    expect(mocks.reload).toHaveBeenCalledTimes(1);
+    mocks.propertyError = null;
+    await mount();
+    expect(container.textContent).toContain("av 10 kontroller klara");
+    expect(container.textContent).toContain("Ingen betald direktbokning via Stripe ännu");
+  });
   it("keeps one of each real control through readiness loading, refresh errors and recovery", async () => {
     let resolve!: (value: unknown) => void;
     mocks.invoke.mockReturnValueOnce(
