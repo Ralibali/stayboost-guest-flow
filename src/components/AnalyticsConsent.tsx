@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { setAnalyticsConsent } from "@/lib/ga4Runtime";
 import {
   CONSENT_SETTINGS_EVENT,
@@ -13,13 +14,12 @@ export default function AnalyticsConsent() {
   // A booking form framed by the property's own website follows that website's
   // consent banner. Optional statistics stay off without a stored choice.
   const [framed, setFramed] = useState(false);
-  const [ownLink, setOwnLink] = useState(false);
+  const ownLink = useRouterState({ select: (s) => hasOwnConsentLink(s.location.pathname) });
   useEffect(() => {
     if (isFramedBookingPage()) {
       setFramed(true);
       return;
     }
-    setOwnLink(hasOwnConsentLink(window.location.pathname));
     try {
       setOpen(!parseStatisticsConsent(localStorage.getItem(KEY)));
     } catch {

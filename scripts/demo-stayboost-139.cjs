@@ -19,6 +19,17 @@ async function snap(page, name, widget) {
   const data = (await (widget||page).screenshot({type:'jpeg',quality:68, animations:'disabled'})).toString('base64');
   for(const part of data.match(/.{1,6400}/g))console.log('DEMOIMG'+name+width+' '+part);
 }
+async function settings(page){
+  const btn=button(page,'Cookieinställningar');
+  assert.equal(await btn.count(),1);
+  assert.equal(await btn.evaluate(el=>!!el.closest('footer')),true);
+  await btn.click();
+  const dialog=page.getByRole('dialog',{name:'Valfri statistik.'});
+  await dialog.waitFor();
+  await button(dialog,'Endast nödvändiga').click();
+  await dialog.waitFor({state:'hidden'});
+  console.log('QA cookie settings reopened from footer');
+}
 async function sales(page){
   const r=await page.goto(base,{waitUntil:'domcontentloaded'});
   assert.equal(r.status(),200);
@@ -33,6 +44,7 @@ async function sales(page){
   await page.evaluate(()=>document.fonts.ready);
   await snap(page,'home');
   if (page.viewportSize().width===390)await snap(page,'example',widget);
+  await settings(page);
   const total=widget.locator('.preview-price-amount'),tents=widget.locator('.mini-tent-grid button');
   assert.equal(await tents.count(),3);
   const controls=await widget.locator('button, a').evaluateAll(nodes=>nodes.map(el=>[el.innerText.replace(/\n/g," "),el.offsetHeight,el.scrollWidth-el.clientWidth]));
@@ -64,7 +76,10 @@ async function sales(page){
   await page.waitForURL(/\/produkten\/boka/);
   await button(page,'Nästa månad').waitFor();
   await button(page,'Rensa val').waitFor();
+  await page.waitForTimeout(900);
   await snap(page,'calendar');
+  console.log('QA example location', await page.getByText('Ditt exempel från startsidan').boundingBox());
+  await settings(page);
   const body=page.locator('body');
   assert.match((await body.innerText()).replace(/\s+/g,' '),/Lugnets yta · 2 nätter · Sen utcheckning · Fikapaket|Lugnets yta · 2 nätter · Fikapaket · Sen utcheckning/);
   await overflow(page);
