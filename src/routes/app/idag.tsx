@@ -1,3 +1,5 @@
+import {reviewCalendar} from "@/lib/ical-review";
+import {NextArrival} from "@/components/app/NextArrival";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/app/idag")({
 });
 
 type OpsBooking = Booking & {
+ reported?:boolean;
   unit?: {
     name: string;
     max_guests?: number;
@@ -81,8 +84,19 @@ function TodayPage() {
           .order("id")
           .range(from, to),
       );
-      if (generation === request.current)
-        setSnapshot({ scope, status: "ready", bookings: data, error: null });
+      const {visible}=await reviewCalendar(data,propertyId);
+      let arrivals:string[]=[];
+      let noticeError=false;
+      if(visible.some(b=>b.checkin_date===today)){
+        try {
+          const notices=await fetchAllRows<{booking_id:string}>((from,to)=>client.from("guest_arrival_notices").select("booking_id",{count:"exact"}).eq("property_id",propertyId).eq("arrival_day",today).order("booking_id").range(from,to));
+          arrivals=notices.map(n=>n.booking_id);
+        } catch {noticeError=true;}
+      }
+      if(generation===request.current){
+       if(noticeError)setActionError("Ankomstanmälningar kunde inte hämtas.");
+       setSnapshot({scope,status:"ready",bookings:visible.map(b=>({...b,reported:arrivals.includes(b.id)})),error:null});
+      }
     } catch {
       if (generation === request.current)
         setSnapshot({
@@ -174,6 +188,7 @@ function TodayPage() {
           </button>
         </div>
       </header>
+ {current?.status==="ready"&&<NextArrival propertyId={property.id}/>} 
       {actionError && current?.status === "ready" && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
           {actionError}
@@ -389,6 +404,7 @@ function BookingRow({
         </div>
         <span className="workspace-status">{STAY_STATUS[booking.stay_status ?? "expected"]}</span>
       </div>
+      {booking.reported&&booking.stay_status==="expected"&&<p role="status" className="mt-3 text-sm font-medium text-[#24523d]">Gästen har anmält sin ankomst. Bekräfta incheckningen när allt är klart.</p>}
       {booking.payment_status === "pending" && (
         <p className="mt-3">
           <span className="workspace-status workspace-status-pending">Betalning väntar</span>

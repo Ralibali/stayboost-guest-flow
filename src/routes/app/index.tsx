@@ -1,3 +1,5 @@
+import {reviewCalendar} from "@/lib/ical-review";
+import {NextArrival} from "@/components/app/NextArrival";
 import * as Tabs from "@radix-ui/react-tabs";
 import { StayStatusControl } from "@/components/app/StayStatusControl";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -13,7 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, useProperty, useSession, type Booking, type IcalSource } from "@/lib/supabase";
 import { icalSourceFresh } from "../../../supabase/functions/_shared/ical-freshness";
-import { fetchAllRows, occupiedUnitNights } from "@/lib/operator-bookings";
+import { bookingConflicts, fetchAllRows, occupiedUnitNights } from "@/lib/operator-bookings";
 import { propertyDay, propertyDateLabel, shiftPropertyDay } from "@/lib/property-dates";
 
 export const Route = createFileRoute("/app/")({
@@ -97,11 +99,12 @@ function DashboardPage() {
           .order("created_at"),
       ]);
       if (sourceResult.error) throw sourceResult.error;
+ const {visible}=await reviewCalendar(bookingRows,propertyId);
       if (generation !== request.current) return;
       setSnapshot({
         scope,
         status: "ready",
-        bookings: bookingRows,
+        bookings: visible,
         messages: messageRows,
         sources: (sourceResult.data as IcalSource[]) ?? [],
         error: null,
@@ -144,20 +147,7 @@ function DashboardPage() {
       .filter((b) => b.payment_status === "paid")
       .reduce((sum, b) => sum + (b.addons_total ?? 0), 0);
 
-    let conflicts = 0;
-    for (let i = 0; i < confirmed.length; i++) {
-      for (let j = i + 1; j < confirmed.length; j++) {
-        const a = confirmed[i];
-        const b = confirmed[j];
-        if (
-          a.unit_id &&
-          a.unit_id === b.unit_id &&
-          a.checkin_date < b.checkout_date &&
-          a.checkout_date > b.checkin_date
-        )
-          conflicts++;
-      }
-    }
+    const conflicts=bookingConflicts(confirmed).size;
 
     return {
       today,
@@ -182,8 +172,8 @@ function DashboardPage() {
   const alerts = [
     metrics.conflicts > 0
       ? {
-          label: `${metrics.conflicts} kalenderkonflikt${metrics.conflicts === 1 ? "" : "er"}`,
-          description: "Två bokningar verkar ligga på samma boende.",
+          label: `${metrics.conflicts} poster i kalenderkrockar`,
+          description: "Kontrollera datum och källor för samma boende.",
           to: "/app/bokningar" as const,
           icon: AlertTriangle,
         }
@@ -280,6 +270,7 @@ function DashboardPage() {
           </button>
         </div>
       </header>
+ {current?.status==="ready"&&<NextArrival propertyId={property.id}/>} 
 
       {!property.booking_enabled && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-bg p-5">

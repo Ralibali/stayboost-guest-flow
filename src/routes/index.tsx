@@ -268,9 +268,9 @@ const PLANS = [
     features: [
       "Bokningsformulär på din hemsida",
       "Kalender, priser och kampanjkoder",
-      "Gästuppgifter och digital incheckning",
+      "Gästuppgifter och digital ankomstanmälan",
       "Dagsöversikt och bokföringsexport",
-      "Valfria sms till gästerna, 2 kr per levererat sms",
+      "Sms kan aktiveras med abonnemang, 2 kr per levererat sms",
     ],
   },
   {
@@ -283,7 +283,7 @@ const PLANS = [
       "Allt i Bokningssystem",
       "Tillval och gästsida",
       "Ingen StayBoost-avgift per tillvalsköp",
-      "Sms och e-post ingår",
+      "Sms och e-post ingår med aktivt abonnemang",
     ],
   },
 ] as const;

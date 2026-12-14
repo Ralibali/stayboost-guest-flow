@@ -1,7 +1,8 @@
+import {reviewCalendar} from "@/lib/ical-review";
 import { bookingConflicts } from "@/lib/operator-bookings";
 import { propertyDay } from "@/lib/property-dates";
 import type { Booking } from "@/lib/supabase";
-type Inventory = Pick<Booking, "id" | "unit_id" | "status" | "checkin_date" | "checkout_date">;
+type Inventory = Pick<Booking,"source"| "id" | "unit_id" | "status" | "checkin_date" | "checkout_date">;
 import { useEffect, useState } from "react";
 import {
   icalSourceFresh,
@@ -52,7 +53,7 @@ export function useCalendarReadiness({
           collectPages<Inventory>((from, to) =>
             client
               .from("bookings")
-              .select("id,unit_id,status,checkin_date,checkout_date")
+              .select("id,unit_id,status,checkin_date,checkout_date,source")
               .eq("property_id", propertyId)
               .eq("status", "confirmed")
               .gt("checkout_date", propertyDay())
@@ -61,12 +62,13 @@ export function useCalendarReadiness({
               .abortSignal(controller.signal),
           ),
         ]);
+        const {visible}=await reviewCalendar(bookings,propertyId);
         if (!controller.signal.aborted)
           setSnapshot({
             propertyId,
             refresh,
             rows,
-            clashes: bookingConflicts(bookings).size,
+            clashes: bookingConflicts(visible).size,
             error: false,
           });
       } catch {
