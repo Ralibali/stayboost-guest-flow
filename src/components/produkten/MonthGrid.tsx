@@ -51,6 +51,14 @@ export function MonthGrid({
           return (
             <button
               key={dateKey(d)}
+              aria-pressed={Boolean(isStart || isEnd)}
+              aria-label={[
+                d.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+                isStart ? "ankomst" : isEnd ? "avresa" : "",
+                past ? "" : full
+                  ? checkIn && !checkOut && d > checkIn ? "endast avresa" : "fullbokat"
+                  : "från " + price!.toLocaleString("sv-SE") + " kr",
+              ].filter(Boolean).join(", ")}
               disabled={past || (full && !(checkIn && !checkOut && d > checkIn))}
               onClick={() => onPick(d)}
               className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl px-0.5 py-1 transition ${
@@ -68,12 +76,12 @@ export function MonthGrid({
               </span>
               {!past && (
                 <span
-                  className={`text-[9px] leading-tight ${
+                  className={`text-[clamp(9px,2.7vw,11px)] leading-tight tabular-nums ${
                     isStart || isEnd
                       ? "text-white/85"
                       : full
                         ? "font-semibold text-red-500"
-                        : "text-[color:var(--ink)]/50"
+                        : "text-[color:var(--ink)]/75"
                   }`}
                 >
                   {full

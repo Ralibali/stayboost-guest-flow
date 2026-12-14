@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
 import { BOOKING_UNITS } from "@/lib/booking-data";
-import { ADDONS } from "@/lib/demo-data";
+import { previewExtras } from "@/lib/demo-preview";
 
-const EXTRAS = ADDONS.filter((addon) => addon.id === "sen-utcheckning" || addon.id === "fika");
+// The landing page ships as static HTML. Do not offer controls before React
+// can apply them. The real demo link remains usable even without JavaScript.
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 /** Local, labelled example. Never submits a booking or payment. */
 export function BookingPreview() {
+  const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
+  const EXTRAS = previewExtras.filter((extra) => extra.active);
   const [unit, setUnit] = useState(BOOKING_UNITS[0]);
   const [nights, setNights] = useState(2);
   const [extras, setExtras] = useState<string[]>([]);
@@ -22,7 +28,7 @@ export function BookingPreview() {
         <span>
           <LockKeyhole size={12} aria-hidden="true" /> Bergs Slussar Glamping
         </span>
-        <span className="sales-example-label">Exempelpriser</span>
+        <span className="sales-example-label" role="status">{ready ? "Exempelpriser" : "Laddar val…"}</span>
       </div>
       <div className="sales-preview-photo">
         <img src={unit.photo} alt={unit.name} width="640" height="400" fetchPriority="high" />
@@ -35,6 +41,7 @@ export function BookingPreview() {
           <button
             type="button"
             key={tent.id}
+            disabled={!ready}
             aria-pressed={unit.id === tent.id}
             onClick={() => setUnit(tent)}
           >
@@ -53,7 +60,7 @@ export function BookingPreview() {
           </div>
           <label>
             <span className="sr-only">Antal nätter i bokningsexemplet</span>
-            <select value={nights} onChange={(event) => setNights(Number(event.target.value))}>
+            <select disabled={!ready} value={nights} onChange={(event) => setNights(Number(event.target.value))}>
               {[1, 2, 3].map((value) => (
                 <option key={value} value={value}>
                   {value} {value === 1 ? "natt" : "nätter"}
@@ -64,7 +71,7 @@ export function BookingPreview() {
         </div>
         <details className="sales-extra-toggle">
           <summary>Prova tillval{extras.length > 0 ? " (" + extras.length + ")" : ""}</summary>
-          <fieldset className="sales-preview-extras">
+          <fieldset disabled={!ready} className="sales-preview-extras">
             <legend className="sr-only">Välj tillval</legend>
             {EXTRAS.map((extra) => (
               <label key={extra.id} className={extras.includes(extra.id) ? "is-selected" : ""}>
@@ -99,6 +106,7 @@ export function BookingPreview() {
         </div>
         <Link
           to="/produkten/boka"
+          search={{ tent: unit.id, nights, ...(extras.length ? { extras: extras.join(",") } : {}) }}
           className="sales-preview-cta"
           onClick={() =>
             trackCtaClicked({
@@ -111,7 +119,7 @@ export function BookingPreview() {
           Prova med egna datum <ArrowRight size={17} aria-hidden="true" />
         </Link>
         <p className="sales-preview-note">
-          Exempel med grundpris. I demon styr valda datum priset.
+          Dina val följer med till demon. Priset beror på datum.
         </p>
       </div>
     </div>

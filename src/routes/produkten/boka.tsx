@@ -43,6 +43,7 @@ import {
   CLEANING_FEE,
   PROMO_CODES,
   addSessionBooking,
+  addDays,
   demoOffers,
   RESOURCES,
   resourceLeft,
@@ -54,9 +55,17 @@ import { StayCard } from "@/components/booking/StayCard";
 import { MonthGrid } from "@/components/produkten/MonthGrid";
 import { DEMO_SAFE_AREA_BOTTOM, demoMobileContinueLabel } from "@/components/produkten/demo-copy";
 
+import { parsePreviewSearch, previewCart } from "@/lib/demo-preview";
+
 export const Route = createFileRoute("/produkten/boka")({
-  component: BookingFlow,
+  validateSearch: parsePreviewSearch,
+  component: DemoPage,
 });
+
+function DemoPage() {
+  const preview = Route.useSearch();
+  return <BookingFlow key={JSON.stringify(preview)} preview={preview} />;
+}
 
 const STEPS = ["Datum", "Boende", "Tillval", "Betalning", "Klart"];
 const DEMO_ICONS = { hyra: Bike, mat: Coffee, upplevelse: Compass, praktiskt: Clock };
@@ -65,14 +74,16 @@ const SAUNA_TIMES = ["16:00", "17:30", "19:00", "20:30"];
 
 type Cart = Record<string, number>;
 
-function BookingFlow() {
+function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearch> }) {
+  const [useExample, setUseExample] = useState(Boolean(preview.tent));
+  const preferred = useExample ? BOOKING_UNITS.find((u) => u.id === preview.tent) : undefined;
   const [step, setStep] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [checkIn, setCheckIn] = useState<Date | null>(null);
   const [checkOut, setCheckOut] = useState<Date | null>(null);
   const [guests, setGuests] = useState(2);
-  const [unitId, setUnitId] = useState<string | null>(null);
-  const [cart, setCart] = useState<Cart>({});
+  const [unitId, setUnitId] = useState<string | null>(preview.tent ?? null);
+  const [cart, setCart] = useState<Cart>(() => previewCart(preview));
   const [saunaTime, setSaunaTime] = useState(SAUNA_TIMES[1]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -95,7 +106,14 @@ function BookingFlow() {
   const selected = offers.find((o) => o.unit.id === unitId && o.total !== null);
   const unit = selected?.unit ?? null;
   const lowest = Math.min(...offers.flatMap((o) => (o.total === null ? [] : [o.total])));
-  const estimate = !unit && Number.isFinite(lowest) ? "Från " + fmtKr(lowest) : null;
+  const candidateEnd = checkIn && !checkOut && preferred && preview.nights
+    ? addDays(checkIn, preview.nights)
+    : null;
+  const suggestedEnd =
+    candidateEnd && candidateEnd < addMonths(today, DEMO_MONTHS_AHEAD + 1)
+      ? candidateEnd
+      : null;
+  const preferredOffer = offers.find((offer) => offer.unit.id === unitId);
   const top = useRef<HTMLDivElement>(null);
   const lastStep = useRef(step);
   useEffect(() => {
@@ -119,6 +137,8 @@ function BookingFlow() {
     cartItems.reduce((s, r) => s + r.addon.price * r.qty, 0) +
     (bundle?.price ?? 0) +
     (rebooking ? REBOOKING_GUARANTEE.price : 0);
+  const estimate =
+    !unit && Number.isFinite(lowest) ? "Från " + fmtKr(lowest + addonsTotal) : null;
   const discount = promoApplied ? Math.round((lodging + CLEANING_FEE) * promoApplied) : 0;
   const subtotal = unit && nights > 0 ? lodging + CLEANING_FEE + addonsTotal - discount : 0;
   const giftDeduction = Math.min(giftApplied, subtotal);
@@ -128,7 +148,7 @@ function BookingFlow() {
     if (!checkIn || (checkIn && checkOut)) {
       setCheckIn(d);
       setCheckOut(null);
-      setUnitId(null);
+      if (!preferred) setUnitId(null);
       return;
     }
     if (d <= checkIn) {
@@ -136,7 +156,6 @@ function BookingFlow() {
       return;
     }
     setCheckOut(d);
-    setUnitId(null);
   };
 
   const setQty = (id: string, qty: number) =>
@@ -255,6 +274,48 @@ function BookingFlow() {
                   title="När vill du bo hos oss?"
                   sub="Kalendern visar lägsta nattpris för ert sällskap. Slutstädning ingår."
                 />
+                {preferred && (
+                  <div className="mt-4 rounded-xl border border-[color:var(--line)] bg-white px-4 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3">
+                      <strong>Ditt exempel från startsidan</strong>
+                      <button
+                        type="button"
+                        className="min-h-11 underline underline-offset-4"
+                        onClick={() => {
+                          setUseExample(false);
+                          setUnitId(null);
+                          setCart({});
+                        }}
+                      >
+                        Rensa val
+                      </button>
+                    </div>
+                    <p className="leading-relaxed">
+                      {BOOKING_UNITS.find((u) => u.id === unitId)?.name ?? preferred.name} · {nights || preview.nights}{" "}
+                      {(nights || preview.nights) === 1 ? "natt" : "nätter"}
+                      {cartItems.map(({ addon, qty }) => (
+                        <span key={addon.id}> · {addon.name}{qty > 1 ? " × " + qty : ""}</span>
+                      ))}
+                    </p>
+                    {suggestedEnd && (
+                      <button
+                        type="button"
+                        className="mt-2 hidden min-h-11 rounded-xl bg-[color:var(--forest)] px-4 py-2 font-semibold text-white lg:inline-block"
+                        onClick={() => pickDate(suggestedEnd)}
+                      >
+                        Välj avresa {fmtDate(suggestedEnd)}
+                      </button>
+                    )}
+                    {preferredOffer?.total === null && !unit && (
+                      <p role="status" className="mt-2 font-medium">
+                        {preferredOffer.fits
+                          ? preferredOffer.unit.name + " är inte ledigt hela vistelsen."
+                          : preferredOffer.unit.name + " har plats för högst " + preferredOffer.unit.capacity + " gäster."}
+                        {Number.isFinite(lowest) ? " Du kan välja ett annat tält i nästa steg." : ""}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="card-surface mt-6 p-4 sm:p-6">
                   <div className="mb-4 flex items-center justify-between gap-2">
                     <button
@@ -410,7 +471,7 @@ function BookingFlow() {
                           amenities: ["Värme", "Minikyl"],
                         }}
                         price={fmtKr(price)}
-                        selected={unitId === u.id}
+                        selected={unit?.id === u.id}
                         caption={
                           nights +
                           (nights === 1 ? " natt" : " nätter") +
@@ -1066,11 +1127,21 @@ function BookingFlow() {
                 </>
               ) : (
                 <p className="text-[13px] leading-snug font-medium text-[color:var(--ink)]/60">
-                  {stepHint}
+                  {suggestedEnd && preview.nights
+                    ? preview.nights + (preview.nights === 1 ? " natt" : " nätter")
+                    : stepHint}
                 </p>
               )}
             </div>
-            {step < 3 ? (
+            {step === 0 && suggestedEnd ? (
+              <button
+                type="button"
+                onClick={() => pickDate(suggestedEnd)}
+                className="btn-primary min-h-11 shrink-0 !rounded-2xl !px-3 !py-2.5 text-sm"
+              >
+                Välj avresa {fmtDate(suggestedEnd)}
+              </button>
+            ) : step < 3 ? (
               <button
                 onClick={() => setStep((s) => s + 1)}
                 disabled={!canNext}
@@ -1139,7 +1210,7 @@ function RoundBtn({
     <button
       onClick={onClick}
       className={`grid place-items-center rounded-full border border-[color:var(--line)] transition hover:bg-[color:var(--bg)] ${
-        small ? "h-8 w-8 text-sm" : "h-9 w-9"
+        small ? "h-10 w-10 text-sm" : "h-11 w-11"
       }`}
       aria-label={label === "+" ? "Öka" : "Minska"}
     >

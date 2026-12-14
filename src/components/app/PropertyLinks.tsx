@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Share2 } from "lucide-react";
 import { LANGS, isLang, type Lang } from "@/lib/boka-i18n";
 import { copyToClipboard } from "@/lib/clipboard";
 import { propertyLinks } from "@/lib/property-page";
@@ -15,9 +16,24 @@ export function PropertyLinks({
   const [language, setLanguage] = useState<Lang | "">("");
   const [mode, setMode] = useState<"page" | "calendar" | "embed">("page");
   const links = propertyLinks(slug, name, language || undefined);
+  const [canShare, setCanShare] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  useEffect(() => {
+    setCanShare(typeof navigator.share === "function");
+  }, []);
   const code = mode === "embed";
   const value = links[mode];
   const [result, setResult] = useState<{ value: string; ok: boolean } | null>(null);
+  const share = async () => {
+    setResult(null);
+    setShareError(null);
+    try {
+      await navigator.share({ title: name, url: value });
+    } catch (error) {
+      // Cancelling the native sheet is a normal way to return to the page.
+      if (!(error instanceof Error && error.name === "AbortError")) setShareError(value);
+    }
+  };
   return (
     <section id="hemsida" className="card-surface mt-5 min-w-0 p-5 sm:p-6">
       <h2 className="text-lg font-bold">Din bokningssida</h2>
@@ -39,6 +55,7 @@ export function PropertyLinks({
             onChange={(e) => {
               const next = e.target.value;
               if (next === "page" || next === "calendar" || next === "embed") setMode(next);
+              setShareError(null);
               setResult(null);
             }}
           >
@@ -54,6 +71,7 @@ export function PropertyLinks({
             className="inp mt-1 w-full"
             onChange={(e) => {
               setLanguage(isLang(e.target.value) ? e.target.value : "");
+              setShareError(null);
               setResult(null);
             }}
           >
@@ -80,10 +98,23 @@ export function PropertyLinks({
         <button
           type="button"
           className="btn-primary min-h-11 !rounded-xl !px-4 !py-2 text-sm"
-          onClick={async () => setResult({ value, ok: await copyToClipboard(value) })}
+          onClick={async () => {
+            setShareError(null);
+            setResult({ value, ok: await copyToClipboard(value) });
+          }}
         >
           {code ? "Kopiera kod" : "Kopiera länk"}
         </button>
+        {canShare && enabled && !code && (
+          <button
+            type="button"
+            className="btn-ghost inline-flex min-h-11 items-center gap-2 !rounded-xl !px-4 !py-2 text-sm"
+            onClick={share}
+          >
+            <Share2 size={16} aria-hidden="true" />
+            Dela länk
+          </button>
+        )}
         <a
           href={code ? links.calendar : value}
           target="_blank"
@@ -94,6 +125,7 @@ export function PropertyLinks({
         </a>
       </div>
       <p aria-live="polite" className="mt-2 text-sm">
+        {shareError === value && "Det gick inte att dela. Kopiera länken i stället."}
         {result?.value === value &&
           (result.ok
             ? code

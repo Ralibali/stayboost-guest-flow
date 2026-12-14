@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { BookingPreview } from "./BookingPreview";
 import { BOOKING_UNITS } from "@/lib/booking-data";
 import { ADDONS } from "@/lib/demo-data";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, search }: { children: ReactNode; to: string; search: Record<string, string> }) =>
+    <a href={to + "?" + new URLSearchParams(search)}>{children}</a>,
 }));
 
 it("uses the chosen tent, nights and extras in the example and opens the demo", async () => {
@@ -34,11 +36,24 @@ it("uses the chosen tent, nights and extras in the example and opens the demo", 
     )!;
     await act(async () => check.querySelector("input")!.click());
     expect(total()).toBe((3 * unit.basePrice + extra.price).toLocaleString("sv-SE") + " kr");
-    expect(el.querySelector("a")?.getAttribute("href")).toBe("/produkten/boka");
+    const url = new URL(el.querySelector("a")!.getAttribute("href")!, "https://stayboost.se");
+    expect(url.pathname).toBe("/produkten/boka");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ tent: unit.id, nights: "3", extras: extra.id });
+    await act(async () => check.querySelector("input")!.click());
+    expect(el.querySelector("a")!.getAttribute("href")).not.toContain("extras=");
     expect(el.textContent).not.toMatch(/frukost/i);
   } finally {
     await act(async () => root.unmount());
     el.remove();
     vi.unstubAllGlobals();
   }
+});
+
+it("keeps the demo link but never presents unresponsive controls in static HTML", () => {
+  const box = document.createElement("div");
+  box.innerHTML = renderToString(<BookingPreview />);
+  expect(box.querySelectorAll(".sales-unit-picker button[disabled]")).toHaveLength(3);
+  expect(box.querySelector("select")?.disabled).toBe(true);
+  expect(box.querySelector("fieldset")?.disabled).toBe(true);
+  expect(box.querySelector("a")?.getAttribute("href")).toMatch(/^\/produkten\/boka\?/);
 });

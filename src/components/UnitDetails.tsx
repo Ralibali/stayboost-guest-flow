@@ -1,4 +1,4 @@
-import { useState, useRef, type ReactNode } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Images } from "lucide-react";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import { unitAmenityLabel, unitDisplayImages } from "../../supabase/functions/_s
 
 const labels = {
   sv: {
+    close: "Stäng",
     photosAndDetails: "Se alla bilder och läs mer",
     details: "Läs mer om boendet",
     gallery: "Bilder på boendet",
@@ -23,6 +24,7 @@ const labels = {
     of: "av",
   },
   en: {
+    close: "Close",
     photosAndDetails: "See all photos and details",
     details: "View accommodation details",
     gallery: "Accommodation photos",
@@ -33,6 +35,7 @@ const labels = {
     of: "of",
   },
   de: {
+    close: "Schließen",
     photosAndDetails: "Alle Bilder und Details ansehen",
     details: "Details zur Unterkunft ansehen",
     gallery: "Bilder der Unterkunft",
@@ -43,6 +46,7 @@ const labels = {
     of: "von",
   },
   da: {
+    close: "Luk",
     photosAndDetails: "Se alle billeder og læs mere",
     details: "Læs mere om overnatningsstedet",
     gallery: "Billeder af overnatningsstedet",
@@ -53,6 +57,7 @@ const labels = {
     of: "af",
   },
   no: {
+    close: "Lukk",
     photosAndDetails: "Se alle bilder og les mer",
     details: "Les mer om overnattingsstedet",
     gallery: "Bilder av overnattingsstedet",
@@ -87,6 +92,17 @@ export function UnitDetails({
   const images = unitDisplayImages(unit);
   const selected = Math.min(index, Math.max(0, images.length - 1));
   const image = images[selected];
+  const thumbs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Only move the filmstrip. scrollIntoView would also move the embedded page.
+    const strip = thumbs.current;
+    const active = strip?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!open || !strip || !active) return;
+    const box = strip.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.left < box.left) strip.scrollLeft += item.left - box.left;
+    else if (item.right > box.right) strip.scrollLeft += item.right - box.right;
+  }, [open, selected]);
   const text = labels[lang];
   const move = (delta: number) => setIndex((selected + delta + images.length) % images.length);
   const trigger =
@@ -155,6 +171,15 @@ export function UnitDetails({
       )}
       {children ? children(trigger) : trigger}
       <DialogContent
+        closeLabel={text.close}
+        onOpenAutoFocus={(event) => {
+          // Don't scroll the parent page as the portal takes focus.
+          const content = event.currentTarget;
+          if (!(content instanceof HTMLElement)) return;
+          const target = content.querySelector<HTMLElement>('[role="group"]') ?? content;
+          event.preventDefault();
+          target.focus({ preventScroll: true });
+        }}
         onCloseAutoFocus={(event) => {
           if (opener.current?.isConnected) {
             event.preventDefault();
@@ -240,7 +265,7 @@ export function UnitDetails({
                 </button>
               </div>
               {images.length > 1 && (
-                <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
+                <div ref={thumbs} className="mt-3 flex gap-2 overflow-x-auto pb-2">
                   {images.map((item, position) => (
                     <button
                       key={item.id}
