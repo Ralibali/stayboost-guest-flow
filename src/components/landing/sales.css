@@ -1598,6 +1598,13 @@
   line-height: 1.5;
 }
 
+.sales-footer nav button {
+  min-height: 44px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sales-footer nav button,
 .sales-footer nav a {
   padding-block: 3px;
   color: #333333;
@@ -1605,6 +1612,7 @@
   line-height: 1.5;
 }
 
+.sales-footer nav button:hover,
 .sales-footer a:hover:not(.sales-wordmark) {
   text-decoration: underline;
 }

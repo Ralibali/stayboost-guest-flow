@@ -10,6 +10,7 @@ import { CaseStudy } from "@/components/landing/CaseStudy";
 import { BookFounder } from "@/components/landing/BookFounder";
 import { RevenueCalculator } from "@/components/landing/RevenueCalculator";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
+import { openConsentSettings } from "@/lib/statisticsConsent";
 import { canonicalUrl } from "@/lib/site-url";
 import { getSoftwareApplicationSchema } from "@/lib/seo";
 import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
@@ -430,6 +431,9 @@ function Footer() {
           <Link to="/villkor">Användarvillkor</Link>
           <Link to="/integritetspolicy">Integritetspolicy</Link>
           <Link to="/cookies">Cookies</Link>
+          <button type="button" onClick={openConsentSettings}>
+            Cookieinställningar
+          </button>
           <Link to="/dpa">Personuppgiftsbiträdesavtal</Link>
           <a href="#boka-samtal">Boka en genomgång</a>
         </nav>
