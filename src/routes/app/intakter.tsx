@@ -44,7 +44,7 @@ function RevenuePage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [windowDays, setWindowDays] = useState<30 | 60 | 90>(30);
+  const [windowDays, setWindowDays] = useState<30 | 60 | 90 | 365>(30);
 
   const load = useCallback(async () => {
     if (!supabase || !property) return;
@@ -59,7 +59,7 @@ function RevenuePage() {
           .select("*, unit:units(name,max_guests)", { count: "exact" })
           .eq("property_id", property.id)
           .gte("checkout_date", shiftPropertyDay(today, -120))
-          .lte("checkin_date", shiftPropertyDay(today, 180))
+          .lte("checkin_date", shiftPropertyDay(today, 365))
           .order("checkin_date")
           .order("id")
           .range(from, to),
@@ -163,14 +163,14 @@ function RevenuePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl border border-black/[0.07] bg-white p-1">
-            {([30, 60, 90] as const).map((days) => (
+          <div className="flex flex-wrap rounded-xl border border-black/[0.07] bg-white p-1">
+            {([30, 60, 90, 365] as const).map((days) => (
               <button
                 key={days}
                 onClick={() => setWindowDays(days)}
                 className={`rounded-lg px-3 py-2 text-[11px] font-bold transition ${windowDays === days ? "bg-[#173c2b] text-white" : "text-[color:var(--ink)]/45 hover:bg-[#f3f5f2]"}`}
               >
-                {days} dagar
+                {days === 365 ? "Ett år" : days + " dagar"}
               </button>
             ))}
           </div>
@@ -278,7 +278,7 @@ function RevenuePage() {
         </section>
 
         <section className="rounded-[24px] border border-black/[0.07] bg-[#173c2b] p-5 text-white shadow-[0_12px_35px_rgba(16,37,27,0.12)] sm:p-6">
-          <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/35">
+          <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/80">
             Intäkter under perioden
           </p>
           <h2 className="mt-1 font-[Fraunces] text-[22px] font-semibold text-white">
@@ -391,11 +391,11 @@ function Metric({ label, value, sub }: { label: string; value: string; sub: stri
 function Pulse({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-      <div className="flex items-center gap-2 text-white/45">
+      <div className="flex items-center gap-2 text-white/80">
         <span className="text-[10px] font-bold uppercase tracking-[0.12em]">{label}</span>
       </div>
       <p className="mt-2 font-[Fraunces] text-[24px] font-semibold text-white">{value}</p>
-      <p className="mt-1 text-[10px] leading-relaxed text-white/40">{hint}</p>
+      <p className="mt-1 text-[10px] leading-relaxed text-white/80">{hint}</p>
     </div>
   );
 }

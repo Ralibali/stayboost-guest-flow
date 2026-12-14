@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -57,11 +57,10 @@ const DEMO_GROUPS = [
 export function DemoShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const currentPath = pathname.replace(/\/$/, "");
-  const [selection, setSelection] = useState<{ path: string; group: string } | null>(null);
 
   const pathGroup =
     DEMO_GROUPS.find((g) => g.views.some((v) => currentPath === v.to))?.label ?? null;
-  const activeGroup = (selection?.path === currentPath ? selection.group : pathGroup) ?? "Gäst";
+  const activeGroup = pathGroup ?? "Gäst";
   const views = DEMO_GROUPS.find((g) => g.label === activeGroup)?.views ?? DEMO_GROUPS[0].views;
   const mobileDock = demoHasMobileDock(pathname);
 
@@ -106,11 +105,16 @@ export function DemoShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex min-w-0 max-w-6xl flex-col gap-1.5 px-3 py-2 sm:flex-row sm:items-center sm:gap-2 sm:px-6">
             <div className="flex shrink-0 flex-wrap items-center gap-1">
               {DEMO_GROUPS.map((g) => (
-                <button
+                <Link
                   key={g.label}
-                  type="button"
-                  onClick={() => setSelection({ path: currentPath, group: g.label })}
-                  aria-pressed={g.label === activeGroup}
+                  to={
+                    g.label === "Team"
+                      ? "/produkten/dagsoversikt"
+                      : g.label === "Ägare"
+                        ? "/produkten/admin"
+                        : "/produkten/gast"
+                  }
+                  aria-current={g.label === activeGroup ? "true" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[12px] font-semibold uppercase tracking-[0.08em] transition ${
                     activeGroup === g.label
                       ? "bg-white text-[#191d19]"
@@ -118,7 +122,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
                   }`}
                 >
                   {g.label}
-                </button>
+                </Link>
               ))}
             </div>
             <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" />

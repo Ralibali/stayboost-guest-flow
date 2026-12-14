@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, useProperty, useSession, type Booking, type IcalSource } from "@/lib/supabase";
+import { icalSourceFresh } from "../../../supabase/functions/_shared/ical-freshness";
 import { fetchAllRows, occupiedUnitNights } from "@/lib/operator-bookings";
 import { propertyDay, propertyDateLabel, shiftPropertyDay } from "@/lib/property-dates";
 
@@ -91,6 +92,7 @@ function DashboardPage() {
         client
           .from("ical_sources")
           .select("*, unit:units(name)")
+          .is("retired_at", null)
           .eq("property_id", propertyId)
           .order("created_at"),
       ]);
@@ -174,7 +176,9 @@ function DashboardPage() {
   if (!property) return null;
 
   const failedMessages = messages.filter((m) => m.status === "failed");
-  const sourceErrors = sources.filter((s) => s.last_status?.toLowerCase().startsWith("fel"));
+  const sourceErrors = sources.filter(
+    (s) => units.some((u) => u.active && u.id === s.unit_id) && !icalSourceFresh(s),
+  );
   const alerts = [
     metrics.conflicts > 0
       ? {
@@ -202,7 +206,7 @@ function DashboardPage() {
       : null,
     sourceErrors.length > 0
       ? {
-          label: `${sourceErrors.length} kalenderkälla${sourceErrors.length === 1 ? "" : "or"} har fel`,
+          label: `${sourceErrors.length} kalenderkoppling${sourceErrors.length === 1 ? "" : "ar"} behöver kontrolleras`,
           description: "Synkningen mot en extern kanal behöver kontrolleras.",
           to: "/app/kallor" as const,
           icon: RefreshCw,

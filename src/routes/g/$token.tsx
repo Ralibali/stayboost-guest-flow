@@ -309,7 +309,11 @@ function GuestPage() {
           <h1 className="mt-3 font-[Fraunces] text-[36px] leading-[1.1]">{p.name}</h1>
           <p className="mt-4 text-[15px]">
             <span style={{ color: C.muted }}>{t.guest} </span>
-            <span className="font-medium">{data.guestName ?? t.welcome}</span>
+            <span className="font-medium">
+              {data.guestName && !/^(?:Gäst\s+)?Booking\s*#?\d+$/i.test(data.guestName.trim())
+                ? data.guestName
+                : t.welcome}
+            </span>
           </p>
           <p className="mt-1 text-[15px]">
             {date(data.checkinDate)} – {date(data.checkoutDate)}

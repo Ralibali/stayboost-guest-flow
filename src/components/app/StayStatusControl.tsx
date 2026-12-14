@@ -7,7 +7,7 @@ import { supabase, type Booking } from "@/lib/supabase";
 const ORDER: StayStatus[] = ["expected", "checked_in", "checked_out", "no_show"];
 
 /**
- * Arrival status with one tap: a large button for the step that fits today
+ * Confirm each change of arrival status: a large button for the step that fits today
  * (check in on arrival, check out when staying) and all four states beside it
  * for corrections. Cancelled bookings cannot change.
  */
@@ -33,6 +33,12 @@ export function StayStatusControl({
 
   const set = async (status: StayStatus) => {
     if (lock.current || status === current || cancelled || !supabase) return;
+    if (
+      !window.confirm(
+        "Ändra ankomststatus från " + STAY_STATUS[current] + " till " + STAY_STATUS[status] + "?",
+      )
+    )
+      return;
     lock.current = true;
     setBusy(status);
     onError(null);

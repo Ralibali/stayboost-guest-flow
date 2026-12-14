@@ -550,8 +550,9 @@ function BookingsPage() {
         <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-[13px] text-red-800">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" />
           <span>
-            <strong>{conflictIds.size} bokningar krockar.</strong> Kontrollera dem direkt och avboka
-            eller flytta den felaktiga bokningen.
+            <strong>{conflictIds.size} bokningsposter överlappar.</strong> Jämför gäster, datum och
+            bokningsreferenser. En kalenderpost kan vara en spärr och sakna gästuppgifter. Låt
+            datumen vara upptagna tills du vet vilken post som gäller.
           </span>
         </div>
       )}
@@ -849,6 +850,11 @@ function BookingCard({
               <Badge tone="green">Återbetald</Badge>
             )}
             {conflicting && <Badge tone="red">Krock</Badge>}
+            {b.source === "ical" && b.ical_missing_since && (
+              <Badge tone="red">
+                {"Saknas i källan sedan " + b.ical_missing_since.slice(0, 10)}
+              </Badge>
+            )}
             {needsContact && <Badge tone="amber">Kontakt saknas</Badge>}
             {!b.unit_id && <Badge tone="red">Boende saknas</Badge>}
             {moment ? <Badge tone={moment.tone}>{moment.label}</Badge> : null}
@@ -1266,8 +1272,9 @@ function BookingCard({
 
               {external && !editing ? (
                 <p className="mt-3 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900">
-                  Datum och tält styrs av bokningskanalen. Avboka eller flytta där, så uppdateras
-                  bokningen här vid nästa synkning.
+                  {b.source === "ical"
+                    ? "Importerad kalenderpost. Jämför med kanalens bokningsunderlag. Avslutade kopplingar kan inte längre uppdatera posten."
+                    : "Avboka eller flytta bokningen i ursprungskanalen."}
                 </p>
               ) : null}
 

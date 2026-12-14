@@ -63,6 +63,7 @@ export function MessageBodyEditor({
     parts: format === "html" ? readTextParts(value) : [],
   });
   const [model, setModel] = useState(() => modelFor(body));
+  const [activePart, setActivePart] = useState(0);
   const [error, setError] = useState("");
   if (model.output !== body) setModel(modelFor(body));
   if (format !== "html")
@@ -95,17 +96,48 @@ export function MessageBodyEditor({
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold">Meddelande · {language}</legend>
-      {model.parts.map((part, i) => (
-        <label key={part.start} className="block text-xs text-ink/75">
-          Text {i + 1}
-          <textarea
-            className="inp mt-1 resize-y text-sm"
-            rows={Math.min(5, Math.max(1, Math.ceil((part.replacement ?? part.value).length / 70)))}
-            value={showFields(part.replacement ?? part.value)}
-            onChange={(event) => changePart(i, event.target.value)}
-          />
+      {model.parts.length > 4 && (
+        <label className="block text-sm">
+          Välj stycke att redigera
+          <select
+            value={Math.min(activePart, model.parts.length - 1)}
+            className="inp mt-1 max-w-full"
+            onChange={(event) => setActivePart(Number(event.target.value))}
+          >
+            {model.parts.map((part, i) => (
+              <option key={part.start} value={i}>
+                {i + 1}.{" "}
+                {showFields(part.replacement ?? part.value)
+                  .trim()
+                  .slice(0, 68)}
+              </option>
+            ))}
+          </select>
+          <span className="mt-2 block text-xs text-ink/70">
+            Behåll variabler inom dubbla klamrar. Gästen får sina uppgifter när meddelandet skickas.
+          </span>
         </label>
-      ))}
+      )}
+      {model.parts.map((part, i) =>
+        model.parts.length > 4 && i !== Math.min(activePart, model.parts.length - 1) ? null : (
+          <label key={part.start} className="block text-xs text-ink/75">
+            {model.parts.length > 4 ? "Redigera stycke" : "Text"} {i + 1}
+            <textarea
+              className="inp mt-1 resize-y text-sm"
+              rows={
+                model.parts.length > 4
+                  ? 8
+                  : Math.min(
+                      5,
+                      Math.max(1, Math.ceil((part.replacement ?? part.value).length / 70)),
+                    )
+              }
+              value={showFields(part.replacement ?? part.value)}
+              onChange={(event) => changePart(i, event.target.value)}
+            />
+          </label>
+        ),
+      )}
       {!model.parts.length && (
         <button
           type="button"

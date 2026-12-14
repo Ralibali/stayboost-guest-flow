@@ -12,7 +12,7 @@ type LoginSearch = {
 };
 
 /** Bump when the terms or the DPA change in substance; stored with each new account. */
-const TERMS_VERSION = "2026-12-01";
+const TERMS_VERSION = "2026-12-14";
 
 export const Route = createFileRoute("/app/login")({
   component: LoginPage,
@@ -54,6 +54,7 @@ function LoginPage() {
   const submitting = useRef(false);
   const [mode, setMode] = useState<"in" | "up">(search.mode === "up" ? "up" : "in");
   const [email, setEmail] = useState(search.email ?? "");
+  const [propertyName, setPropertyName] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,7 @@ function LoginPage() {
       return;
     }
     if (mode === "up" && !acceptedTerms) {
-      setError("Godkänn villkoren och personuppgiftsbiträdesavtalet för att skapa konto.");
+      setError("Godkänn villkoren och bekräfta att du har läst avtalsunderlaget.");
       return;
     }
     submitting.current = true;
@@ -105,6 +106,7 @@ function LoginPage() {
             data: {
               terms_accepted_at: new Date().toISOString(),
               terms_version: TERMS_VERSION,
+              property_name: propertyName.trim().slice(0, 120),
             },
           },
         });
@@ -214,6 +216,18 @@ function LoginPage() {
                 {mode === "in" ? "Logga in" : "Skapa ditt konto"}
               </h2>
               <fieldset disabled={busy} className="min-w-0 space-y-5">
+                {mode === "up" && (
+                  <label className="block text-sm font-medium">
+                    Anläggningens namn (valfritt)
+                    <input
+                      autoComplete="organization"
+                      value={propertyName}
+                      maxLength={120}
+                      onChange={(e) => setPropertyName(e.target.value)}
+                      className="inp mt-1.5 w-full"
+                    />
+                  </label>
+                )}
                 <label className="block">
                   <span className="text-sm font-medium">E-post</span>
                   <input
@@ -258,7 +272,16 @@ function LoginPage() {
                   </div>
                   {mode === "up" && (
                     <p id="password-hint" className="mt-2 text-xs text-[color:var(--ink)]/60">
-                      Minst 8 tecken.
+                      Minst 8 tecken.{" "}
+                      {password && (
+                        <span role="status">
+                          {password.length < 8
+                            ? "För kort"
+                            : password.length < 14
+                              ? "Välj gärna en längre lösenfras."
+                              : "Bra längd. Använd ett unikt lösenord."}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
@@ -281,20 +304,26 @@ function LoginPage() {
                       >
                         villkoren
                       </a>{" "}
-                      och{" "}
+                      och har läst{" "}
                       <a
                         href="/dpa"
                         target="_blank"
                         rel="noreferrer"
                         className="underline underline-offset-2"
                       >
-                        personuppgiftsbiträdesavtalet
+                        underlaget till personuppgiftsbiträdesavtal
                       </a>{" "}
-                      för min anläggning.
+                      för min anläggning. Biträdesavtalet tecknas separat innan gästuppgifter
+                      behandlas.
                     </span>
                   </label>
                 )}
               </fieldset>
+              {mode === "up" && (
+                <p className="text-xs text-ink/70">
+                  Aurora Media AB · Org.nr 559272-0220 · Linköping
+                </p>
+              )}
               {error && (
                 <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700">
                   {error}

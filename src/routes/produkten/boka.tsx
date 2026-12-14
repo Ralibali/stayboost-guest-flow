@@ -96,6 +96,7 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
   const [giftCode, setGiftCode] = useState("");
   const [giftStatus, setGiftStatus] = useState<"idle" | "ok" | "fel">("idle");
   const [giftApplied, setGiftApplied] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [paying, setPaying] = useState(false);
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [addonGroup, setAddonGroup] = useState<AddonCategory | "alla">("alla");
@@ -183,7 +184,7 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
     name.trim().length > 1 && /\S+@\S+\.\S+/.test(email) && phone.trim().length >= 7;
 
   const pay = () => {
-    if (!unit || !checkIn || !checkOut) return;
+    if (!unit || !checkIn || !checkOut || !termsAccepted || !detailsValid || paying) return;
     setPaying(true);
     setTimeout(() => {
       const ref = `SB-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
@@ -208,8 +209,22 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
   const canNext =
     step === 0 ? nights > 0 && Number.isFinite(lowest) : !!unit && (step !== 3 || detailsValid);
 
-  const stepHint =
-    step === 0
+  const noAvailability = nights > 0 && !Number.isFinite(lowest);
+  const nextDates = useMemo(() => {
+    if (!checkIn || !noAvailability) return null;
+    const limit = addMonths(today, DEMO_MONTHS_AHEAD + 1);
+    for (let i = 1; i <= 31; i++) {
+      const start = addDays(checkIn, i),
+        end = addDays(start, nights);
+      if (end >= limit) break;
+      if (demoOffers(start, nights, guests).some((offer) => offer.total !== null))
+        return { start, end };
+    }
+    return null;
+  }, [checkIn, guests, nights, noAvailability, today]);
+  const stepHint = noAvailability
+    ? "Välj andra datum"
+    : step === 0
       ? !checkIn
         ? "Välj ankomstdag"
         : !checkOut
@@ -234,6 +249,20 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
       tabIndex={-1}
       className="mx-auto min-w-0 max-w-5xl scroll-mt-52 overflow-x-clip outline-none"
     >
+      {step > 0 && step < 4 && (
+        <button
+          type="button"
+          disabled={paying}
+          onClick={() => {
+            setTermsAccepted(false);
+            setStep((s) => s - 1);
+          }}
+          className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline underline-offset-4"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Tillbaka till {["", "datum", "boende", "tillval"][step]}
+        </button>
+      )}
       {/* Stegindikator */}
       {step < 4 && (
         <div className="mb-8">
@@ -416,6 +445,27 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                     <div className="mt-4 rounded-2xl border border-dashed border-[color:var(--line)] bg-[color:var(--bg)]/80 px-4 py-3 text-[13px] leading-relaxed text-[color:var(--ink)]/70">
                       <p className="font-semibold text-[color:var(--ink)]">{stepHint}</p>
                       <p className="mt-1">{dateNextStep}</p>
+                      {nextDates && (
+                        <button
+                          type="button"
+                          className="mt-2 min-h-11 font-semibold text-forest underline"
+                          onClick={() => {
+                            setCheckIn(nextDates.start);
+                            setCheckOut(nextDates.end);
+                            setMonthOffset(
+                              Math.min(
+                                DEMO_MONTHS_AHEAD - 1,
+                                (nextDates.start.getFullYear() - today.getFullYear()) * 12 +
+                                  nextDates.start.getMonth() -
+                                  today.getMonth(),
+                              ),
+                            );
+                          }}
+                        >
+                          Nästa lediga period för sällskapet · {fmtDate(nextDates.start)} –{" "}
+                          {fmtDate(nextDates.end)}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -751,8 +801,10 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                   sub="Använd påhittade uppgifter i demon. Ingen betalning görs och inga meddelanden skickas."
                 />
                 <div className="card-surface mt-6 space-y-4 p-6">
-                  <Field icon={User} label="Fullständigt namn">
+                  <Field fieldId="demo-name" icon={User} label="Fullständigt namn">
                     <input
+                      id="demo-name"
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Anna Lindqvist"
@@ -760,8 +812,10 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                     />
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field icon={Mail} label="E-post">
+                    <Field fieldId="demo-email" icon={Mail} label="E-post">
                       <input
+                        id="demo-email"
+                        autoComplete="email"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -769,8 +823,11 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                         className="w-full rounded-xl border border-[color:var(--line)] bg-[color:var(--bg)] px-4 py-3 text-[15px] outline-none focus:border-[color:var(--brass)]"
                       />
                     </Field>
-                    <Field icon={Phone} label="Mobilnummer">
+                    <Field fieldId="demo-tel" icon={Phone} label="Mobilnummer">
                       <input
+                        id="demo-tel"
+                        type="tel"
+                        autoComplete="tel"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="070 123 45 67"
@@ -778,9 +835,14 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                       />
                     </Field>
                   </div>
-                  <Field icon={Tag} label="Kampanjkod (valfritt — testa KANAL10)">
+                  <Field
+                    fieldId="demo-promo"
+                    icon={Tag}
+                    label="Kampanjkod (valfritt — testa KANAL10)"
+                  >
                     <div className="flex gap-2">
                       <input
+                        id="demo-promo"
                         value={promo}
                         onChange={(e) => {
                           setPromo(e.target.value.toUpperCase());
@@ -799,7 +861,7 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                     </div>
                     {promoApplied && (
                       <p className="mt-1.5 text-[13px] font-semibold text-[color:var(--success)]">
-                        ✓ {promoApplied * 100} % rabatt aktiverad
+                        {promoApplied * 100} % rabatt på boendet. Tillval har ordinarie pris.
                       </p>
                     )}
                     {promoApplied === null && promo.trim() && (
@@ -844,6 +906,7 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                           setGiftStatus("idle");
                           setGiftApplied(0);
                         }}
+                        aria-label="Presentkortskod"
                         placeholder="Presentkortskod — prova SOMMAR26"
                         className="w-full rounded-xl border border-[color:var(--line)] bg-[color:var(--bg)] px-4 py-3 font-mono text-[14px] uppercase tracking-widest outline-none focus:border-[color:var(--brass)]"
                       />
@@ -868,9 +931,29 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                   </div>
                 )}
 
+                <div className="mt-5 rounded-xl border border-line p-4 text-sm">
+                  <details>
+                    <summary className="cursor-pointer font-semibold">
+                      Bokningsvillkor i demon
+                    </summary>
+                    <p className="mt-2">
+                      Detta är en övning. Du kan avbryta när som helst. Ingen bindande bokning görs
+                      och inga pengar dras. Vid en riktig bokning gäller boendets egna villkor.
+                    </p>
+                  </details>
+                  <label className="mt-3 flex min-h-11 items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      className="h-5 w-5 shrink-0"
+                    />
+                    Jag godkänner bokningsvillkoren i demon
+                  </label>
+                </div>
                 <button
                   onClick={pay}
-                  disabled={!detailsValid || paying}
+                  disabled={!detailsValid || !termsAccepted || paying}
                   className="btn-primary mt-6 w-full !rounded-2xl !py-4 text-[16px] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {paying ? (
@@ -1008,11 +1091,6 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
           {step < 3 && (
             <div className="mt-6 hidden flex-col gap-2 lg:flex">
               <div className="flex gap-3">
-                {step > 0 && (
-                  <button onClick={() => setStep((s) => s - 1)} className="btn-ghost !rounded-2xl">
-                    <ArrowLeft size={17} />
-                  </button>
-                )}
                 <button
                   onClick={() => setStep((s) => s + 1)}
                   disabled={!canNext}
@@ -1033,14 +1111,6 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                 </p>
               )}
             </div>
-          )}
-          {step === 3 && (
-            <button
-              onClick={() => setStep(2)}
-              className="mt-4 flex items-center gap-1.5 text-[14px] font-medium text-[color:var(--ink)]/60 hover:text-[color:var(--ink)]"
-            >
-              <ArrowLeft size={15} /> Ändra tillval
-            </button>
           )}
         </div>
 
@@ -1153,11 +1223,13 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                 disabled={!canNext}
                 className="btn-primary inline-flex min-h-11 shrink-0 !rounded-2xl !px-4 !py-2.5 text-[14px] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {demoMobileContinueLabel({
-                  canNext,
-                  step,
-                  hasCheckOut: Boolean(checkOut),
-                })}
+                {noAvailability
+                  ? "Byt datum"
+                  : demoMobileContinueLabel({
+                      canNext,
+                      step,
+                      hasCheckOut: Boolean(checkOut),
+                    })}
                 {canNext && <ArrowRight size={16} />}
               </button>
             ) : (
@@ -1226,17 +1298,22 @@ function RoundBtn({
 }
 
 function Field({
+  fieldId,
   icon: Icon,
   label,
   children,
 }: {
+  fieldId: string;
   icon: typeof User;
   label: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--ink)]/70">
+      <label
+        htmlFor={fieldId}
+        className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--ink)]/70"
+      >
         <Icon size={14} />
         {label}
       </label>
