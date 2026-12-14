@@ -1,3 +1,4 @@
+import { PropertyLinks } from "@/components/app/PropertyLinks";
 import { SirvoyArchive } from "@/components/app/SirvoyArchive";
 import { SirvoySourceRecords } from "@/components/app/SirvoySourceRecords";
 import { BookingFormSettings } from "@/components/app/BookingFormSettings";
@@ -495,36 +496,12 @@ function SettingsPage() {
           }
         />
       </div>
-      <section id="hemsida" className="card-surface mt-5 p-6">
-        <h2 className="text-[16px] font-bold">Din bokningssida</h2>
-        <p className="mt-1 text-[13px] text-[color:var(--ink)]/55">
-          Gäster bokar direkt här utan kanalprovision. Dela länken eller bädda in formuläret på
-          hemsidan.
-        </p>
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input
-            readOnly
-            value={`${typeof window !== "undefined" ? window.location.origin : ""}/boka/${form.slug}`}
-            className="inp flex-1 !bg-[color:var(--bg)]"
-            onFocus={(e) => e.target.select()}
-          />
-          <a
-            href={`/boka/${form.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-ghost shrink-0 !rounded-xl !px-4 !py-2.5 text-[13px]"
-          >
-            Öppna →
-          </a>
-        </div>
-        <textarea
-          readOnly
-          rows={3}
-          onFocus={(e) => e.target.select()}
-          value={`<iframe src="${typeof window !== "undefined" ? window.location.origin : ""}/boka/${form.slug}" style="width:100%;max-width:680px;height:1100px;border:0;" title="Boka ${form.name}"></iframe>`}
-          className="inp mt-3 resize-none !bg-[color:var(--bg)] font-mono text-[11px]"
-        />
-      </section>
+      <PropertyLinks
+        key={property.id}
+        name={property.name}
+        slug={property.slug}
+        enabled={Boolean(property.booking_enabled)}
+      />
 
       {/* Chatt-widget */}
       <div id="chatt" className="card-surface mt-5 p-6">
