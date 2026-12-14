@@ -59,6 +59,9 @@ export function useGlampingEmbedFrame(target: string | null) {
       if (!viewport) return;
       root.style.setProperty("--sb-vp-top", `${viewport.top}px`);
       root.style.setProperty("--sb-vp-height", `${viewport.height}px`);
+      // A framed page can report a larger layout viewport than the visible slot.
+      if (viewport.width) root.style.setProperty("--sb-frame-width", viewport.width + "px");
+      else root.style.removeProperty("--sb-frame-width");
       setEmbedViewport(viewport);
     };
     window.addEventListener("message", receive);
@@ -71,6 +74,7 @@ export function useGlampingEmbedFrame(target: string | null) {
       delete root.dataset.sbEmbed;
       root.style.removeProperty("--sb-vp-top");
       root.style.removeProperty("--sb-vp-height");
+      root.style.removeProperty("--sb-frame-width");
       setEmbedViewport(null);
     };
   }, [target]);

@@ -28,7 +28,7 @@ function Stepper({
   const button =
     "grid h-11 w-11 place-items-center rounded-full border bg-white transition hover:border-[#173D2E] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#DDD8CB]";
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
+    <div className="flex items-center justify-between gap-2 py-2.5">
       <div className="min-w-0">
         <p className="text-[15px] font-bold">{label}</p>
         {detail ? (
@@ -105,8 +105,8 @@ export function GuestPicker({
     );
 
   return (
-    <div>
-      <div className="grid gap-x-8 sm:grid-cols-2">
+    <div className="@container">
+      <div className="grid gap-x-8 @xl:grid-cols-2">
         <Stepper
           label={p.adults}
           detail={f.adultsAge(maxChildAge + 1)}
@@ -137,7 +137,7 @@ export function GuestPicker({
         />
       </div>
       {children > 0 ? (
-        <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="mt-2 grid grid-cols-2 gap-2.5 @xl:grid-cols-3">
           {party.childrenAges.map((age, index) => (
             <label key={index} className="block text-[13px] font-semibold">
               {f.childAge(index + 1)}

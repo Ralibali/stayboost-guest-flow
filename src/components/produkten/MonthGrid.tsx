@@ -6,12 +6,14 @@ const WEEKDAYS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
 export function MonthGrid({
   base,
   today,
+  guests = 1,
   checkIn,
   checkOut,
   onPick,
 }: {
   base: Date;
   today: Date;
+  guests?: number;
   checkIn: Date | null;
   checkOut: Date | null;
   onPick: (d: Date) => void;
@@ -41,7 +43,7 @@ export function MonthGrid({
         {cells.map((d, i) => {
           if (!d) return <div key={`b${i}`} />;
           const past = d < today;
-          const price = past ? null : minAvailablePrice(d);
+          const price = past ? null : minAvailablePrice(d, guests);
           const full = !past && price === null;
           const isStart = checkIn && dateKey(d) === dateKey(checkIn);
           const isEnd = checkOut && dateKey(d) === dateKey(checkOut);
@@ -49,7 +51,7 @@ export function MonthGrid({
           return (
             <button
               key={dateKey(d)}
-              disabled={past || full}
+              disabled={past || (full && !(checkIn && !checkOut && d > checkIn))}
               onClick={() => onPick(d)}
               className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl px-0.5 py-1 transition ${
                 isStart || isEnd
@@ -74,7 +76,11 @@ export function MonthGrid({
                         : "text-[color:var(--ink)]/50"
                   }`}
                 >
-                  {full ? "Fullt" : price!.toLocaleString("sv-SE")}
+                  {full
+                    ? checkIn && !checkOut && d > checkIn
+                      ? "Avresa"
+                      : "Fullt"
+                    : price!.toLocaleString("sv-SE")}
                 </span>
               )}
             </button>

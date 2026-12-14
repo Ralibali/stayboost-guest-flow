@@ -1,5 +1,5 @@
-import { BedDouble, Check, Users } from "lucide-react";
-import { UnitDetails } from "@/components/UnitDetails";
+import { Check } from "lucide-react";
+import { StayCard } from "./StayCard";
 import type { Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings, type FlowStrings } from "@/lib/booking-flow-i18n";
@@ -69,6 +69,20 @@ export function StayOptions({
     (offer): offer is Extract<StayOffer<EngineUnit>, { available: false }> => !offer.available,
   );
 
+  // Only surface amenities explicitly listed for every available option.
+  const shared =
+    available.length > 1
+      ? (available[0].unit.amenities ?? [])
+          .filter((a) => available.every((o) => o.unit.amenities?.includes(a)))
+          .slice(0, 4)
+      : [];
+  const commonTitle = {
+    sv: "På alla boenden",
+    en: "At every stay",
+    de: "In allen Unterkünften",
+    da: "På alle overnatningssteder",
+    no: "På alle overnattingssteder",
+  }[lang];
   return (
     <div className="@container">
       {available.length === 0 ? (
@@ -79,119 +93,31 @@ export function StayOptions({
           {f.noStayForParty(guestsText)}
         </p>
       ) : null}
-      <div className="space-y-4">
-        {available.map(({ unit, quote }) => {
-          const cover = unitDisplayImages(unit)[0];
-          const chosen = unit.id === chosenId;
-          return (
-            <article
-              key={unit.id}
-              className="sb-room-card overflow-hidden rounded-[24px] border bg-white transition"
-              style={{
-                borderColor: chosen ? C.forest : C.line,
-                boxShadow: chosen ? `0 0 0 1px ${C.forest}` : undefined,
-              }}
-            >
-              <div
-                className={
-                  cover ? "grid @xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : undefined
-                }
-              >
-                {cover && (
-                  <div
-                    className="relative aspect-[16/10] overflow-hidden @xl:aspect-auto @xl:min-h-[240px]"
-                    style={{ background: C.page }}
-                  >
-                    <img
-                      src={cover.url}
-                      alt={cover.altText || unit.name}
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  </div>
-                )}
-                <div className="flex min-w-0 flex-col p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h3 className="sb-room-title break-words font-[Fraunces] text-[21px] font-semibold leading-snug">
-                      {unit.name}
-                    </h3>
-                    {chosen && (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-white"
-                        style={{ background: C.forest }}
-                      >
-                        <Check size={12} strokeWidth={3} aria-hidden="true" /> {f.chosen}
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold"
-                    style={{ color: C.muted }}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <Users size={13} /> {x.sleeps(unit.maxGuests)}
-                    </span>
-                    {unit.bedDescription ? (
-                      <span className="inline-flex items-center gap-1">
-                        <BedDouble size={13} /> {unit.bedDescription}
-                      </span>
-                    ) : null}
-                    {unit.sizeSqm ? <span>{x.size(unit.sizeSqm)}</span> : null}
-                  </div>
-                  {unit.description ? (
-                    <p
-                      className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed"
-                      style={{ color: C.muted }}
-                    >
-                      {unit.description}
-                    </p>
-                  ) : null}
-                  {unit.amenities?.length ? (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {unit.amenities.slice(0, 4).map((amenity) => (
-                        <span
-                          key={amenity}
-                          className="rounded-full px-2.5 py-1 text-[12px] font-semibold"
-                          style={{ background: C.page, color: C.muted }}
-                        >
-                          {unitAmenityLabel(amenity, lang)}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div
-                    className={`mt-4 flex flex-wrap items-end justify-between gap-3 border-t pt-4 ${cover ? "@xl:mt-auto" : ""}`}
-                    style={{ borderColor: C.line }}
-                  >
-                    <div>
-                      <p className="text-[12px] font-semibold" style={{ color: C.muted }}>
-                        {x.nights(nights)} · {guestsText}
-                      </p>
-                      <p className="font-[Fraunces] text-[26px] font-semibold leading-tight">
-                        {formatKr(quote.total, locale)}
-                      </p>
-                      {quote.cleaningFee > 0 ? (
-                        <p className="text-[12px]" style={{ color: C.muted }}>
-                          {f.includesCleaning}
-                        </p>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onChoose(unit.id)}
-                      className="sb-primary-action min-h-12 min-w-[120px] rounded-full px-6 text-[15px] font-bold text-white transition hover:opacity-90"
-                      style={{ background: C.forest }}
-                      aria-label={`${f.choose}: ${unit.name}`}
-                    >
-                      {f.choose}
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <UnitDetails unit={unit} lang={lang} />
-            </article>
-          );
-        })}
+      {shared.length > 0 && (
+        <div className="sb-tent-common">
+          <strong>{commonTitle}</strong>
+          {shared.map((a) => (
+            <span key={a}>
+              <Check size={15} aria-hidden="true" />
+              {unitAmenityLabel(a, lang)}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="sb-tent-list">
+        {available.map(({ unit, quote }) => (
+          <StayCard
+            key={unit.id}
+            unit={unit}
+            lang={lang}
+            shared={shared}
+            selected={unit.id === chosenId}
+            price={formatKr(quote.total, locale)}
+            caption={x.nights(nights) + " · " + guestsText}
+            included={quote.cleaningFee > 0 ? f.includesCleaning : undefined}
+            onChoose={() => onChoose(unit.id)}
+          />
+        ))}
       </div>
 
       {unavailable.length > 0 ? (

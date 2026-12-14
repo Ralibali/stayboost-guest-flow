@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
+  Bike,
+  Compass,
+  Coffee,
+  Clock,
   ArrowRight,
   Banknote,
   BedDouble,
@@ -39,14 +43,14 @@ import {
   CLEANING_FEE,
   PROMO_CODES,
   addSessionBooking,
-  isRangeAvailable,
-  rangeTotal,
+  demoOffers,
   RESOURCES,
   resourceLeft,
   seasonLabel,
   startOfDay,
 } from "@/lib/booking-data";
 import { BUNDLES, REBOOKING_GUARANTEE, REDEEMABLE, type Bundle } from "@/lib/upsell-data";
+import { StayCard } from "@/components/booking/StayCard";
 import { MonthGrid } from "@/components/produkten/MonthGrid";
 import { DEMO_SAFE_AREA_BOTTOM, demoMobileContinueLabel } from "@/components/produkten/demo-copy";
 
@@ -55,6 +59,8 @@ export const Route = createFileRoute("/produkten/boka")({
 });
 
 const STEPS = ["Datum", "Boende", "Tillval", "Betalning", "Klart"];
+const DEMO_ICONS = { hyra: Bike, mat: Coffee, upplevelse: Compass, praktiskt: Clock };
+const DEMO_MONTHS_AHEAD = 12;
 const SAUNA_TIMES = ["16:00", "17:30", "19:00", "20:30"];
 
 type Cart = Record<string, number>;
@@ -85,7 +91,20 @@ function BookingFlow() {
 
   const today = startOfDay(new Date());
   const nights = checkIn && checkOut ? Math.round((+checkOut - +checkIn) / 86400000) : 0;
-  const unit = BOOKING_UNITS.find((u) => u.id === unitId) ?? null;
+  const offers = checkIn && nights > 0 ? demoOffers(checkIn, nights, guests) : [];
+  const selected = offers.find((o) => o.unit.id === unitId && o.total !== null);
+  const unit = selected?.unit ?? null;
+  const lowest = Math.min(...offers.flatMap((o) => (o.total === null ? [] : [o.total])));
+  const estimate = !unit && Number.isFinite(lowest) ? "Från " + fmtKr(lowest) : null;
+  const top = useRef<HTMLDivElement>(null);
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current !== step) {
+      lastStep.current = step;
+      top.current?.focus({ preventScroll: true });
+      top.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [step]);
 
   const cartItems = useMemo(
     () =>
@@ -95,7 +114,7 @@ function BookingFlow() {
     [cart],
   );
 
-  const lodging = unit && nights > 0 ? rangeTotal(unit, checkIn!, nights) : 0;
+  const lodging = selected?.total != null ? selected.total - CLEANING_FEE : 0;
   const addonsTotal =
     cartItems.reduce((s, r) => s + r.addon.price * r.qty, 0) +
     (bundle?.price ?? 0) +
@@ -172,27 +191,34 @@ function BookingFlow() {
   };
 
   const canNext =
-    step === 0 ? nights > 0 : step === 1 ? unitId !== null : step === 3 ? detailsValid : true;
+    step === 0 ? nights > 0 && Number.isFinite(lowest) : !!unit && (step !== 3 || detailsValid);
 
   const stepHint =
     step === 0
       ? !checkIn
-        ? "Nästa steg: klicka på incheckningsdatum i kalendern"
+        ? "Välj ankomstdag"
         : !checkOut
-          ? "Nästa steg: klicka på utcheckningsdatum"
+          ? "Välj avresedag"
           : `${nights} ${nights === 1 ? "natt vald" : "nätter valda"}`
       : step === 1
-        ? "Välj ett boende ovan"
+        ? "Välj boende"
         : step === 3
           ? "Fyll i namn, mejl och mobilnummer"
-          : "Lägg till tillval — eller fortsätt direkt";
+          : "Välj tillval eller fortsätt direkt";
 
-  const dateNextStep = !checkIn
-    ? "Klicka på ankomstdagen i kalendern. Därefter utcheckning — Fortsätt aktiveras när båda datumen är valda."
-    : "Klicka på utcheckningsdatum. Fortsätt aktiveras när vistelsen har både in- och utcheckning.";
+  const dateNextStep =
+    nights > 0 && !Number.isFinite(lowest)
+      ? "Inget tält är ledigt hela vistelsen för ert sällskap. Välj andra datum eller ändra antalet gäster."
+      : !checkIn
+        ? "Välj först ankomst och sedan avresa i kalendern."
+        : "Välj avresa för att se priset för hela vistelsen.";
 
   return (
-    <div className="mx-auto min-w-0 max-w-5xl overflow-x-clip">
+    <div
+      ref={top}
+      tabIndex={-1}
+      className="mx-auto min-w-0 max-w-5xl scroll-mt-52 overflow-x-clip outline-none"
+    >
       {/* Stegindikator */}
       {step < 4 && (
         <div className="mb-8">
@@ -227,7 +253,7 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 1 av 4"
                   title="När vill du bo hos oss?"
-                  sub="Priserna i kalendern är lägsta nattpris. Helgerna bokas först."
+                  sub="Kalendern visar lägsta nattpris för ert sällskap. Slutstädning ingår."
                 />
                 <div className="card-surface mt-6 p-4 sm:p-6">
                   <div className="mb-4 flex items-center justify-between gap-2">
@@ -249,8 +275,9 @@ function BookingFlow() {
                       </span>
                     </div>
                     <button
-                      onClick={() => setMonthOffset((m) => Math.min(2, m + 1))}
+                      onClick={() => setMonthOffset((m) => Math.min(DEMO_MONTHS_AHEAD - 1, m + 1))}
                       className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[color:var(--line)] transition hover:bg-[color:var(--bg)]"
+                      disabled={monthOffset >= DEMO_MONTHS_AHEAD - 1}
                       aria-label="Nästa månad"
                     >
                       <ChevronRight size={17} />
@@ -265,6 +292,7 @@ function BookingFlow() {
                         today={today}
                         checkIn={checkIn}
                         checkOut={checkOut}
+                        guests={guests}
                         onPick={pickDate}
                       />
                     ))}
@@ -289,19 +317,27 @@ function BookingFlow() {
                   )}
 
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[color:var(--line)] pt-5">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <Users size={17} className="text-[color:var(--ink)]/60" />
                       <span className="text-[14px] font-medium">Antal gäster</span>
                       <div className="flex items-center gap-2">
                         <RoundBtn onClick={() => setGuests((g) => Math.max(1, g - 1))} label="−" />
                         <span className="w-6 text-center font-semibold tabular-nums">{guests}</span>
-                        <RoundBtn onClick={() => setGuests((g) => Math.min(6, g + 1))} label="+" />
+                        <RoundBtn
+                          onClick={() =>
+                            setGuests((g) =>
+                              Math.min(Math.max(...BOOKING_UNITS.map((u) => u.capacity)), g + 1),
+                            )
+                          }
+                          label="+"
+                        />
                       </div>
                     </div>
                     <div className="text-[14px]">
                       {nights > 0 ? (
                         <span className="font-semibold text-[color:var(--success)]">
-                          ✓ {fmtDate(checkIn!)} → {fmtDate(checkOut!)} · {nights}{" "}
+                          {Number.isFinite(lowest) ? "✓ " : ""}
+                          {fmtDate(checkIn!)} → {fmtDate(checkOut!)} · {nights}{" "}
                           {nights === 1 ? "natt" : "nätter"}
                         </span>
                       ) : (
@@ -309,7 +345,7 @@ function BookingFlow() {
                       )}
                     </div>
                   </div>
-                  {nights === 0 && (
+                  {!Number.isFinite(lowest) && (
                     <div className="mt-4 rounded-2xl border border-dashed border-[color:var(--line)] bg-[color:var(--bg)]/80 px-4 py-3 text-[13px] leading-relaxed text-[color:var(--ink)]/70">
                       <p className="font-semibold text-[color:var(--ink)]">{stepHint}</p>
                       <p className="mt-1">{dateNextStep}</p>
@@ -325,83 +361,68 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 2 av 4"
                   title="Välj ditt boende"
-                  sub={`${nights} ${nights === 1 ? "natt" : "nätter"} · ${fmtDate(checkIn!)} – ${fmtDate(checkOut!)} · ${guests} gäster`}
+                  sub={`${nights} ${nights === 1 ? "natt" : "nätter"} · ${fmtDate(checkIn!)} – ${fmtDate(checkOut!)} · ${guests} ${guests === 1 ? "gäst" : "gäster"}`}
                 />
-                <div className="mt-6 space-y-4">
-                  {BOOKING_UNITS.map((u) => {
-                    const fits = u.capacity >= guests;
-                    const free = fits && isRangeAvailable(u.id, checkIn!, nights);
-                    const price = free ? rangeTotal(u, checkIn!, nights) : 0;
-                    const selected = unitId === u.id;
-                    return (
-                      <button
-                        key={u.id}
-                        disabled={!free}
-                        onClick={() => setUnitId(u.id)}
-                        className={`card-surface grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 p-4 text-left transition sm:flex sm:items-center sm:gap-5 sm:p-5 ${
-                          selected
-                            ? "ring-2 ring-[color:var(--brass)]"
-                            : free
-                              ? "hover:-translate-y-0.5 hover:shadow-[0_14px_35px_rgba(20,36,28,0.1)]"
-                              : "cursor-not-allowed opacity-50"
-                        }`}
-                      >
-                        <span
-                          className={`grid h-16 w-16 shrink-0 place-items-center rounded-[20px] text-3xl ring-1 ring-[color:var(--line)] sm:h-20 sm:w-20 sm:text-4xl ${
-                            u.type === "stuga"
-                              ? "bg-gradient-to-br from-[color:var(--forest)]/12 to-[color:var(--brass)]/15"
-                              : "bg-gradient-to-br from-amber-100/70 to-emerald-100/60"
-                          }`}
-                        >
-                          {u.imageEmoji}
-                        </span>
-                        <div className="min-w-0 sm:flex-1">
-                          <h3 className="font-sans text-[16px] font-bold">{u.name}</h3>
-                          <span className="mt-1 inline-block rounded-full bg-[color:var(--bg)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--ink)]/60">
-                            {u.type === "stuga" ? "Stuga" : "Tält"} · {u.capacity} bäddar
-                          </span>
-                          <p className="mt-1 text-[13px] text-[color:var(--ink)]/60 sm:line-clamp-1">
-                            {u.blurb}
-                          </p>
-                          {!fits && (
-                            <p className="mt-1 text-[12px] font-medium text-red-600">
-                              För litet för {guests} gäster
-                            </p>
-                          )}
-                          {fits && !free && (
-                            <p className="mt-1 text-[12px] font-medium text-red-600">
-                              Ej ledig dessa datum
-                            </p>
-                          )}
-                        </div>
-                        <div className="col-span-2 flex items-center justify-between gap-3 border-t border-[color:var(--line)] pt-3 sm:col-span-1 sm:shrink-0 sm:justify-end sm:border-0 sm:pt-0">
-                          <div className="sm:text-right">
-                            {free ? (
-                              <>
-                                <div className="font-[Fraunces] text-xl font-semibold tabular-nums">
-                                  {fmtKr(price)}
-                                </div>
-                                <div className="text-[11px] text-[color:var(--ink)]/50 tabular-nums">
-                                  {fmtKr(Math.round(price / nights))}/natt
-                                </div>
-                              </>
-                            ) : (
-                              <span className="text-[12px] text-[color:var(--ink)]/45">—</span>
-                            )}
-                          </div>
-                          {selected && (
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--brass)] text-white">
-                              <Check size={15} strokeWidth={3} />
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                <div className="sb-tent-common mt-5">
+                  <strong>Ingår i alla tält</strong>
+                  {["Slutstädning", "Sänglinnen", "Handdukar"].map((item) => (
+                    <span key={item}>
+                      <Check size={15} aria-hidden="true" />
+                      {item}
+                    </span>
+                  ))}
                 </div>
-                <p className="mt-4 text-[13px] text-[color:var(--ink)]/55">
-                  Städavgift {fmtKr(CLEANING_FEE)} tillkommer alltid — lakan och handdukar ingår.
-                </p>
+                <div className="sb-tent-list">
+                  {offers.map(({ unit: u, fits, total: price }) =>
+                    price === null ? (
+                      <div
+                        className="flex items-center gap-4 border-t border-[color:var(--line)] py-3"
+                        key={u.id}
+                      >
+                        <img
+                          src={u.photo}
+                          width={84}
+                          height={63}
+                          alt=""
+                          className="rounded-lg grayscale"
+                          loading="lazy"
+                        />
+                        <div>
+                          <h3 className="font-sans text-sm font-bold">{u.name}</h3>
+                          <p className="text-sm">
+                            {fits ? "Ej ledig dessa datum" : "Högst " + u.capacity + " gäster"}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <StayCard
+                        key={u.id}
+                        lang="sv"
+                        unit={{
+                          id: u.id,
+                          name: u.name,
+                          description: u.blurb,
+                          bedDescription: u.bedDescription,
+                          sizeSqm: null,
+                          maxGuests: u.capacity,
+                          imageUrl: null,
+                          gallery: [{ id: u.id, url: u.photo, altText: u.name }],
+                          amenities: ["Värme", "Minikyl"],
+                        }}
+                        price={fmtKr(price)}
+                        selected={unitId === u.id}
+                        caption={
+                          nights +
+                          (nights === 1 ? " natt" : " nätter") +
+                          " · " +
+                          guests +
+                          (guests === 1 ? " gäst" : " gäster")
+                        }
+                        onChoose={() => setUnitId(u.id)}
+                      />
+                    ),
+                  )}
+                </div>
               </StepShell>
             )}
 
@@ -411,12 +432,14 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 3 av 4"
                   title="Tillval till vistelsen"
-                  sub="Gör vistelsen komplett — frukost, upplevelser och smarta paket."
+                  sub="Här kan du prova hur gäster lägger till exempelvis fika eller sen utcheckning. Utbudet är ett exempel."
                 />
 
                 {/* Paket (bundles) */}
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {BUNDLES.map((b) => {
+                <div className="mt-6 grid gap-3">
+                  {BUNDLES.filter(
+                    (b) => !b.includes.some((item) => item.addonId === "frukost"),
+                  ).map((b) => {
                     const active = bundle?.id === b.id;
                     return (
                       <button
@@ -431,7 +454,7 @@ function BookingFlow() {
                         <span className="absolute right-3 top-3 rounded-full bg-[color:var(--success)] px-2 py-0.5 text-[11px] font-bold text-white">
                           Spara {fmtKr(b.compareAt - b.price)}
                         </span>
-                        <span className="text-2xl">{b.emoji}</span>
+                        <Compass size={22} aria-hidden="true" />
                         <h3 className="mt-2 font-sans text-[15px] font-bold">{b.name}</h3>
                         <p className="mt-1 line-clamp-3 text-[12px] leading-snug text-[color:var(--ink)]/60">
                           {b.tagline}
@@ -458,24 +481,22 @@ function BookingFlow() {
 
                 {/* Kategorifilter */}
                 {(() => {
-                  const activeAddons = getAddons().filter((a) => a.active);
+                  const activeAddons = getAddons().filter((a) => a.active && a.id !== "frukost");
                   const visible =
                     addonGroup === "alla"
                       ? activeAddons
                       : activeAddons.filter((a) => a.category === addonGroup);
                   const tabs = [
-                    { id: "alla" as const, label: "Alla", emoji: "✨" },
-                    { id: "mat" as const, label: ADDON_CATEGORY_LABELS.mat, emoji: "🧺" },
+                    { id: "alla" as const, label: "Alla" },
+                    { id: "mat" as const, label: ADDON_CATEGORY_LABELS.mat },
                     {
                       id: "upplevelse" as const,
                       label: ADDON_CATEGORY_LABELS.upplevelse,
-                      emoji: "🛶",
                     },
-                    { id: "hyra" as const, label: ADDON_CATEGORY_LABELS.hyra, emoji: "🚲" },
+                    { id: "hyra" as const, label: ADDON_CATEGORY_LABELS.hyra },
                     {
                       id: "praktiskt" as const,
                       label: ADDON_CATEGORY_LABELS.praktiskt,
-                      emoji: "🧸",
                     },
                   ];
                   return (
@@ -496,7 +517,6 @@ function BookingFlow() {
                                   : "bg-[color:var(--line)]/40 text-[color:var(--ink)]/60 hover:bg-[color:var(--line)]/70"
                               }`}
                             >
-                              <span>{g.emoji}</span>
                               {g.label}
                               <span
                                 className={
@@ -514,6 +534,7 @@ function BookingFlow() {
                       <div className="mt-4 space-y-3">
                         {visible.map((a) => {
                           const qty = cart[a.id] ?? 0;
+                          const ItemIcon = DEMO_ICONS[a.category];
                           const resource = RESOURCES.find((r) => r.addonId === a.id);
                           const stock =
                             resource && checkIn ? resourceLeft(resource.id, checkIn) : null;
@@ -525,7 +546,7 @@ function BookingFlow() {
                             >
                               <div className="flex items-center gap-4">
                                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color:var(--bg)] text-2xl">
-                                  {a.emoji}
+                                  <ItemIcon size={21} aria-hidden="true" />
                                 </span>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-baseline justify-between gap-2">
@@ -541,7 +562,7 @@ function BookingFlow() {
                                   </p>
                                   {a.partner && (
                                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[color:var(--brass)]/10 px-2 py-0.5 text-[10px] font-semibold text-[color:var(--brass)]">
-                                      🤝 {a.partner.name}
+                                      {a.partner.name}
                                     </span>
                                   )}
                                   {stock !== null && (
@@ -626,7 +647,7 @@ function BookingFlow() {
                   }`}
                 >
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color:var(--forest)]/10 text-2xl">
-                    {REBOOKING_GUARANTEE.emoji}
+                    <ShieldCheck size={23} aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
@@ -660,7 +681,7 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 4 av 4"
                   title="Dina uppgifter"
-                  sub="Bekräftelsen landar direkt som mejl och SMS."
+                  sub="Använd påhittade uppgifter i demon. Ingen betalning görs och inga meddelanden skickas."
                 />
                 <div className="card-surface mt-6 space-y-4 p-6">
                   <Field icon={User} label="Fullständigt namn">
@@ -846,15 +867,12 @@ function BookingFlow() {
                     </span>
                   </div>
                   <div className="mt-4 space-y-2 text-[14px]">
-                    <Row k="Boende" v={`${unit?.imageEmoji} ${unit?.name}`} />
+                    <Row k="Boende" v={unit?.name ?? "—"} />
                     <Row k="Datum" v={`${fmtDateLong(checkIn!)} → ${fmtDate(checkOut!)}`} />
                     <Row k="Gäster" v={String(guests)} />
-                    {bundle && <Row k={`${bundle.emoji} ${bundle.name}`} v={fmtKr(bundle.price)} />}
+                    {bundle && <Row k={bundle.name} v={fmtKr(bundle.price)} />}
                     {rebooking && (
-                      <Row
-                        k={`${REBOOKING_GUARANTEE.emoji} ${REBOOKING_GUARANTEE.name}`}
-                        v={fmtKr(REBOOKING_GUARANTEE.price)}
-                      />
+                      <Row k={REBOOKING_GUARANTEE.name} v={fmtKr(REBOOKING_GUARANTEE.price)} />
                     )}
                     {cartItems.map(({ addon, qty }) => (
                       <Row
@@ -865,7 +883,7 @@ function BookingFlow() {
                     ))}
                     {giftDeduction > 0 && (
                       <div className="flex justify-between text-[color:var(--success)]">
-                        <span>🎁 Presentkort inlöst</span>
+                        <span>Presentkort inlöst</span>
                         <span className="font-semibold">−{fmtKr(giftDeduction)}</span>
                       </div>
                     )}
@@ -962,8 +980,8 @@ function BookingFlow() {
         {/* ---------- Höger: prissammanfattning ---------- */}
         {step < 4 && (
           <aside className="lg:sticky lg:top-40 lg:self-start">
-            <div className="card-surface p-5">
-              <h2 className="flex items-center gap-2 font-sans text-[15px] font-bold">
+            <div className="rounded-[18px] border border-[#e8e5d9] bg-[#fffdf4] p-[22px] shadow-[0_20px_35px_rgb(8_9_7/7%)]">
+              <h2 className="flex items-center gap-2 font-sans text-lg font-bold">
                 <BedDouble size={16} className="text-[color:var(--brass)]" />
                 Din bokning
               </h2>
@@ -978,17 +996,14 @@ function BookingFlow() {
                 />
                 <Row k="Nätter" v={nights > 0 ? String(nights) : "—"} />
                 <Row k="Gäster" v={String(guests)} />
-                <Row k="Boende" v={unit ? `${unit.imageEmoji} ${unit.name}` : "Inte valt än"} />
+                <Row k="Boende" v={unit?.name ?? "Inte valt än"} />
               </div>
               <div className="mt-4 space-y-2 border-t border-[color:var(--line)] pt-4 text-[14px]">
                 {lodging > 0 && <Row k="Boende" v={fmtKr(lodging)} />}
-                {lodging > 0 && <Row k="Städavgift" v={fmtKr(CLEANING_FEE)} />}
-                {bundle && <Row k={`${bundle.emoji} ${bundle.name}`} v={fmtKr(bundle.price)} />}
+                {lodging > 0 && <Row k="Slutstädning" v="Ingår" />}
+                {bundle && <Row k={bundle.name} v={fmtKr(bundle.price)} />}
                 {rebooking && (
-                  <Row
-                    k={`${REBOOKING_GUARANTEE.emoji} ${REBOOKING_GUARANTEE.name}`}
-                    v={fmtKr(REBOOKING_GUARANTEE.price)}
-                  />
+                  <Row k={REBOOKING_GUARANTEE.name} v={fmtKr(REBOOKING_GUARANTEE.price)} />
                 )}
                 {cartItems.map(({ addon, qty }) => (
                   <Row
@@ -1005,15 +1020,15 @@ function BookingFlow() {
                 )}
                 {giftDeduction > 0 && (
                   <div className="flex justify-between text-[color:var(--success)]">
-                    <span>🎁 Presentkort</span>
+                    <span>Presentkort</span>
                     <span className="font-semibold">−{fmtKr(giftDeduction)}</span>
                   </div>
                 )}
               </div>
               <div className="mt-4 flex items-baseline justify-between border-t border-[color:var(--line)] pt-4">
-                <span className="font-semibold">Totalt</span>
+                <span className="font-semibold">{unit ? "Totalt" : "Vistelse"}</span>
                 <span className="font-[Fraunces] text-2xl font-semibold tabular-nums">
-                  {fmtKr(total)}
+                  {unit ? fmtKr(total) : (estimate ?? "—")}
                 </span>
               </div>
               <p className="mt-2 text-[12px] text-[color:var(--ink)]/50">
@@ -1039,13 +1054,14 @@ function BookingFlow() {
         >
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
             <div className="min-w-0">
-              {total > 0 ? (
+              {unit || estimate ? (
                 <>
                   <p className="text-[11px] font-medium text-[color:var(--ink)]/55">
-                    Totalt{nights > 0 ? ` · ${nights} ${nights === 1 ? "natt" : "nätter"}` : ""}
+                    {unit ? "Totalt" : "Vistelse"}
+                    {nights > 0 ? ` · ${nights} ${nights === 1 ? "natt" : "nätter"}` : ""}
                   </p>
                   <p className="font-[Fraunces] text-xl font-semibold leading-tight tabular-nums">
-                    {fmtKr(total)}
+                    {estimate ?? fmtKr(total)}
                   </p>
                 </>
               ) : (

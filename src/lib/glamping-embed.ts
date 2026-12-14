@@ -92,7 +92,7 @@ export function embedFrameHeight(value: unknown): number | null {
   return Math.min(EMBED_MAX_HEIGHT, Math.max(EMBED_MIN_HEIGHT, Math.ceil(value)));
 }
 
-export type EmbedViewport = { top: number; height: number };
+export type EmbedViewport = { top: number; height: number; width?: number };
 
 /**
  * The parent reports which part of the frame is visible: `top` is how far the
@@ -101,12 +101,16 @@ export type EmbedViewport = { top: number; height: number };
  */
 export function parseEmbedViewport(data: unknown): EmbedViewport | null {
   if (!data || typeof data !== "object") return null;
-  const message = data as { type?: unknown; top?: unknown; height?: unknown };
+  const message = data as { type?: unknown; top?: unknown; height?: unknown; width?: unknown };
   if (message.type !== "stayboost:viewport") return null;
-  const { top, height } = message;
+  const { top, height, width } = message;
   if (typeof top !== "number" || typeof height !== "number") return null;
   if (!Number.isFinite(top) || !Number.isFinite(height) || top < 0 || height <= 0) return null;
   return {
+    // Older hosts send only the vertical viewport. Ignore nonsensical widths.
+    ...(typeof width === "number" && Number.isFinite(width) && width >= 240 && width <= 10000
+      ? { width: Math.floor(width) }
+      : {}),
     top: Math.min(EMBED_MAX_HEIGHT, Math.round(top)),
     height: Math.min(EMBED_MAX_HEIGHT, Math.round(height)),
   };

@@ -1,12 +1,10 @@
-/* Juice booking generation gen_PayaauKlst_b5NfpsClqSPqU.
-   White/stone surfaces, compact progress, editorial headings and quiet cards.
-   Keep the host's configured accent and the existing self-hosted fonts. */
+/* Keep the venue's own action colour and local fonts. */
 .sb-booking {
-  --booking-page: #ffffff;
-  --booking-paper: #f2f2ef;
+  --booking-page: #fcf9eb;
+  --booking-paper: #fffdf4;
   --booking-ink: #191d19;
   --booking-muted: #656765;
-  --booking-line: #ddddda;
+  --booking-line: #e8e5d9;
   --booking-accent-soft: color-mix(in srgb, var(--booking-accent, #173d2e) 10%, white);
   --ink: var(--booking-ink);
   --line: var(--booking-line);
@@ -28,7 +26,7 @@
 }
 
 .sb-booking-header {
-  background: white;
+  background: var(--booking-paper);
 }
 
 .sb-booking-heading {
@@ -154,16 +152,6 @@
   background: white;
 }
 
-.sb-booking .sb-room-card {
-  border-radius: 18px;
-  box-shadow: 0 1px 3px rgb(25 29 25 / 4%);
-}
-
-.sb-booking .sb-room-title {
-  font-size: 23px;
-  font-weight: 500;
-}
-
 .sb-booking .sb-primary-action {
   border-radius: 30px;
   font-weight: 600;
@@ -189,11 +177,11 @@
 }
 
 .sb-booking .sb-stay-summary {
-  padding: 26px;
-  border: 0;
-  border-radius: 24px;
+  padding: 22px;
+  border: 1px solid var(--booking-line);
+  border-radius: 18px;
   background: var(--booking-paper);
-  box-shadow: none;
+  box-shadow: 0 20px 35px rgb(8 9 7 / 7%);
 }
 
 .sb-summary-heading {
@@ -245,7 +233,21 @@
   box-shadow: 0 -6px 24px rgb(25 29 25 / 5%);
 }
 
-@media (max-width: 639px) {
+/* The frame can be narrower than the browser's layout viewport. */
+html[data-sb-embed="goglamping"] .sb-booking {
+  max-width: var(--sb-frame-width, 100%);
+}
+html[data-sb-embed="goglamping"] .sb-tent-dialog {
+  left: calc(min(var(--sb-frame-width, 100vw), 100vw) / 2);
+  width: calc(min(var(--sb-frame-width, 100vw), 100vw) - 24px);
+}
+.sb-booking main {
+  container: booking / inline-size;
+}
+.sb-booking .sb-calendar {
+  min-width: 0;
+}
+@container booking (max-width: 639px) {
   .sb-booking-progress {
     margin-bottom: 18px;
     border-radius: 18px;
@@ -289,5 +291,21 @@
   .sb-booking *::before,
   .sb-booking *::after {
     transition: none;
+  }
+}
+
+@container booking (max-width: 340px) {
+  .sb-booking .sb-step--active {
+    padding: 16px 8px;
+  }
+  .sb-booking .sb-calendar {
+    padding: 10px 4px;
+  }
+  .sb-booking-progress-step {
+    gap: 4px;
+    padding: 8px 4px;
+  }
+  .sb-booking .sb-guest-picker {
+    padding: 8px;
   }
 }

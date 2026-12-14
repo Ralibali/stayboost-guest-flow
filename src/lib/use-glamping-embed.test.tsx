@@ -85,18 +85,21 @@ it("applies the visible area from the parent but ignores other senders", async (
     }),
   );
   expect(style.getPropertyValue("--sb-vp-top")).toBe("");
+  expect(style.getPropertyValue("--sb-frame-width")).toBe("");
   window.dispatchEvent(
     new MessageEvent("message", {
       origin: PARENT,
       source: parentWindow as unknown as Window,
-      data: { type: "stayboost:viewport", top: 340.2, height: 712 },
+      data: { type: "stayboost:viewport", top: 340.2, height: 712, width: 364.75 },
     }),
   );
   expect(style.getPropertyValue("--sb-vp-top")).toBe("340px");
   expect(style.getPropertyValue("--sb-vp-height")).toBe("712px");
+  expect(style.getPropertyValue("--sb-frame-width")).toBe("364px");
 
   await act(async () => root.render(<Probe target={null} />));
   expect(style.getPropertyValue("--sb-vp-top")).toBe("");
+  expect(style.getPropertyValue("--sb-frame-width")).toBe("");
   expect(document.documentElement.dataset.sbEmbed).toBeUndefined();
 });
 
