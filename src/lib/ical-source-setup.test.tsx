@@ -103,3 +103,27 @@ it("shows a paused configured source as a direct-booking block and starts it onl
   expect(mocks.update).toHaveBeenCalledWith({ paused: false });
   expect(mocks.invoke).not.toHaveBeenCalled();
 });
+
+it("keeps retired Sirvoy sources out of booking blocks and sync controls", async () => {
+  mocks.sources = [
+    {
+      id: "old",
+      property_id: "property",
+      unit_id: "unit",
+      name: "Gammal kalender",
+      url: "https://example.test/old",
+      channel_type: "sirvoy",
+      paused: true,
+      retired_at: "2026-11-30T10:00:00Z",
+      last_status: "HTTP 403",
+      consecutive_failures: 964,
+      unit: { name: "Tent" },
+    },
+  ];
+  await act(async () => root.render(<Sources />));
+  expect(container.textContent).toContain("Avslutade kopplingar (1)");
+  expect(container.textContent).not.toContain("Direktbokning är spärrad");
+  expect(container.textContent).not.toContain("Synka nu");
+  expect(container.querySelector('button[aria-label="Starta synkning"]')).toBeNull();
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});

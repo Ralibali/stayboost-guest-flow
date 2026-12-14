@@ -1,3 +1,4 @@
+import { copyToClipboard } from "@/lib/clipboard";
 import { PropertyLinks } from "@/components/app/PropertyLinks";
 import { SirvoyArchive } from "@/components/app/SirvoyArchive";
 import { SirvoySourceRecords } from "@/components/app/SirvoySourceRecords";
@@ -39,7 +40,9 @@ export const Route = createFileRoute("/app/installningar")({
 
 const SETTINGS_SECTIONS = [
   ["anlaggning", "Anläggning"],
+  ["kvitton", "Kvitton och moms"],
   ["boenden", "Boenden"],
+  ["bokningsinstallningar", "Bokningssida"],
   ["bokningsformular", "Bokningsformulär"],
   ["betalning", "Betalning"],
   ["abonnemang", "Abonnemang"],
@@ -54,6 +57,24 @@ function SettingsPage() {
   const { property, units, reload } = useProperty(session);
   const [form, setForm] = useState<Property | null>(null);
   const [saved, setSaved] = useState<"property" | "chat" | null>(null);
+  const [webhookNotice, setWebhookNotice] = useState("");
+  const goToSection = useCallback((id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    if (id === "import") target.querySelector("details")?.setAttribute("open", "");
+    target.scrollIntoView({ block: "start" });
+  }, []);
+  const loadedProperty = form?.id;
+  useEffect(() => {
+    if (!loadedProperty) return;
+    const jump = () => goToSection(window.location.hash.slice(1));
+    const frame = window.requestAnimationFrame(jump);
+    window.addEventListener("hashchange", jump);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", jump);
+    };
+  }, [goToSection, loadedProperty]);
   const previous = useRef<Property | null>(null);
   const [newUnit, setNewUnit] = useState("");
   const [copiedFeed, setCopiedFeed] = useState<string | null>(null);
@@ -221,7 +242,7 @@ function SettingsPage() {
           value=""
           onChange={(event) => {
             const id = event.target.value;
-            if (window.location.hash === "#" + id) document.getElementById(id)?.scrollIntoView();
+            if (window.location.hash === "#" + id) goToSection(id);
             else window.location.hash = id;
           }}
         >
@@ -234,12 +255,13 @@ function SettingsPage() {
             </option>
           ))}
         </select>
-        <div className="hidden gap-1 overflow-x-auto md:flex">
+        <div className="hidden flex-wrap gap-1 md:flex">
           {SETTINGS_SECTIONS.map(([id, label]) => (
             <a
               key={id}
               href={"#" + id}
-              className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium underline-offset-4 hover:underline"
+              onClick={() => goToSection(id)}
+              className="inline-flex min-h-11 items-center rounded-[13px] border border-[#e8e5d9] bg-[#fffdf4] px-3 text-sm font-medium hover:bg-[#ffe36e] focus-visible:bg-[#ffe36e]"
             >
               {label}
             </a>
@@ -247,7 +269,8 @@ function SettingsPage() {
         </div>
       </nav>
       <SubscriptionCard />
-      <div id="betalning">
+      <div id="betalning" className="pt-4">
+        <h2 className="text-lg font-semibold">Betalning och utbetalningar</h2>
         <StripeConnectCard propertyId={property.id} />
       </div>
 
@@ -383,7 +406,7 @@ function SettingsPage() {
           </Field>
         </div>
         {Object.hasOwn(form, "accommodation_vat_rate") && (
-          <div className="space-y-4 border-t border-[color:var(--line)] pt-4">
+          <div id="kvitton" className="space-y-4 border-t border-[color:var(--line)] pt-4">
             <div>
               <h3 className="text-[15px] font-bold">Kvitton och moms</h3>
               <p className="mt-1 text-xs text-ink/60">
@@ -927,15 +950,34 @@ function SettingsPage() {
       <section className="card-surface mt-8 p-6">
         <h2 className="text-[16px] font-bold">Sirvoy-koppling</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--ink)]/55">
-          Klistra in denna URL som Sirvoy Booking event webhook. Matcha sedan varje boende med dess
-          Sirvoy-rums-id ovan.
+          Kopiera bara länken om du fortfarande använder Sirvoy. Den innehåller en hemlig nyckel.
+          Dela den inte med gäster.
         </p>
-        <input
-          readOnly
-          onFocus={(e) => e.target.select()}
-          value={`${SUPABASE_URL.replace(/\/$/, "")}/functions/v1/sirvoy-webhook?token=${property.sirvoy_webhook_token}`}
-          className="inp mt-3 !bg-[color:var(--bg)] font-mono text-[11px]"
-        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <code className="break-all text-sm">sirvoy-webhook?token=••••••••</code>
+          <button
+            type="button"
+            className="btn-ghost min-h-11"
+            disabled={!property.sirvoy_webhook_token}
+            onClick={async () => {
+              const ok = await copyToClipboard(
+                SUPABASE_URL.replace(/\/$/, "") +
+                  "/functions/v1/sirvoy-webhook?token=" +
+                  encodeURIComponent(property.sirvoy_webhook_token),
+              );
+              setWebhookNotice(
+                ok
+                  ? "Länken har kopierats."
+                  : "Det gick inte att kopiera. Kontrollera webbläsarens behörigheter.",
+              );
+            }}
+          >
+            Kopiera hemlig länk
+          </button>
+        </div>
+        <p role="status" className="text-sm">
+          {webhookNotice}
+        </p>
       </section>
     </div>
   );

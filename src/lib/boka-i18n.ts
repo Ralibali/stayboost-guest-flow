@@ -25,6 +25,7 @@ export function detectLang(): Lang {
   } catch {
     /* privat läge */
   }
+  if (window.location?.hostname?.endsWith(".se")) return "sv";
   const nav = (navigator.language || "sv").slice(0, 2).toLowerCase();
   if (nav === "nb" || nav === "nn") return "no";
   return isLang(nav) ? nav : "sv";

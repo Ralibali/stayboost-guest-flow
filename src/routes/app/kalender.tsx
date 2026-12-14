@@ -1,3 +1,4 @@
+import { reviewCalendar } from "@/lib/ical-review";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -75,7 +76,7 @@ function CalendarPage() {
       );
       inFlight.current = request;
       try {
-        const data = await request;
+        const { visible: data } = await reviewCalendar(await request, propertyId);
         if (ticket === generation.current) {
           setBookings(data);
           setError("");

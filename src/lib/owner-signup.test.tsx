@@ -118,7 +118,11 @@ describe("owner signup and login", () => {
       password: "correct-horse-staple",
       options: {
         emailRedirectTo: `${window.location.origin}/app/onboarding`,
-        data: { terms_accepted_at: expect.any(String), terms_version: "2026-12-01" },
+        data: {
+          terms_accepted_at: expect.any(String),
+          terms_version: "2026-12-14",
+          property_name: "",
+        },
       },
     });
     await act(async () =>

@@ -548,7 +548,7 @@ export function MessageTemplateEditor({
       </div>
       {source && (
         <div className="mt-3 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-950">
-          <p className="font-semibold">Källa: Sirvoy · mall {template.source_template_id}</p>
+          <p className="font-semibold">Importerad meddelandemall</p>
           <p>
             {dirty
               ? "Ändringar i innehåll eller planering kräver ny granskning och stänger av mallen när du sparar."
@@ -565,10 +565,7 @@ export function MessageTemplateEditor({
               (Europe/Stockholm)
             </p>
           )}
-          <p>
-            Originalet finns kvar i källarkivet. Språkfältens innehåll är bevarat och behöver
-            bedömas var för sig.
-          </p>
+          <p>Vi har sparat originalet. Texten för varje språk behöver bedömas var för sig.</p>
           <details className="mt-2">
             <summary className="cursor-pointer font-semibold">Källans inställningar</summary>
             <dl className="mt-2 space-y-1">

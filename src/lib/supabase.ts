@@ -132,6 +132,8 @@ export type Booking = {
   property_id: string;
   unit_id: string | null;
   source: "manual" | "ical" | "direct" | "sirvoy" | "channex";
+  ical_missing_since?: string | null;
+  ical_missing_count?: number;
   external_id?: string | null;
   source_accommodation_record_id?: string | null;
   source_booking_record_id?: string | null;
@@ -218,6 +220,7 @@ export type IcalSource = {
   name: string;
   url: string;
   channel_type: IcalChannelType;
+  retired_at?: string | null;
   paused: boolean;
   last_synced_at: string | null;
   last_status: string | null;

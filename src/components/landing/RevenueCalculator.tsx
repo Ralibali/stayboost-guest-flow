@@ -83,9 +83,15 @@ export function RevenueCalculator() {
           <div className="sales-calculator-result" aria-live="polite" aria-atomic="true">
             <p>I ditt räkneexempel, per månad</p>
             <strong>
-              {kr(result.differenceBeforeOtherCosts)} <span>kr</span>
+              {kr(bookings === 0 ? 0 : result.differenceBeforeOtherCosts)} <span>kr</span>
             </strong>
-            <p>Skillnad före övriga kostnader</p>
+            <p>
+              {bookings === 0
+                ? "Undviken provision. Med abonnemang blir nettot −" +
+                  kr(result.monthlyFee) +
+                  " kr."
+                : "Skillnad före övriga kostnader"}
+            </p>
             <dl>
               <div>
                 <dt>Undviken kanalprovision</dt>
