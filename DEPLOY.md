@@ -270,8 +270,15 @@ Publika build-variabler:
 ```
 VITE_SUPABASE_URL=https://<PROJECT-REF>.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon key från Settings → API>
+VITE_SUPABASE_PUBLISHABLE_KEY=<samma anon key>
 VITE_PUBLIC_BOOKING_URL=<Cal.com-länk för "Boka 20 min med grundaren", valfri>
 ```
+
+`VITE_SUPABASE_PUBLISHABLE_KEY` ska ha samma värde som `VITE_SUPABASE_ANON_KEY`.
+Lovables genererade klient (`src/integrations/supabase/client.ts`) läser den
+varje gång sidan anropar en serverfunktion. Saknas den stoppas anropet i
+webbläsaren och siffrorna på startsidan uppdateras aldrig. Lovable Cloud sätter
+den själv; på andra värdar, till exempel med `Dockerfile`, måste ni sätta den.
 
 Server-hemligheter (SSR-funktionerna för nyhetsbrev/lead magnet och manuella
 SMS körs i frontend-hosten, **inte** i Supabase — sätt dessa i Lovable/hostens
