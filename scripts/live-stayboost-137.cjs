@@ -5,7 +5,9 @@ const amount=async el=>Number((await el.innerText()).replace(/\D/g,''));
 const base='https://stayboost.se';
 async function cookies(page){
   const btn=button(page,'Endast nödvändiga');
-  if(await btn.isVisible())await btn.click();
+  try{await btn.waitFor({state:'visible',timeout:3000})}catch{return}
+  await btn.click();
+  await btn.waitFor({state:'hidden'});
 }
 async function overflow(page){
   const [w,s]=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]);
@@ -19,6 +21,7 @@ async function sales(page){
   assert.match(await title.innerText(),/Låt gästerna boka direkt hos dig/);
   const widget=page.locator('.sales-booking-preview');
   await widget.waitFor();
+  await page.waitForLoadState('load');
   await cookies(page);
   await overflow(page);
   const select=widget.locator('select'), total=widget.locator('.sales-preview-total strong');
