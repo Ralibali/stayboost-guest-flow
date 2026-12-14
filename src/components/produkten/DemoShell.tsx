@@ -15,10 +15,10 @@ import {
   KeyRound,
   LayoutDashboard,
   ShieldCheck,
-  Sparkles,
   Sun,
   Users,
 } from "lucide-react";
+import { openConsentSettings } from "@/lib/statisticsConsent";
 import { DEMO_TRUST_LINE, demoHasMobileDock } from "@/components/produkten/demo-copy";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
@@ -166,8 +166,14 @@ export function DemoShell({ children }: { children: ReactNode }) {
             : "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]"
         }`}
       >
-        <Sparkles className="mr-1.5 inline-block" size={13} />
-        {DEMO_TRUST_LINE}
+        <p>{DEMO_TRUST_LINE}</p>
+        <button
+          type="button"
+          className="min-h-11 text-[color:var(--ink)] underline underline-offset-4"
+          onClick={openConsentSettings}
+        >
+          Cookieinställningar
+        </button>
       </footer>
     </div>
   );

@@ -38,7 +38,7 @@ export function openConsentSettings(): void {
   window.dispatchEvent(new Event(CONSENT_SETTINGS_EVENT));
 }
 
-/** The booking page has its own link to the settings, clear of its buttons. */
+/** These pages keep the settings in their footer, away from booking controls. */
 export function hasOwnConsentLink(pathname: string): boolean {
-  return /^\/boka\//.test(pathname);
+  return pathname === "/" || /^\/produkten(\/|$)/.test(pathname) || /^\/boka\//.test(pathname);
 }

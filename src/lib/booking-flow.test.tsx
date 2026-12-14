@@ -604,6 +604,7 @@ describe("the booking page's steps", () => {
     expect(formatRange("2027-06-30", "2027-07-02", LOCALES.sv)).toBe("30 juni – 2 juli");
     expect(formatKr(4485, LOCALES.sv)).toBe("4 485 kr");
     expect(hasOwnConsentLink("/boka/anlaggning-c96440")).toBe(true);
-    expect(hasOwnConsentLink("/")).toBe(false);
+    expect(hasOwnConsentLink("/")).toBe(true);
+    expect(hasOwnConsentLink("/cookies")).toBe(false);
   });
 });
