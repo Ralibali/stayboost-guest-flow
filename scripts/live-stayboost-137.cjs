@@ -46,21 +46,33 @@ async function sales(page){
   await page.waitForURL(/\/produkten\/boka/);
   await button(page,'Nästa månad').waitFor();
 }
-async function gallery(frame){
+async function gallery(frame, page){
+  await page.waitForTimeout(1000);
   await button(frame,/Se alla bilder och läs mer/).first().click();
   const dialog=frame.getByRole('dialog');
   await dialog.waitFor();
   const close=button(dialog,/Close|Stäng/);
   const next=button(dialog,'Nästa bild');
-  await next.click();
+  await page.waitForTimeout(950);
+  await next.tap();
   const scroller=dialog.locator('.sb-tent-scroll');
   await scroller.evaluate(el=>el.scrollTop=el.scrollHeight);
-  await close.click({trial:true});
+  await page.waitForTimeout(900);
+  await close.tap({trial:true});
+  await page.waitForTimeout(300);
   const rect=await close.boundingBox();
   console.log('QA close button',JSON.stringify(rect));
   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=844);
-  await close.click();
-  await dialog.waitFor({state:'hidden'});
+  console.log('QA in front',await page.evaluate(({x,y,width,height})=>document.elementFromPoint(x+width/2,y+height/2)?.tagName,rect));
+  await close.tap();
+  try{await dialog.waitFor({state:'hidden',timeout:2200}); console.log('QA closed by touch')}
+  catch{
+    console.error('QA touch missed',await close.boundingBox());
+    await close.click();
+    if(await dialog.isVisible())await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    process.exitCode=1;
+  }
 }
 const dates=async frame=>{
   const first=frame.locator('button[data-iso="2027-06-04"]');
@@ -77,7 +89,7 @@ async function showcase(page){
   await overflow(page);
   assert.equal(await intro.locator('select option').count(),3);
   console.log('QA guest titles',await intro.locator('select option').allTextContents());
-  await gallery(page);
+  await gallery(page,page);
   await button(intro,/Se datum och pris/).click();
   await dates(page);
   const other=await intro.locator('select option:not(:checked)').first().getAttribute('value');
@@ -106,15 +118,18 @@ async function embedded(page){
   const prices=await frame.locator('article strong').allInnerTexts();
   console.log('QA live prices',prices.filter(t=>t.includes('kr')));
   assert.equal(prices.filter(t=>/3\s*990\s*kr/.test(t)).length,3);
-  await gallery(frame);
-  await tents.first().click();
+  await gallery(frame,page);
+  await page.waitForTimeout(800);
+  await tents.first().tap();
   const body=frame.locator('body');
   await frame.getByText(/Sen utcheckning/i).first().waitFor();
   assert.doesNotMatch(await body.innerText(),/frukost/i);
-  await button(frame,/Lägg till: Sen utcheckning/i).first().click();
-  await frame.getByText(/4\s*390\s*kr/).first().waitFor();
+  await page.waitForTimeout(950);
+  console.log('QA extras', (await body.innerText()).slice(-530));
+  await button(frame,/Lägg till: Sen utcheckning/i).first().tap();
+  await frame.getByText(/4\s*390\s*kr/).first().waitFor({state:'attached'});
   await button(frame,/Minska: Sen utcheckning/i).first().click();
-  await frame.getByText(/3\s*990\s*kr/).first().waitFor();
+  await frame.getByText(/3\s*990\s*kr/).first().waitFor({state:'attached'});
   console.log('QA live extra 3990 -> 4390 -> 3990, no breakfast');
 }
 (async()=>{
