@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { supabase } from "./supabase";
+import { operationChecklistSchema, operationIssuesSchema } from "./operationWorkSchema";
 export const operationSchema = z.object({
   id: z.string().uuid(),
   booking_id: z.string().uuid(),
@@ -11,6 +12,9 @@ export const operationSchema = z.object({
   status: z.enum(["pending", "in_progress", "done"]),
   assigned_to: z.string(),
   revision: z.number().int(),
+  checklist: operationChecklistSchema.default([]),
+  checklist_template_revision: z.number().int().nullable().optional(),
+  issues: operationIssuesSchema.default([]),
   history: z.array(
     z.object({
       label: z.string(),

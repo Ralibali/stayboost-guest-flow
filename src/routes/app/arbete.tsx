@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useProperty, useSession } from "@/lib/supabase";
 import { localDay, operationsBoard, shiftDay, type StayOperation } from "@/lib/stayOperations";
 import { OperationCard } from "@/components/operations/OperationCard";
+import { useQuery } from "@tanstack/react-query";
+import { fetchOperationChecklist } from "@/lib/operationWork";
+import { OperationChecklistSettings } from "@/components/operations/OperationChecklistSettings";
 export const Route = createFileRoute("/app/arbete")({ component: OperationsPage });
 function OperationsPage() {
   const session = useSession(),
@@ -16,6 +19,11 @@ function OperationsPage() {
     [filter, setFilter] = useState("all");
   const generation = useRef(0);
   const propertyId = property?.id;
+  const checklist = useQuery({
+    queryKey: ["operation-checklist", session?.user.id, propertyId],
+    queryFn: () => fetchOperationChecklist(propertyId!),
+    enabled: !!propertyId,
+  });
   const load = useCallback(async () => {
     if (!propertyId) return;
     if (!from || !to || from > to) {
@@ -63,6 +71,21 @@ function OperationsPage() {
           Se vad som ska städas och levereras inför varje vistelse.
         </p>
       </header>
+      {checklist.isError && (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm">
+          Checklistan kunde inte hämtas.{" "}
+          <button className="underline" onClick={() => void checklist.refetch()}>
+            Försök igen
+          </button>
+        </p>
+      )}
+      {checklist.data?.available && (
+        <OperationChecklistSettings
+          key={property.id}
+          template={checklist.data.template}
+          onSaved={() => void checklist.refetch()}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex gap-2">
           {[
@@ -143,6 +166,8 @@ function OperationsPage() {
           <OperationCard
             key={task.id}
             task={task}
+            workToolsAvailable={checklist.data?.available === true}
+            templateAvailable={(checklist.data?.template.items.length ?? 0) > 0}
             onChange={(updated) =>
               setRows((current) => current.map((item) => (item.id === updated.id ? updated : item)))
             }
