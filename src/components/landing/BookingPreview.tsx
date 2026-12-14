@@ -6,9 +6,7 @@ import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analy
 import { BOOKING_UNITS } from "@/lib/booking-data";
 import { ADDONS } from "@/lib/demo-data";
 
-const EXTRAS = ADDONS.filter(
-  (addon) => addon.id === "sen-utcheckning" || addon.id === "fika",
-);
+const EXTRAS = ADDONS.filter((addon) => addon.id === "sen-utcheckning" || addon.id === "fika");
 
 /** Local, labelled example. Never submits a booking or payment. */
 export function BookingPreview() {

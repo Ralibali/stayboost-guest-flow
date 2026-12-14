@@ -358,7 +358,9 @@ it("mounts the real onboarding form and reloads the layout before routing to the
   for (const input of secrets) await enter(input, "");
   for (const value of ["", "21", "1.5"]) {
     await enter(capacity, value);
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
+      true,
+    );
     expect(mocks.rpc).not.toHaveBeenCalled();
   }
   await enter(capacity, "2");

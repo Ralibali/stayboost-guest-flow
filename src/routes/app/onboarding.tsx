@@ -95,8 +95,8 @@ function OnboardingPage() {
       </ol>
       <h1>Skapa din bokningssida</h1>
       <p className="mt-2 max-w-xl text-[15px] text-[color:var(--ink)]/75">
-        Börja med anläggningens namn och ett boende. Bilder, priser och lediga datum lägger du in
-        i nästa steg.
+        Börja med anläggningens namn och ett boende. Bilder, priser och lediga datum lägger du in i
+        nästa steg.
       </p>
 
       <div className="owner-welcome-grid">
@@ -186,7 +186,8 @@ function OnboardingPage() {
                                   i === index
                                     ? {
                                         ...x,
-                                        max_guests: e.target.value === "" ? "" : Number(e.target.value),
+                                        max_guests:
+                                          e.target.value === "" ? "" : Number(e.target.value),
                                       }
                                     : x,
                                 ),
@@ -199,7 +200,9 @@ function OnboardingPage() {
                       {units.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => setUnits((current) => current.filter((_, i) => i !== index))}
+                          onClick={() =>
+                            setUnits((current) => current.filter((_, i) => i !== index))
+                          }
                           className="mt-5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ink)]/40 hover:bg-red-50 hover:text-red-600"
                           aria-label={`Ta bort boende ${index + 1}`}
                         >
@@ -311,7 +314,10 @@ function OnboardingPage() {
             Du öppnar själv bokningssidan när priser, tillgänglighet och betalning är klara.
           </p>
           {error && (
-            <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">
+            <p
+              role="alert"
+              className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700"
+            >
               {error}
             </p>
           )}
@@ -339,7 +345,9 @@ function OnboardingPage() {
               </li>
             ))}
           </ul>
-          <p>Incheckning {form.checkin_time} · Utcheckning {form.checkout_time}</p>
+          <p>
+            Incheckning {form.checkin_time} · Utcheckning {form.checkout_time}
+          </p>
           <small>Din sida är pausad. Bara du ser förhandsvisningen.</small>
         </aside>
       </div>

@@ -167,9 +167,7 @@ function Hero() {
           <p className="sales-kicker">
             <span aria-hidden="true" /> För glamping, stugor och B&B
           </p>
-          <h1>
-            Låt gästerna boka direkt hos dig.
-          </h1>
+          <h1>Låt gästerna boka direkt hos dig.</h1>
           <p className="sales-hero-description">
             Med StayBoost får du en egen bokningssida för ditt boende. Dela länken på Instagram
             eller lägg kalendern på din hemsida. Gästen väljer datum, ser hela priset och betalar.

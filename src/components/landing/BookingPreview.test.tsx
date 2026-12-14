@@ -29,7 +29,9 @@ it("uses the chosen tent, nights and extras in the example and opens the demo", 
       nights.value = "3";
       nights.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    const check = [...el.querySelectorAll("label")].find((l) => l.textContent?.includes(extra.name))!;
+    const check = [...el.querySelectorAll("label")].find((l) =>
+      l.textContent?.includes(extra.name),
+    )!;
     await act(async () => check.querySelector("input")!.click());
     expect(total()).toBe((3 * unit.basePrice + extra.price).toLocaleString("sv-SE") + " kr");
     expect(el.querySelector("a")?.getAttribute("href")).toBe("/produkten/boka");
