@@ -10,6 +10,7 @@ import { CaseStudy } from "@/components/landing/CaseStudy";
 import { BookFounder } from "@/components/landing/BookFounder";
 import { RevenueCalculator } from "@/components/landing/RevenueCalculator";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
+import { openConsentSettings } from "@/lib/statisticsConsent";
 import { canonicalUrl } from "@/lib/site-url";
 import { getSoftwareApplicationSchema } from "@/lib/seo";
 import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
@@ -46,7 +47,6 @@ function Index() {
       <a href="#main-content" className="sales-skip-link">
         Till innehållet
       </a>
-      <div className="sales-announcement">Prova StayBoost i 30 dagar. Inget kort behövs.</div>
       <Header />
       <main id="main-content">
         <Hero />
@@ -168,18 +168,14 @@ function Hero() {
           <p className="sales-kicker">
             <span aria-hidden="true" /> För glamping, stugor och B&B
           </p>
-          <h1>
-            Ditt boende.
-            <br />
-            <em>Dina bokningar.</em>
-          </h1>
+          <h1>Låt gästerna boka direkt hos dig.</h1>
           <p className="sales-hero-description">
-            StayBoost är ett bokningssystem för dig som driver glamping, stugor eller B&B. Gästerna
-            kan boka på din hemsida, välja tillval och betala med kort.
+            Dela din bokningssida på Instagram eller lägg den på din hemsida. Gästen väljer datum
+            och tillval, ser hela priset och betalar direkt.
           </p>
           <SignupCta location="hero" />
           <a href="#pris" className="sales-hero-price">
-            Bokningssystem från {amountForPlan("booking", "month") / 100} kr/mån exkl. moms{" "}
+            Från {amountForPlan("booking", "month") / 100} kr/mån exkl. moms{" "}
             <ArrowDown size={14} aria-hidden="true" />
           </a>
         </div>
@@ -189,7 +185,8 @@ function Hero() {
       </div>
       <div className="sales-container sales-hero-footnote">
         <p>
-          Utvecklat utifrån vår egen vardag på <a href="#case-study">Bergs Slussar Glamping</a>.
+          Vi byggde StayBoost för våra tre tält på <a href="#case-study">Bergs Slussar Glamping</a>{" "}
+          vid Göta kanal.
         </p>
       </div>
     </section>
@@ -201,7 +198,7 @@ function ValueStrip() {
     <div className="sales-value-strip">
       <ul className="sales-container">
         {[
-          "Bokning på din hemsida",
+          "Egen bokningssida",
           "Dina priser och villkor",
           "Tillval i samma flöde",
           "Ingen app för gästen",
@@ -219,16 +216,16 @@ function ValueStrip() {
 function HowItWorks() {
   const steps = [
     {
-      title: "Lägg in ditt boende",
-      body: "Välj boenden, priser och regler. Anpassa bilder, färger, gästuppgifter och bokningsvillkor efter din verksamhet.",
+      title: "Namnge ditt första boende",
+      body: "Börja med ett rum, en stuga eller ett tält. Ange hur många som kan sova där och se hur det presenteras för gästen.",
     },
     {
-      title: "Gör bokningen till din",
-      body: "Lägg bokningsformuläret på din hemsida. Koppla betalning och välj vilka tillval gästerna ska kunna köpa.",
+      title: "Välj vad som går att boka",
+      body: "Lägg in egna bilder och priser, öppna rätt datum i kalendern och koppla betalningen. Bokningen är pausad medan du gör klart.",
     },
     {
-      title: "Kontrollera och öppna",
-      body: "Startguiden visar vad som återstår. Kontrollera tillgänglighet, betalning och gästinformation innan du tar emot bokningar.",
+      title: "Dela länken med gästerna",
+      body: "Gå igenom startkontrollen och öppna bokningen. Dela sidan med bilder och beskrivningar eller skicka gästen direkt till kalendern.",
     },
   ];
   return (
@@ -434,6 +431,9 @@ function Footer() {
           <Link to="/villkor">Användarvillkor</Link>
           <Link to="/integritetspolicy">Integritetspolicy</Link>
           <Link to="/cookies">Cookies</Link>
+          <button type="button" onClick={openConsentSettings}>
+            Cookieinställningar
+          </button>
           <Link to="/dpa">Personuppgiftsbiträdesavtal</Link>
           <a href="#boka-samtal">Boka en genomgång</a>
         </nav>

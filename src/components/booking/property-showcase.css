@@ -1,0 +1,81 @@
+.sb-showcase {
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.sb-showcase-nav,
+.sb-showcase-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.sb-showcase-nav {
+  justify-content: space-between;
+  margin: 0 4px 14px;
+}
+.sb-showcase-nav h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.sb-showcase-nav label {
+  max-width: 100%;
+  min-width: 0;
+}
+.sb-showcase-nav select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--booking-line);
+  border-radius: 12px;
+  background: white;
+  font-size: 16px;
+}
+.sb-showcase-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: white;
+  border: 1px solid var(--booking-line);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgb(8 9 7 / 6%);
+}
+.sb-showcase-lead .sb-tent-media { padding: 12px 12px 0; }
+.sb-showcase-lead .sb-tent-main { aspect-ratio: 16 / 10; }
+.sb-showcase-lead .sb-tent-thumbs button { aspect-ratio: 2 / 1; }
+.sb-showcase-text {
+  min-width: 0;
+  padding: clamp(16px, 3cqi, 36px);
+  align-self: center;
+}
+.sb-showcase-text h3 {
+  font: 500 clamp(26px, 4cqi, 43px)/1.08 "Fraunces", Georgia, serif;
+  letter-spacing: -.035em;
+}
+.sb-showcase-text p {
+  margin: 12px 0 0;
+  color: #53574e;
+  font-size: 15px;
+}
+.sb-showcase-text .sb-showcase-facts { font-weight: 600; color: var(--booking-accent); }
+.sb-showcase-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sb-showcase-actions { margin-top: 16px; }
+.sb-showcase-actions button:not(.sb-tent-select) {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 14px;
+}
+@container booking (min-width: 720px) {
+  .sb-showcase-lead.with-gallery {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .sb-showcase-lead .sb-tent-media { padding: 14px 0 14px 14px; }
+}
+@container booking (max-width: 480px) {
+  .sb-showcase-nav label, .sb-showcase-nav select { width: 100%; }
+  .sb-showcase-actions .sb-tent-select { flex: 1 0 auto; max-width: 100%; }
+}

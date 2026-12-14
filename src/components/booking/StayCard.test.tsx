@@ -68,6 +68,7 @@ it("opens the right photo, retains the quoted price and chooses once from detail
   await click(".sb-tent-thumbs button:nth-child(3)");
   expect(container.querySelector("img")?.alt).toBe("Vy 3");
   await click(".sb-tent-main");
+  expect(document.querySelector(".sb-tent-dialog > button:last-child")?.textContent).toBe("Stäng");
   const descriptionId = document.querySelector("[role=dialog]")?.getAttribute("aria-describedby");
   expect(document.getElementById(descriptionId ?? "")?.textContent).toBe(tent.description);
   expect(document.querySelector("[role=dialog] img")?.getAttribute("alt")).toBe("Vy 3");
