@@ -1,14 +1,20 @@
 import { useRef, useState } from "react";
 import { changeOperation, operationLabel, type StayOperation } from "@/lib/stayOperations";
+import { discardUnattachedOperationPhoto, uploadOperationIssuePhoto } from "@/lib/operationWork";
+import { OperationWorkDetails } from "./OperationWorkDetails";
 const input = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
 const button =
   "rounded-xl border border-black/15 px-3 py-2 text-sm font-semibold disabled:opacity-40";
 export function OperationCard({
   task,
   onChange,
+  workToolsAvailable = false,
+  templateAvailable = false,
 }: {
   task: StayOperation;
   onChange: (task: StayOperation) => void;
+  workToolsAvailable?: boolean;
+  templateAvailable?: boolean;
 }) {
   const [assigned, setAssigned] = useState(task.assigned_to),
     [due, setDue] = useState(task.due_date),
@@ -19,12 +25,21 @@ export function OperationCard({
   const lock = useRef(false);
   const stale = base !== task.revision,
     cancelled = task.booking?.status !== "confirmed";
-  const act = async (action: string, payload: Record<string, unknown>) => {
-    if (lock.current) return;
+  const act = async (
+    action: string,
+    payload: Record<string, unknown>,
+    photo?: File,
+  ): Promise<boolean> => {
+    if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     setError("");
+    let uploadedPath: string | null = null;
     try {
+      if (action === "issue" && photo) {
+        uploadedPath = await uploadOperationIssuePhoto(task, String(payload.issue_id), photo);
+        payload = { ...payload, photo_path: uploadedPath };
+      }
       const result = await changeOperation(task.id, base, action, payload);
       onChange({
         ...task,
@@ -34,9 +49,12 @@ export function OperationCard({
       setBase(result.revision);
       setAssigned(result.assigned_to);
       setDue(result.due_date);
-      setNote("");
+      if (action === "status" || action === "reset") setNote("");
+      return true;
     } catch (err) {
+      if (uploadedPath) await discardUnattachedOperationPhoto(uploadedPath);
       setError(err instanceof Error ? err.message : "Kunde inte spara");
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -181,7 +199,14 @@ export function OperationCard({
               ) : (
                 <button
                   className={`${button} bg-[#173c2b] text-white`}
-                  disabled={stale || !note.trim()}
+                  disabled={
+                    stale ||
+                    !note.trim() ||
+                    (task.kind === "cleaning" &&
+                      workToolsAvailable &&
+                      task.status === "in_progress" &&
+                      task.checklist.some((item) => !item.checked))
+                  }
                   onClick={() =>
                     void act("status", {
                       status: task.status === "pending" ? "in_progress" : "done",
@@ -199,6 +224,15 @@ export function OperationCard({
             </div>
           </fieldset>
         </details>
+      )}
+      {task.kind === "cleaning" && workToolsAvailable && (
+        <OperationWorkDetails
+          task={task}
+          busy={busy}
+          disabled={stale || cancelled || !!task.context_changed || task.status === "done"}
+          templateAvailable={templateAvailable}
+          perform={act}
+        />
       )}
       {error && (
         <p role="alert" className="text-sm text-red-700">
