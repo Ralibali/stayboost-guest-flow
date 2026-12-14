@@ -47,6 +47,7 @@ async function sales(page){
   await button(page,'Nästa månad').waitFor();
 }
 async function gallery(frame, page){
+  const mobile=page.viewportSize().width<600;
   await page.waitForTimeout(1000);
   await button(frame,/Se alla bilder och läs mer/).first().click();
   const dialog=frame.getByRole('dialog');
@@ -54,20 +55,20 @@ async function gallery(frame, page){
   const close=button(dialog,/Close|Stäng/);
   const next=button(dialog,'Nästa bild');
   await page.waitForTimeout(950);
-  await next.tap();
+  await next[mobile?'tap':'click']();
   const scroller=dialog.locator('.sb-tent-scroll');
   await scroller.evaluate(el=>el.scrollTop=el.scrollHeight);
   await page.waitForTimeout(900);
-  await close.tap({trial:true});
+  await close[mobile?'tap':'click']({trial:true});
   await page.waitForTimeout(300);
   const rect=await close.boundingBox();
   console.log('QA close button',JSON.stringify(rect));
   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=844);
   console.log('QA in front',await page.evaluate(({x,y,width,height})=>document.elementFromPoint(x+width/2,y+height/2)?.tagName,rect));
-  await close.tap();
-  try{await dialog.waitFor({state:'hidden',timeout:2200}); console.log('QA closed by touch')}
+  await close[mobile?'tap':'click']();
+  try{await dialog.waitFor({state:'hidden',timeout:2200}); console.log('QA closed by',mobile?'touch':'mouse')}
   catch{
-    console.error('QA touch missed',await close.boundingBox());
+    console.error('QA close missed',await close.boundingBox());
     await close.click();
     if(await dialog.isVisible())await page.keyboard.press('Escape');
     await dialog.waitFor({state:'hidden'});
@@ -120,13 +121,13 @@ async function embedded(page){
   assert.equal(prices.filter(t=>/3\s*990\s*kr/.test(t)).length,3);
   await gallery(frame,page);
   await page.waitForTimeout(800);
-  await tents.first().tap();
+  await tents.first().click();
   const body=frame.locator('body');
   await frame.getByText(/Sen utcheckning/i).first().waitFor();
   assert.doesNotMatch(await body.innerText(),/frukost/i);
   await page.waitForTimeout(950);
-  console.log('QA extras', (await body.innerText()).slice(-530));
-  await button(frame,/Lägg till: Sen utcheckning/i).first().tap();
+
+  await button(frame,/Lägg till: Sen utcheckning/i).first().click();
   await frame.getByText(/4\s*390\s*kr/).first().waitFor({state:'attached'});
   await button(frame,/Minska: Sen utcheckning/i).first().click();
   await frame.getByText(/3\s*990\s*kr/).first().waitFor({state:'attached'});
@@ -135,8 +136,9 @@ async function embedded(page){
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try {
-    for(const test of [sales,showcase,embedded]){
-      const page=await browser.newPage({locale:'sv-SE',timezoneId:'Europe/Stockholm',viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    for(const [test,mobile] of [[sales,true],[showcase,true],[embedded,true],[sales,false],[showcase,false],[embedded,false]]){
+      console.log('QA test',test.name,mobile?'mobile':'desktop');
+      const page=await browser.newPage({locale:'sv-SE',timezoneId:'Europe/Stockholm',viewport:{width:mobile?390:1440,height:844},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
       page.setDefaultTimeout(11000);
       await page.route(/stripe\.com\/|\/(create-booking|create-checkout|payment-action|stripe-checkout)(\/|$|\?)/i,r=>r.abort());
       try{await test(page);console.log('QA passed',test.name)}
