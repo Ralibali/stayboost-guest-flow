@@ -3,6 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
+  Bike,
+  Compass,
+  Coffee,
+  Clock,
   ArrowRight,
   Banknote,
   BedDouble,
@@ -55,6 +59,8 @@ export const Route = createFileRoute("/produkten/boka")({
 });
 
 const STEPS = ["Datum", "Boende", "Tillval", "Betalning", "Klart"];
+const DEMO_ICONS = { hyra: Bike, mat: Coffee, upplevelse: Compass, praktiskt: Clock };
+const DEMO_MONTHS_AHEAD = 12;
 const SAUNA_TIMES = ["16:00", "17:30", "19:00", "20:30"];
 
 type Cart = Record<string, number>;
@@ -190,22 +196,22 @@ function BookingFlow() {
   const stepHint =
     step === 0
       ? !checkIn
-        ? "Nästa steg: klicka på incheckningsdatum i kalendern"
+        ? "Välj ankomstdag"
         : !checkOut
-          ? "Nästa steg: klicka på utcheckningsdatum"
+          ? "Välj avresedag"
           : `${nights} ${nights === 1 ? "natt vald" : "nätter valda"}`
       : step === 1
-        ? "Välj ett boende ovan"
+        ? "Välj boende"
         : step === 3
           ? "Fyll i namn, mejl och mobilnummer"
-          : "Lägg till tillval — eller fortsätt direkt";
+          : "Välj tillval eller fortsätt direkt";
 
   const dateNextStep =
     nights > 0 && !Number.isFinite(lowest)
       ? "Inget tält är ledigt hela vistelsen för ert sällskap. Välj andra datum eller ändra antalet gäster."
       : !checkIn
-        ? "Klicka på ankomstdagen i kalendern. Därefter utcheckning — Fortsätt aktiveras när båda datumen är valda."
-        : "Klicka på utcheckningsdatum. Fortsätt aktiveras när vistelsen har både in- och utcheckning.";
+        ? "Välj först ankomst och sedan avresa i kalendern."
+        : "Välj avresa för att se priset för hela vistelsen.";
 
   return (
     <div
@@ -269,8 +275,9 @@ function BookingFlow() {
                       </span>
                     </div>
                     <button
-                      onClick={() => setMonthOffset((m) => Math.min(2, m + 1))}
+                      onClick={() => setMonthOffset((m) => Math.min(DEMO_MONTHS_AHEAD - 1, m + 1))}
                       className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[color:var(--line)] transition hover:bg-[color:var(--bg)]"
+                      disabled={monthOffset >= DEMO_MONTHS_AHEAD - 1}
                       aria-label="Nästa månad"
                     >
                       <ChevronRight size={17} />
@@ -354,7 +361,7 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 2 av 4"
                   title="Välj ditt boende"
-                  sub={`${nights} ${nights === 1 ? "natt" : "nätter"} · ${fmtDate(checkIn!)} – ${fmtDate(checkOut!)} · ${guests} gäster`}
+                  sub={`${nights} ${nights === 1 ? "natt" : "nätter"} · ${fmtDate(checkIn!)} – ${fmtDate(checkOut!)} · ${guests} ${guests === 1 ? "gäst" : "gäster"}`}
                 />
                 <div className="sb-tent-common mt-5">
                   <strong>Ingår i alla tält</strong>
@@ -425,12 +432,14 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 3 av 4"
                   title="Tillval till vistelsen"
-                  sub="Gör vistelsen komplett — frukost, upplevelser och smarta paket."
+                  sub="Här kan du prova hur gäster lägger till exempelvis fika eller sen utcheckning. Utbudet är ett exempel."
                 />
 
                 {/* Paket (bundles) */}
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {BUNDLES.map((b) => {
+                <div className="mt-6 grid gap-3">
+                  {BUNDLES.filter(
+                    (b) => !b.includes.some((item) => item.addonId === "frukost"),
+                  ).map((b) => {
                     const active = bundle?.id === b.id;
                     return (
                       <button
@@ -445,7 +454,7 @@ function BookingFlow() {
                         <span className="absolute right-3 top-3 rounded-full bg-[color:var(--success)] px-2 py-0.5 text-[11px] font-bold text-white">
                           Spara {fmtKr(b.compareAt - b.price)}
                         </span>
-                        <span className="text-2xl">{b.emoji}</span>
+                        <Compass size={22} aria-hidden="true" />
                         <h3 className="mt-2 font-sans text-[15px] font-bold">{b.name}</h3>
                         <p className="mt-1 line-clamp-3 text-[12px] leading-snug text-[color:var(--ink)]/60">
                           {b.tagline}
@@ -472,24 +481,22 @@ function BookingFlow() {
 
                 {/* Kategorifilter */}
                 {(() => {
-                  const activeAddons = getAddons().filter((a) => a.active);
+                  const activeAddons = getAddons().filter((a) => a.active && a.id !== "frukost");
                   const visible =
                     addonGroup === "alla"
                       ? activeAddons
                       : activeAddons.filter((a) => a.category === addonGroup);
                   const tabs = [
-                    { id: "alla" as const, label: "Alla", emoji: "✨" },
-                    { id: "mat" as const, label: ADDON_CATEGORY_LABELS.mat, emoji: "🧺" },
+                    { id: "alla" as const, label: "Alla" },
+                    { id: "mat" as const, label: ADDON_CATEGORY_LABELS.mat },
                     {
                       id: "upplevelse" as const,
                       label: ADDON_CATEGORY_LABELS.upplevelse,
-                      emoji: "🛶",
                     },
-                    { id: "hyra" as const, label: ADDON_CATEGORY_LABELS.hyra, emoji: "🚲" },
+                    { id: "hyra" as const, label: ADDON_CATEGORY_LABELS.hyra },
                     {
                       id: "praktiskt" as const,
                       label: ADDON_CATEGORY_LABELS.praktiskt,
-                      emoji: "🧸",
                     },
                   ];
                   return (
@@ -510,7 +517,6 @@ function BookingFlow() {
                                   : "bg-[color:var(--line)]/40 text-[color:var(--ink)]/60 hover:bg-[color:var(--line)]/70"
                               }`}
                             >
-                              <span>{g.emoji}</span>
                               {g.label}
                               <span
                                 className={
@@ -528,6 +534,7 @@ function BookingFlow() {
                       <div className="mt-4 space-y-3">
                         {visible.map((a) => {
                           const qty = cart[a.id] ?? 0;
+                          const ItemIcon = DEMO_ICONS[a.category];
                           const resource = RESOURCES.find((r) => r.addonId === a.id);
                           const stock =
                             resource && checkIn ? resourceLeft(resource.id, checkIn) : null;
@@ -539,7 +546,7 @@ function BookingFlow() {
                             >
                               <div className="flex items-center gap-4">
                                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color:var(--bg)] text-2xl">
-                                  {a.emoji}
+                                  <ItemIcon size={21} aria-hidden="true" />
                                 </span>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-baseline justify-between gap-2">
@@ -555,7 +562,7 @@ function BookingFlow() {
                                   </p>
                                   {a.partner && (
                                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[color:var(--brass)]/10 px-2 py-0.5 text-[10px] font-semibold text-[color:var(--brass)]">
-                                      🤝 {a.partner.name}
+                                      {a.partner.name}
                                     </span>
                                   )}
                                   {stock !== null && (
@@ -640,7 +647,7 @@ function BookingFlow() {
                   }`}
                 >
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[color:var(--forest)]/10 text-2xl">
-                    {REBOOKING_GUARANTEE.emoji}
+                    <ShieldCheck size={23} aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
@@ -674,7 +681,7 @@ function BookingFlow() {
                 <StepTitle
                   eyebrow="Steg 4 av 4"
                   title="Dina uppgifter"
-                  sub="Bekräftelsen landar direkt som mejl och SMS."
+                  sub="Använd påhittade uppgifter i demon. Ingen betalning görs och inga meddelanden skickas."
                 />
                 <div className="card-surface mt-6 space-y-4 p-6">
                   <Field icon={User} label="Fullständigt namn">
@@ -876,7 +883,7 @@ function BookingFlow() {
                     ))}
                     {giftDeduction > 0 && (
                       <div className="flex justify-between text-[color:var(--success)]">
-                        <span>🎁 Presentkort inlöst</span>
+                        <span>Presentkort inlöst</span>
                         <span className="font-semibold">−{fmtKr(giftDeduction)}</span>
                       </div>
                     )}
@@ -1013,7 +1020,7 @@ function BookingFlow() {
                 )}
                 {giftDeduction > 0 && (
                   <div className="flex justify-between text-[color:var(--success)]">
-                    <span>🎁 Presentkort</span>
+                    <span>Presentkort</span>
                     <span className="font-semibold">−{fmtKr(giftDeduction)}</span>
                   </div>
                 )}
