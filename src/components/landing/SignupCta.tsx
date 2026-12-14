@@ -59,7 +59,7 @@ export function SignupCta({
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
         <Link
-          to={location === "hero" ? "/produkten/boka" : "/produkten"}
+          to="/produkten"
           onClick={() =>
             trackCtaClicked({
               surface: ANALYTICS_SURFACES.LANDING,
@@ -73,7 +73,7 @@ export function SignupCta({
               : "sales-button-outline border-[color:var(--ink)]/20 text-[color:var(--ink)] hover:bg-[color:var(--ink)]/5"
           }`}
         >
-          {location === "hero" ? "Prova bokningen" : "Öppna produktdemon"}
+          Öppna produktdemon
         </Link>
       </div>
       <p className={`sales-signup-note mt-3 text-xs ${muted}`}>
