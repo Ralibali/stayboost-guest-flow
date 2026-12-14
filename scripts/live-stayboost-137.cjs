@@ -55,6 +55,7 @@ async function gallery(frame){
   await next.click();
   const scroller=dialog.locator('.sb-tent-scroll');
   await scroller.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await close.click({trial:true});
   const rect=await close.boundingBox();
   console.log('QA close button',JSON.stringify(rect));
   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=844);
@@ -62,10 +63,10 @@ async function gallery(frame){
   await dialog.waitFor({state:'hidden'});
 }
 const dates=async frame=>{
-  const first=button(frame,/4 juni,/i);
+  const first=frame.locator('button[data-iso="2027-06-04"]');
   for(let i=0;i<7&&!await first.isVisible();i++)await button(frame,'Nästa månad').click();
   await first.click();
-  await button(frame,/6 juni,/i).click();
+  await frame.locator('button[data-iso="2027-06-06"]').click();
   await frame.getByText(/2 nätter.*kr/i).first().waitFor();
 };
 async function showcase(page){
@@ -76,7 +77,7 @@ async function showcase(page){
   await overflow(page);
   assert.equal(await intro.locator('select option').count(),3);
   console.log('QA guest titles',await intro.locator('select option').allTextContents());
-  await gallery(intro);
+  await gallery(page);
   await button(intro,/Se datum och pris/).click();
   await dates(page);
   const other=await intro.locator('select option:not(:checked)').first().getAttribute('value');
@@ -104,17 +105,16 @@ async function embedded(page){
   assert.equal(await tents.count(),3);
   const prices=await frame.locator('article strong').allInnerTexts();
   console.log('QA live prices',prices.filter(t=>t.includes('kr')));
-  assert.equal(prices.filter(t=>/3\s*990 kr/.test(t)).length,3);
+  assert.equal(prices.filter(t=>/3\s*990\s*kr/.test(t)).length,3);
   await gallery(frame);
   await tents.first().click();
   const body=frame.locator('body');
   await frame.getByText(/Sen utcheckning/i).first().waitFor();
   assert.doesNotMatch(await body.innerText(),/frukost/i);
-  const addon=frame.getByText(/^Sen utcheckning$/i).first();
-  await addon.click();
-  await frame.getByText(/4\s*390 kr/).first().waitFor();
-  await addon.click();
-  await frame.getByText(/3\s*990 kr/).first().waitFor();
+  await button(frame,/Lägg till: Sen utcheckning/i).first().click();
+  await frame.getByText(/4\s*390\s*kr/).first().waitFor();
+  await button(frame,/Minska: Sen utcheckning/i).first().click();
+  await frame.getByText(/3\s*990\s*kr/).first().waitFor();
   console.log('QA live extra 3990 -> 4390 -> 3990, no breakfast');
 }
 (async()=>{
