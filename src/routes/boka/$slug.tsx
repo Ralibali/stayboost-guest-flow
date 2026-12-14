@@ -1,3 +1,5 @@
+import { PropertyShowcase } from "@/components/booking/PropertyShowcase";
+import { wantsPropertyPage } from "@/lib/property-page";
 import {
   bookingForm,
   readGuestFields,
@@ -196,6 +198,7 @@ function PublicBookingPage() {
   const [checkin, setCheckin] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<string | null>(null);
   const [party, setParty] = useState<BookingParty>({ adults: 2, childrenAges: [] });
+  const [propertyPage, setPropertyPage] = useState(false);
   const [preferredId, setPreferredId] = useState<string | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const unitIdRef = useRef<string | null>(null);
@@ -242,6 +245,7 @@ function PublicBookingPage() {
   const openedMonth = useRef(false);
 
   useEffect(() => {
+    setPropertyPage(wantsPropertyPage(window.location.search, window.parent !== window));
     setPreferredId(new URLSearchParams(window.location.search).get("unit"));
     setAddress({ street: "", postal: "", city: "", country: "" });
     setStep("dates");
@@ -1461,6 +1465,24 @@ function PublicBookingPage() {
       )}
 
       <main className={`mx-auto max-w-6xl px-2 sm:px-6 ${embedded ? "py-4" : "py-5 sm:py-8"}`}>
+        {propertyPage && !embedded && activeStep === "dates" && (
+          <PropertyShowcase
+            key={slug}
+            units={data.units}
+            lang={lang}
+            preference={preferredId}
+            onSearch={(preference, jump) => {
+              setPreferredId(preference);
+              setUnitId(null);
+              setFlowNotice(null);
+              if (!jump) return;
+              window.requestAnimationFrame(() => {
+                headingRef.current?.focus({ preventScroll: true });
+                document.getElementById("step-dates")?.scrollIntoView?.({ block: "start" });
+              });
+            }}
+          />
+        )}
         {!embedded ? <div className="mb-5 px-2 sm:px-0">{trust}</div> : null}
         <BookingProgress
           steps={steps.map((id) => ({

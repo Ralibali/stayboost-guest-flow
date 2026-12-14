@@ -271,6 +271,12 @@ function LaunchPage() {
           </Link>
         )}
       </section>
+      {!nextCheck && property.booking_enabled && (
+        <Link to="/app/installningar" hash="hemsida"
+          className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
+          Hämta länken till din bokningssida →
+        </Link>
+      )}
       <section className="card-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>

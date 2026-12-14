@@ -12,7 +12,7 @@ export const Route = createFileRoute("/app/onboarding")({
 type UnitDraft = {
   name: string;
   door_code: string;
-  max_guests: number;
+  max_guests: number | "";
   description: string;
 };
 
@@ -40,7 +40,10 @@ function OnboardingPage() {
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const valid = form.name.trim().length > 1 && units.every((u) => u.name.trim().length > 0);
+  const valid = form.name.trim().length > 1 && units.every((u) =>
+    u.name.trim().length > 0 && u.max_guests !== "" &&
+    Number.isInteger(u.max_guests) && u.max_guests >= 1 && u.max_guests <= 20,
+  );
 
   const submit = async () => {
     if (!supabase || !reload || !valid || submitting.current) return;
@@ -170,6 +173,8 @@ function OnboardingPage() {
                     <Field label="Max gäster *">
                       <input
                         type="number"
+                        inputMode="numeric"
+                        required
                         min={1}
                         max={20}
                         value={unit.max_guests}
@@ -179,10 +184,7 @@ function OnboardingPage() {
                               i === index
                                 ? {
                                     ...x,
-                                    max_guests: Math.min(
-                                      20,
-                                      Math.max(1, Number(e.target.value) || 1),
-                                    ),
+                                    max_guests: e.target.value === "" ? "" : Number(e.target.value),
                                   }
                                 : x,
                             ),
@@ -224,6 +226,8 @@ function OnboardingPage() {
                     </Field>
                     <Field label="Portkod">
                       <input
+                        type="password"
+                        autoComplete="off"
                         value={unit.door_code}
                         onChange={(e) =>
                           setUnits((current) =>
@@ -252,7 +256,7 @@ function OnboardingPage() {
                 <input value={form.wifi_name} onChange={set("wifi_name")} className="inp" />
               </Field>
               <Field label="Lösenord (wifi)">
-                <input value={form.wifi_password} onChange={set("wifi_password")} className="inp" />
+                <input type="password" autoComplete="off" value={form.wifi_password} onChange={set("wifi_password")} className="inp" />
               </Field>
             </div>
             <Field label="Vägbeskrivning">

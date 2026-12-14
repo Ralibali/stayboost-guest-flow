@@ -170,6 +170,51 @@ describe("the booking page's steps", () => {
     },
   );
 
+  it("shows host content on the shared page and uses the selected unit’s live quote", async () => {
+    const today = stockholmDay();
+    const previousUrl = window.location.href;
+    window.history.replaceState({}, "", "?view=stay&lang=sv");
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: "viken" });
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Viken", slug: "viken", contactEmail: null, bookingEnabled: true,
+        maxStay: 14, checkinTime: "15:00", checkoutTime: "11:00",
+        swishNumber: null, stripeAvailable: true, availableThrough: addIsoDays(today, 60),
+      },
+      units: [tent("a"), tent("b", { basePrice: 2100, imageUrl: "https://example.test/b.jpg" })],
+      addons: [],
+    });
+    try {
+      const Page = Route.options.component!;
+      await act(async () => root.render(<Page />));
+      const intro = container.querySelector(".sb-showcase")!;
+      expect(intro.querySelector("h3")?.textContent).toBe("Tält b");
+      expect(intro.querySelector("img")?.getAttribute("src")).toContain("b.jpg");
+      await act(async () => button("Se datum och pris · Tält b")!.click());
+      await act(async () => day(today).click());
+      await act(async () => day(addIsoDays(today, 1)).click());
+      const step = container.querySelector("#step-dates")!;
+      expect(step.textContent!.replace(/\s/g, " ")).toContain("2 100 kr");
+      await act(async () => {
+        const select = intro.querySelector("select")!;
+        select.value = "a";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(intro.querySelector("h3")?.textContent).toBe("Tält a");
+      expect(intro.querySelector("img")).toBeNull();
+      expect(step.textContent!.replace(/\s/g, " ")).toContain("1 000 kr");
+      await act(async () => button("Alla boenden")!.click());
+      expect(button("Visa lediga boenden")?.disabled).toBe(false);
+      await act(async () => button("Visa lediga boenden")!.click());
+      expect(container.querySelector(".sb-showcase")).toBeNull();
+      expect(button("Välj: Tält b")).toBeTruthy();
+    } finally {
+      fetchOffer.mockRestore();
+      params.mockRestore();
+      window.history.replaceState({}, "", previousUrl);
+    }
+  });
+
   it("picks dates in the calendar and leaves taken nights alone", async () => {
     const planner = createStayPlanner(
       [tent("a", { booked: [{ from: "2027-06-10", to: "2027-06-12" }] })],
