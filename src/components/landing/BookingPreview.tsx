@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, LockKeyhole } from "lucide-react";
+import { ArrowRight, Check, MapPin } from "lucide-react";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
 import { BOOKING_UNITS } from "@/lib/booking-data";
@@ -15,113 +15,136 @@ const serverReady = () => false;
 /** Local, labelled example. Never submits a booking or payment. */
 export function BookingPreview() {
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
-  const EXTRAS = previewExtras.filter((extra) => extra.active);
+  const availableExtras = previewExtras.filter((extra) => extra.active);
   const [unit, setUnit] = useState(BOOKING_UNITS[0]);
   const [nights, setNights] = useState(2);
   const [extras, setExtras] = useState<string[]>([]);
   const total =
     nights * unit.basePrice +
-    EXTRAS.reduce((sum, extra) => sum + (extras.includes(extra.id) ? extra.price : 0), 0);
+    availableExtras.reduce((sum, extra) => sum + (extras.includes(extra.id) ? extra.price : 0), 0);
+  const nightsText = nights === 1 ? "1 natt" : nights + " nätter";
+
   return (
-    <div className="sales-booking-preview" aria-label="Interaktivt bokningsexempel">
-      <div className="sales-preview-browser">
-        <span>
-          <LockKeyhole size={12} aria-hidden="true" /> Bergs Slussar Glamping
+    <section
+      id="bokningsexempel"
+      className="sales-booking-preview"
+      aria-label="Interaktivt bokningsexempel för Bergs Slussar Glamping"
+    >
+      <div className="preview-bar">
+        <span className="preview-url">
+          <MapPin size={14} aria-hidden="true" /> Bergs Slussar Glamping
         </span>
-        <span className="sales-example-label" role="status">{ready ? "Exempelpriser" : "Laddar val…"}</span>
+        <span className="preview-tag" role="status">{ready ? "Bokningsexempel" : "Laddar val…"}</span>
       </div>
-      <div className="sales-preview-photo">
+      <div className="preview-photo-wrap">
         <img src={unit.photo} alt={unit.name} width="640" height="400" fetchPriority="high" />
-        <div>
-          <strong>{unit.name}</strong>
-        </div>
+        <span className="preview-badge">{unit.name}</span>
+        <span className="preview-cap-badge">Upp till {unit.capacity} gäster</span>
       </div>
-      <div className="sales-unit-picker" role="group" aria-label="Prova ett annat tält">
-        {BOOKING_UNITS.map((tent) => (
-          <button
-            type="button"
-            key={tent.id}
-            disabled={!ready}
-            aria-pressed={unit.id === tent.id}
-            onClick={() => setUnit(tent)}
-          >
-            <img src={tent.photo} alt="" width="44" height="36" loading="lazy" />
-            {tent.name}
-          </button>
-        ))}
-      </div>
-      <div className="sales-preview-body">
-        <div className="sales-preview-stay">
-          <div>
-            <span>Upp till {unit.capacity} gäster</span>
-            <strong>
-              {unit.basePrice.toLocaleString("sv-SE")} kr <small>/ natt</small>
-            </strong>
+      <div className="preview-body">
+        <div className="mini-section">
+          <div className="mini-label-row">
+            <span className="mini-label">1. Välj tält</span>
+            <span className="mini-sub">{unit.bedDescription}</span>
           </div>
-          <label>
-            <span className="sr-only">Antal nätter i bokningsexemplet</span>
-            <select disabled={!ready} value={nights} onChange={(event) => setNights(Number(event.target.value))}>
-              {[1, 2, 3].map((value) => (
-                <option key={value} value={value}>
-                  {value} {value === 1 ? "natt" : "nätter"}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <details className="sales-extra-toggle">
-          <summary>Prova tillval{extras.length > 0 ? " (" + extras.length + ")" : ""}</summary>
-          <fieldset disabled={!ready} className="sales-preview-extras">
-            <legend className="sr-only">Välj tillval</legend>
-            {EXTRAS.map((extra) => (
-              <label key={extra.id} className={extras.includes(extra.id) ? "is-selected" : ""}>
-                <input
-                  type="checkbox"
-                  checked={extras.includes(extra.id)}
-                  onChange={(event) =>
-                    setExtras((current) =>
-                      event.target.checked
-                        ? [...current, extra.id]
-                        : current.filter((id) => id !== extra.id),
-                    )
-                  }
-                />
-                <span className="sales-preview-check" aria-hidden="true">
-                  {extras.includes(extra.id) && <Check size={13} />}
-                </span>
-                <span>
-                  <strong>{extra.name}</strong>
-                  <small>{extra.description}</small>
-                </span>
-                <b>+{extra.price} kr</b>
-              </label>
+          <div className="mini-tent-grid" role="group" aria-label="Välj tält">
+            {BOOKING_UNITS.map((tent) => (
+              <button
+                key={tent.id}
+                type="button"
+                disabled={!ready}
+                className="mini-tent-btn"
+                aria-pressed={unit.id === tent.id}
+                onClick={() => setUnit(tent)}
+              >
+                <span className="mini-tent-name">{tent.name}</span>
+                <span className="mini-tent-meta">{tent.basePrice.toLocaleString("sv-SE")} kr/natt</span>
+              </button>
             ))}
-          </fieldset>
-        </details>
-        <div className="sales-preview-total" aria-live="polite" aria-atomic="true">
-          <span>
-            Totalt i exemplet<small>Slutstädning ingår</small>
-          </span>
-          <strong>{total.toLocaleString("sv-SE")} kr</strong>
+          </div>
         </div>
-        <Link
-          to="/produkten/boka"
-          search={{ tent: unit.id, nights, ...(extras.length ? { extras: extras.join(",") } : {}) }}
-          className="sales-preview-cta"
-          onClick={() =>
-            trackCtaClicked({
-              surface: ANALYTICS_SURFACES.LANDING,
-              cta: ANALYTICS_CTAS.DEMO,
-              location: "hero_booking_preview",
-            })
-          }
-        >
-          Prova med egna datum <ArrowRight size={17} aria-hidden="true" />
-        </Link>
-        <p className="sales-preview-note">
-          Dina val följer med till demon. Priset beror på datum.
-        </p>
+        <div className="mini-section">
+          <div className="mini-label-row">
+            <span className="mini-label">2. Antal nätter</span>
+            <span className="mini-sub">Slutstädning ingår</span>
+          </div>
+          <div className="mini-nights-grid" role="group" aria-label="Antal nätter">
+            {[1, 2, 3].map((count) => (
+              <button
+                key={count}
+                type="button"
+                className="mini-night-btn"
+                disabled={!ready}
+                aria-pressed={nights === count}
+                onClick={() => setNights(count)}
+              >
+                {count} {count === 1 ? "natt" : "nätter"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {availableExtras.length > 0 && (
+          <div className="mini-section">
+            <div className="mini-label-row">
+              <span className="mini-label">3. Tillval</span>
+              <span className="mini-sub">Valfritt</span>
+            </div>
+            <div className="mini-addons-row" role="group" aria-label="Tillval">
+              {availableExtras.map((extra) => {
+                const chosen = extras.includes(extra.id);
+                return (
+                  <button
+                    key={extra.id}
+                    type="button"
+                    className="mini-addon-btn"
+                    aria-pressed={chosen}
+                    disabled={!ready}
+                    onClick={() => setExtras((current) =>
+                      current.includes(extra.id)
+                        ? current.filter((id) => id !== extra.id)
+                        : [...current, extra.id],
+                    )}
+                  >
+                    <span>{extra.name}</span>
+                    <span className="mini-addon-price">+{extra.price} kr</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div className="preview-summary-box">
+          <div className="preview-price-row" aria-live="polite" aria-atomic="true">
+            <div>
+              <span className="preview-price-label">Exempelpris</span>
+              <p className="preview-price-detail">
+                {unit.name} · {nightsText}{extras.length > 0 ? " · " + extras.length + " tillval" : ""}
+              </p>
+            </div>
+            <strong className="preview-price-amount">{total.toLocaleString("sv-SE")} kr</strong>
+          </div>
+          <Link
+            to="/produkten/boka"
+            search={{ tent: unit.id, nights, ...(extras.length ? { extras: extras.join(",") } : {}) }}
+            className="sales-preview-cta"
+            onClick={() =>
+              trackCtaClicked({
+                surface: ANALYTICS_SURFACES.LANDING,
+                cta: ANALYTICS_CTAS.DEMO,
+                location: "hero_booking_preview",
+              })
+            }
+          >
+            Prova med egna datum i demon <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+          <div className="preview-disclaimer">
+            <span className="preview-disclaimer-note">
+              <Check size={15} aria-hidden="true" /> Dina val följer med till demon
+            </span>
+            <span>Inget bokas eller debiteras</span>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
