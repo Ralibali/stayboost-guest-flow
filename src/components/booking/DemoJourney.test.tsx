@@ -73,12 +73,15 @@ it("carries the public example into the demo, reprices the chosen stay and lets 
   document.body.append(container);
   const root = createRoot(container);
   const search = vi.spyOn(Route, "useSearch").mockReturnValue({
-    tent: "lugnetsyta", nights: 2, extras: "sen-utcheckning",
+    tent: "lugnetsyta",
+    nights: 2,
+    extras: "sen-utcheckning",
   });
   const Demo = Route.options.component as ComponentType;
   const click = async (label: string) => {
-    const button = [...container.querySelectorAll("button")].find((item) =>
-      item.textContent?.trim().startsWith(label) || item.getAttribute("aria-label") === label,
+    const button = [...container.querySelectorAll("button")].find(
+      (item) =>
+        item.textContent?.trim().startsWith(label) || item.getAttribute("aria-label") === label,
     );
     expect(button?.disabled).toBe(false);
     await act(async () => button!.click());
@@ -90,12 +93,23 @@ it("carries the public example into the demo, reprices the chosen stay and lets 
     for (let i = 0; i < 6; i++) await click("Nästa månad");
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth() + 6, 4);
-    await click(start.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
-      ", från " + minAvailablePrice(start, 2)!.toLocaleString("sv-SE") + " kr");
+    await click(
+      start.toLocaleDateString("sv-SE", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }) +
+        ", från " +
+        minAvailablePrice(start, 2)!.toLocaleString("sv-SE") +
+        " kr",
+    );
     await click("Välj avresa");
     const offer = demoOffers(start, 2, 2).find((o) => o.unit.id === "lugnetsyta")!;
     expect(offer.total).not.toBeNull();
-    expect(text()).toContain(fmtKr(offer.total! + getAddonById("sen-utcheckning")!.price).replace(/\s+/g, " "));
+    expect(text()).toContain(
+      fmtKr(offer.total! + getAddonById("sen-utcheckning")!.price).replace(/\s+/g, " "),
+    );
     await click("Öka");
     expect(text()).toContain("Lugnets yta har plats för högst 2 gäster");
     expect(text()).toContain("Från");

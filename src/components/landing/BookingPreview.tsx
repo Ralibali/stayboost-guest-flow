@@ -34,7 +34,9 @@ export function BookingPreview() {
         <span className="preview-url">
           <MapPin size={14} aria-hidden="true" /> Bergs Slussar Glamping
         </span>
-        <span className="preview-tag" role="status">{ready ? "Bokningsexempel" : "Laddar val…"}</span>
+        <span className="preview-tag" role="status">
+          {ready ? "Bokningsexempel" : "Laddar val…"}
+        </span>
       </div>
       <div className="preview-photo-wrap">
         <img src={unit.photo} alt={unit.name} width="640" height="400" fetchPriority="high" />
@@ -58,7 +60,9 @@ export function BookingPreview() {
                 onClick={() => setUnit(tent)}
               >
                 <span className="mini-tent-name">{tent.name}</span>
-                <span className="mini-tent-meta">{tent.basePrice.toLocaleString("sv-SE")} kr/natt</span>
+                <span className="mini-tent-meta">
+                  {tent.basePrice.toLocaleString("sv-SE")} kr/natt
+                </span>
               </button>
             ))}
           </div>
@@ -99,11 +103,13 @@ export function BookingPreview() {
                     className="mini-addon-btn"
                     aria-pressed={chosen}
                     disabled={!ready}
-                    onClick={() => setExtras((current) =>
-                      current.includes(extra.id)
-                        ? current.filter((id) => id !== extra.id)
-                        : [...current, extra.id],
-                    )}
+                    onClick={() =>
+                      setExtras((current) =>
+                        current.includes(extra.id)
+                          ? current.filter((id) => id !== extra.id)
+                          : [...current, extra.id],
+                      )
+                    }
                   >
                     <span>{extra.name}</span>
                     <span className="mini-addon-price">+{extra.price} kr</span>
@@ -118,14 +124,19 @@ export function BookingPreview() {
             <div>
               <span className="preview-price-label">Exempelpris</span>
               <p className="preview-price-detail">
-                {unit.name} · {nightsText}{extras.length > 0 ? " · " + extras.length + " tillval" : ""}
+                {unit.name} · {nightsText}
+                {extras.length > 0 ? " · " + extras.length + " tillval" : ""}
               </p>
             </div>
             <strong className="preview-price-amount">{total.toLocaleString("sv-SE")} kr</strong>
           </div>
           <Link
             to="/produkten/boka"
-            search={{ tent: unit.id, nights, ...(extras.length ? { extras: extras.join(",") } : {}) }}
+            search={{
+              tent: unit.id,
+              nights,
+              ...(extras.length ? { extras: extras.join(",") } : {}),
+            }}
             className="sales-preview-cta"
             onClick={() =>
               trackCtaClicked({

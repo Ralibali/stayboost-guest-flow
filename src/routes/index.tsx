@@ -169,8 +169,8 @@ function Hero() {
           </p>
           <h1>Låt gästerna boka direkt hos dig.</h1>
           <p className="sales-hero-description">
-            Dela din bokningssida på Instagram eller lägg den på din hemsida.
-            Gästen väljer datum och tillval, ser hela priset och betalar direkt.
+            Dela din bokningssida på Instagram eller lägg den på din hemsida. Gästen väljer datum
+            och tillval, ser hela priset och betalar direkt.
           </p>
           <SignupCta location="hero" />
           <a href="#pris" className="sales-hero-price">
@@ -184,7 +184,8 @@ function Hero() {
       </div>
       <div className="sales-container sales-hero-footnote">
         <p>
-          Vi byggde StayBoost för våra tre tält på <a href="#case-study">Bergs Slussar Glamping</a> vid Göta kanal.
+          Vi byggde StayBoost för våra tre tält på <a href="#case-study">Bergs Slussar Glamping</a>{" "}
+          vid Göta kanal.
         </p>
       </div>
     </section>

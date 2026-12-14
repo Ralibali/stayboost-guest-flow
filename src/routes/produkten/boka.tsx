@@ -106,13 +106,10 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
   const selected = offers.find((o) => o.unit.id === unitId && o.total !== null);
   const unit = selected?.unit ?? null;
   const lowest = Math.min(...offers.flatMap((o) => (o.total === null ? [] : [o.total])));
-  const candidateEnd = checkIn && !checkOut && preferred && preview.nights
-    ? addDays(checkIn, preview.nights)
-    : null;
+  const candidateEnd =
+    checkIn && !checkOut && preferred && preview.nights ? addDays(checkIn, preview.nights) : null;
   const suggestedEnd =
-    candidateEnd && candidateEnd < addMonths(today, DEMO_MONTHS_AHEAD + 1)
-      ? candidateEnd
-      : null;
+    candidateEnd && candidateEnd < addMonths(today, DEMO_MONTHS_AHEAD + 1) ? candidateEnd : null;
   const preferredOffer = offers.find((offer) => offer.unit.id === unitId);
   const top = useRef<HTMLDivElement>(null);
   const lastStep = useRef(step);
@@ -137,8 +134,7 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
     cartItems.reduce((s, r) => s + r.addon.price * r.qty, 0) +
     (bundle?.price ?? 0) +
     (rebooking ? REBOOKING_GUARANTEE.price : 0);
-  const estimate =
-    !unit && Number.isFinite(lowest) ? "Från " + fmtKr(lowest + addonsTotal) : null;
+  const estimate = !unit && Number.isFinite(lowest) ? "Från " + fmtKr(lowest + addonsTotal) : null;
   const discount = promoApplied ? Math.round((lodging + CLEANING_FEE) * promoApplied) : 0;
   const subtotal = unit && nights > 0 ? lodging + CLEANING_FEE + addonsTotal - discount : 0;
   const giftDeduction = Math.min(giftApplied, subtotal);
@@ -291,10 +287,15 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                       </button>
                     </div>
                     <p className="leading-relaxed">
-                      {BOOKING_UNITS.find((u) => u.id === unitId)?.name ?? preferred.name} · {nights || preview.nights}{" "}
+                      {BOOKING_UNITS.find((u) => u.id === unitId)?.name ?? preferred.name} ·{" "}
+                      {nights || preview.nights}{" "}
                       {(nights || preview.nights) === 1 ? "natt" : "nätter"}
                       {cartItems.map(({ addon, qty }) => (
-                        <span key={addon.id}> · {addon.name}{qty > 1 ? " × " + qty : ""}</span>
+                        <span key={addon.id}>
+                          {" "}
+                          · {addon.name}
+                          {qty > 1 ? " × " + qty : ""}
+                        </span>
                       ))}
                     </p>
                     {suggestedEnd && (
@@ -310,8 +311,13 @@ function BookingFlow({ preview }: { preview: ReturnType<typeof parsePreviewSearc
                       <p role="status" className="mt-2 font-medium">
                         {preferredOffer.fits
                           ? preferredOffer.unit.name + " är inte ledigt hela vistelsen."
-                          : preferredOffer.unit.name + " har plats för högst " + preferredOffer.unit.capacity + " gäster."}
-                        {Number.isFinite(lowest) ? " Du kan välja ett annat tält i nästa steg." : ""}
+                          : preferredOffer.unit.name +
+                            " har plats för högst " +
+                            preferredOffer.unit.capacity +
+                            " gäster."}
+                        {Number.isFinite(lowest)
+                          ? " Du kan välja ett annat tält i nästa steg."
+                          : ""}
                       </p>
                     )}
                   </div>

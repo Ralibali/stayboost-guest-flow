@@ -53,12 +53,23 @@ export function MonthGrid({
               key={dateKey(d)}
               aria-pressed={Boolean(isStart || isEnd)}
               aria-label={[
-                d.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+                d.toLocaleDateString("sv-SE", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                }),
                 isStart ? "ankomst" : isEnd ? "avresa" : "",
-                past ? "" : full
-                  ? checkIn && !checkOut && d > checkIn ? "endast avresa" : "fullbokat"
-                  : "från " + price!.toLocaleString("sv-SE") + " kr",
-              ].filter(Boolean).join(", ")}
+                past
+                  ? ""
+                  : full
+                    ? checkIn && !checkOut && d > checkIn
+                      ? "endast avresa"
+                      : "fullbokat"
+                    : "från " + price!.toLocaleString("sv-SE") + " kr",
+              ]
+                .filter(Boolean)
+                .join(", ")}
               disabled={past || (full && !(checkIn && !checkOut && d > checkIn))}
               onClick={() => onPick(d)}
               className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl px-0.5 py-1 transition ${

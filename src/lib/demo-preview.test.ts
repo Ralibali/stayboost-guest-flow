@@ -8,7 +8,10 @@ describe("public booking example", () => {
     }
     expect(parsePreviewSearch({ tent: "__proto__", nights: 1, extras: "fika" })).toEqual({});
     expect(parsePreviewSearch({})).toEqual({});
-    expect(parsePreviewSearch({ tent: "sjobris", nights: "2" })).toEqual({ tent: "sjobris", nights: 2 });
+    expect(parsePreviewSearch({ tent: "sjobris", nights: "2" })).toEqual({
+      tent: "sjobris",
+      nights: 2,
+    });
   });
   it("drops arbitrary query values and keeps each permitted choice once", () => {
     const search = parsePreviewSearch({

@@ -11,9 +11,10 @@ type PreviewSearch = { tent?: string; nights?: number; extras?: string };
 
 export function parsePreviewSearch(input: Record<string, unknown>): PreviewSearch {
   const tent = BOOKING_UNITS.find((unit) => unit.id === input.tent);
-  const nights = typeof input.nights === "string" && /^[123]$/.test(input.nights)
-    ? Number(input.nights)
-    : input.nights;
+  const nights =
+    typeof input.nights === "string" && /^[123]$/.test(input.nights)
+      ? Number(input.nights)
+      : input.nights;
   if (!tent || (nights !== 1 && nights !== 2 && nights !== 3)) return {};
   const ids = typeof input.extras === "string" ? input.extras.split(",") : [];
   const extras = previewExtras.filter((item) => ids.includes(item.id)).map((item) => item.id);

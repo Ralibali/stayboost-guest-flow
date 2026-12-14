@@ -49,7 +49,9 @@ it("changes language, keeps embed links direct and reports copy failure without 
 
 it("shares only a published guest link in the chosen language and handles cancellation", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const share = vi.fn().mockRejectedValueOnce(new DOMException("Cancel", "AbortError"))
+  const share = vi
+    .fn()
+    .mockRejectedValueOnce(new DOMException("Cancel", "AbortError"))
     .mockRejectedValueOnce(new Error("Sharing blocked"));
   const previous = Object.getOwnPropertyDescriptor(navigator, "share");
   Object.defineProperty(navigator, "share", { configurable: true, value: share });
@@ -58,20 +60,29 @@ it("shares only a published guest link in the chosen language and handles cancel
   const pick = async (index: number, value: string) => {
     const field = el.querySelectorAll("select")[index];
     field.value = value;
-    await act(async () => { field.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => {
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   };
-  const button = () => [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Dela länk"));
+  const button = () =>
+    [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Dela länk"));
   try {
     await act(async () => root.render(<PropertyLinks name="Viken" slug="viken" enabled={false} />));
     expect(button()).toBeUndefined();
     await act(async () => root.render(<PropertyLinks name="Viken" slug="viken" enabled />));
     await pick(1, "de");
     await act(async () => button()!.click());
-    expect(share).toHaveBeenCalledWith({ title: "Viken", url: "https://stayboost.se/boka/viken?lang=de&view=stay" });
+    expect(share).toHaveBeenCalledWith({
+      title: "Viken",
+      url: "https://stayboost.se/boka/viken?lang=de&view=stay",
+    });
     expect(el.textContent).not.toContain("Det gick inte att dela");
     await pick(0, "calendar");
     await act(async () => button()!.click());
-    expect(share).toHaveBeenLastCalledWith({ title: "Viken", url: "https://stayboost.se/boka/viken?lang=de" });
+    expect(share).toHaveBeenLastCalledWith({
+      title: "Viken",
+      url: "https://stayboost.se/boka/viken?lang=de",
+    });
     expect(el.textContent).toContain("Kopiera länken i stället");
     await pick(0, "embed");
     expect(button()).toBeUndefined();
