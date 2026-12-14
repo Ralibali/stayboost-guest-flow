@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { supabase, type Unit } from "@/lib/supabase";
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
+import { IMAGE_UPLOAD_ACCEPT, imageUploadExtension } from "@/lib/image-uploads";
 import { saveUnitContentDraft, unitContentSnapshot } from "@/lib/unit-content-save";
 import {
   CONTENT_LANGUAGES,
@@ -21,12 +22,6 @@ const languageNames: Record<ContentLanguage, string> = {
   de: "Tyska",
   da: "Danska",
   no: "Norska",
-};
-const extensions: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
 };
 
 export function UnitContentEditor({ unit, onSaved }: { unit: Unit; onSaved: () => void }) {
@@ -66,7 +61,7 @@ export function UnitContentEditor({ unit, onSaved }: { unit: Unit; onSaved: () =
       setError("Galleriet får innehålla högst 100 bilder.");
       return;
     }
-    if (files.some((file) => !extensions[file.type] || file.size > 6 * 1024 * 1024)) {
+    if (files.some((file) => !imageUploadExtension(file))) {
       setError("Välj JPG, PNG, WebP eller AVIF. Varje bild får vara högst 6 MB.");
       return;
     }
@@ -74,7 +69,7 @@ export function UnitContentEditor({ unit, onSaved }: { unit: Unit; onSaved: () =
     try {
       for (const file of files) {
         const id = crypto.randomUUID();
-        const path = `${unit.property_id}/${unit.id}/${id}.${extensions[file.type]}`;
+        const path = `${unit.property_id}/${unit.id}/${id}.${imageUploadExtension(file)}`;
         const { error: uploadError } = await supabase.storage
           .from("unit-images")
           .upload(path, file, { cacheControl: "31536000", upsert: false });
@@ -245,7 +240,7 @@ export function UnitContentEditor({ unit, onSaved }: { unit: Unit; onSaved: () =
         <input
           ref={input}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif"
+          accept={IMAGE_UPLOAD_ACCEPT}
           multiple
           hidden
           onChange={(event) => {
