@@ -1,0 +1,18 @@
+name: Check StayBoost 141 in production
+on:
+  push:
+    branches: ['qa/stayboost-141-live-bf8a251']
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check public prices, gallery and guest views without booking
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.58.2
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/live-stayboost-141.cjs
