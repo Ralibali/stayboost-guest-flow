@@ -190,15 +190,31 @@
 }
 .sb-tent-dialog {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
   overflow-wrap: anywhere;
 }
+.sb-tent-dialog > h2 {
+  overflow-y: auto;
+  max-height: min(112px, 22dvh);
+}
+.sb-tent-scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+}
+/* Keep both controls clear of the host's fixed header and mobile booking bar. */
+html[data-sb-embed="goglamping"] .sb-tent-dialog {
+  max-height: max(220px, calc(var(--sb-vp-height, 100dvh) - 168px));
+}
 .sb-dialog-book {
-  position: sticky;
-  bottom: -16px;
-  z-index: 1;
   background: white;
   border-top: 1px solid #e8e5d9;
-  padding: 12px 0;
+  padding: 12px 16px;
 }
 .sb-tent-dialog > button:last-child {
   min-height: 44px;
@@ -228,11 +244,6 @@
   }
   .sb-tent-select {
     padding: 10px 14px;
-  }
-}
-@media (min-width: 640px) {
-  .sb-dialog-book {
-    bottom: -24px;
   }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {

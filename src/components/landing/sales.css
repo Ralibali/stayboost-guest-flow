@@ -1,21 +1,18 @@
-/* StayBoost sales design, translated from Juice generation
-   gen_tybyLmbz020AOvBj4sWYJcjU: white/stone surfaces, lime actions,
-   editorial type, hairline dividers and dark product frames.
-   Keep the project's self-hosted Fraunces and Inter font files. */
+/* StayBoost — Juice gen_-fCCv8bjeE0y2J72Rs_zkv1k. Use the existing self-hosted fonts. */
 .sales-page {
   --sales-white: #ffffff;
-  --sales-stone: #f2f2ef;
-  --sales-ink: #191d19;
-  --sales-muted: #656765;
-  --sales-line: #dddddd;
-  --sales-lime: #d7ff00;
+  --sales-stone: #f9f8f4;
+  --sales-ink: #111111;
+  --sales-muted: #65675e;
+  --sales-line: #e8e5d9;
+  --sales-lime: #ffe36e;
   --sales-shell: #171a17;
   --bg: #ffffff;
-  --ink: #191d19;
-  --forest: #191d19;
-  --brass: #596700;
-  --line: #dddddd;
-  --card: #f2f2ef;
+  --ink: #111111;
+  --forest: #111111;
+  --brass: #17432a;
+  --line: #e8e5d9;
+  --card: #f9f8f4;
   background: var(--sales-white);
   color: var(--sales-ink);
   font-size: 16px;
@@ -32,7 +29,7 @@
 }
 
 .sales-page :is(a, button, input, select, summary, [tabindex]):focus-visible {
-  outline: 3px solid #596700;
+  outline: 3px solid #17432a;
   outline-offset: 4px;
 }
 
@@ -56,25 +53,6 @@
 
 .sales-skip-link:focus {
   transform: none;
-}
-
-.sales-announcement {
-  display: flex;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 20px;
-  background: var(--sales-lime);
-  color: var(--sales-ink);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.sales-announcement a {
-  text-decoration: underline;
 }
 
 .sales-header {
@@ -123,9 +101,9 @@
   justify-content: center;
   gap: 10px;
   padding: 13px 22px;
-  border: 1px solid var(--sales-ink, #191d19);
+  border: 1px solid var(--sales-ink, #111111);
   border-radius: 30px;
-  background: var(--sales-ink, #191d19);
+  background: var(--sales-ink, #111111);
   color: white;
   font-size: 14px;
   font-weight: 500;
@@ -155,29 +133,29 @@
 }
 
 .sales-button-lime {
-  border-color: var(--sales-lime, #d7ff00);
-  background: var(--sales-lime, #d7ff00);
-  color: #191d19;
+  border-color: var(--sales-lime, #ffe36e);
+  background: var(--sales-lime, #ffe36e);
+  color: #111111;
 }
 
 .sales-button-lime:hover {
-  border-color: #cbe900;
-  background: #cbe900;
-  color: #191d19;
+  border-color: #ffdf61;
+  background: #ffdf61;
+  color: #111111;
 }
 
 .sales-button-outline,
 .sales-button-ghost {
   border-color: #b8bcb5;
   background: transparent;
-  color: #191d19;
+  color: #111111;
 }
 
 .sales-button-outline:hover,
 .sales-button-ghost:hover {
   border-color: #333333;
-  background: #f2f2ef;
-  color: #191d19;
+  background: #f9f8f4;
+  color: #111111;
 }
 
 .sales-mobile-menu {
@@ -214,7 +192,7 @@
   border: 1px solid var(--sales-line);
   border-radius: 16px;
   background: white;
-  box-shadow: 0 16px 40px #191d191a;
+  box-shadow: 0 16px 40px #1111111a;
 }
 
 .sales-header .sales-mobile-menu nav a {
@@ -241,7 +219,7 @@
 }
 
 .sales-hero {
-  background: white;
+  background: #fcf9eb;
   color: var(--sales-ink);
 }
 
@@ -249,7 +227,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 56px;
-  padding-block: 84px 40px;
+  padding-block: 56px 40px;
 }
 
 .sales-hero-copy {
@@ -269,24 +247,23 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #596700;
+  background: #17432a;
 }
 
 .sales-hero h1 {
-  margin-block: 22px 24px;
-  color: var(--sales-ink);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(52px, 5.25vw, 72px);
-  font-weight: 400;
-  letter-spacing: -0.045em;
-  line-height: 1.09;
+  margin-block: 18px 20px;
+  color: #080907;
+  font-family: "Inter", sans-serif;
+  font-size: clamp(48px, 5.25vw, 68px);
+  font-weight: 700;
+  letter-spacing: -.052em;
+  line-height: 1.06;
+  text-wrap: balance;
 }
-
-.sales-hero h1 em {
-  color: var(--sales-ink);
-  font-style: normal;
-  font-weight: 400;
-}
+.sales-hero .sales-button, .sales-header .sales-button { border-radius: 13px; }
+.sales-hero .sales-kicker { text-transform: none; font-size: 14px; letter-spacing: 0; }
+.sales-hero .sales-signup-note { font-size: 13px; }
+.sales-hero .sales-hero-price { font-size: 14px; font-weight: 600; }
 
 .sales-hero-description {
   max-width: 575px;
@@ -327,8 +304,8 @@
 }
 
 .sales-hero .sales-signup > div > .sales-button:first-child:hover {
-  border-color: #cbe900;
-  background: #cbe900;
+  border-color: #ffdf61;
+  background: #ffdf61;
 }
 
 .sales-hero .sales-signup-note,
@@ -357,13 +334,6 @@
   text-decoration: underline;
 }
 
-.sales-hero-stage {
-  padding: 40px;
-  border: 1px solid var(--sales-line);
-  border-radius: 24px;
-  background: #eeeee7;
-}
-
 .sales-hero-footnote {
   display: flex;
   justify-content: space-between;
@@ -381,23 +351,90 @@
   text-decoration-color: #a4a8a0;
 }
 
-
-/* A working example inside the dark tablet frame from the Juice design. */
-.sales-booking-preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
-  width: 100%;
-  max-width: 1010px;
+.sales-hero-stage {
+  width: min(100%, 550px);
   min-width: 0;
   margin-inline: auto;
-  overflow: hidden;
-  border: 12px solid var(--sales-shell);
-  border-radius: 27px;
-  background: white;
-  color: var(--sales-ink);
-  box-shadow: 0 20px 50px #191d1924;
 }
-
+.sales-booking-preview {
+  overflow: hidden;
+  border: 1px solid var(--sales-line);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 20px 35px rgb(8 9 7 / 7%);
+}
+.sales-preview-photo {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #394638;
+}
+.sales-preview-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sales-preview-photo > div {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgb(255 253 244 / 95%);
+  font-size: 14px;
+}
+.sales-unit-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 14px 0;
+  gap: 6px;
+}
+.sales-unit-picker button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+  border-radius: 9px;
+  border: 1px solid var(--sales-line);
+  color: var(--sales-ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sales-unit-picker img {
+  border-radius: 6px;
+  object-fit: cover;
+  height: 36px;
+  width: 44px;
+}
+.sales-unit-picker button[aria-pressed=true] {
+  border-color: #17432a;
+  box-shadow: inset 0 0 0 1px #17432a;
+  background: #f1f6ee;
+}
+.sales-preview-body { padding: 14px 18px; }
+.sales-extra-toggle summary {
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.sales-extra-toggle[open] { padding-bottom: 12px; }
+.sales-preview-body .sales-preview-total { margin-top: 0; padding-top: 12px; }
+.sales-preview-body .sales-preview-cta { margin-top: 10px; border-radius: 13px; }
+.sales-preview-body .sales-preview-stay { padding-bottom: 6px; }
+@media (max-width: 560px) {
+  .sales-unit-picker { padding-inline: 9px; gap: 4px; }
+  .sales-unit-picker button { flex-direction: column; font-size: 11px; }
+  .sales-unit-picker img { width: 100%; }
+  .sales-preview-body { padding: 12px; }
+}
 .sales-preview-browser {
   display: flex;
   grid-column: 1 / -1;
@@ -406,8 +443,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 24px;
-  border-bottom: 1px solid #e8e8e3;
-  background: white;
+  border-bottom: 1px solid var(--sales-line);
+  background: #fffdf4;
   color: #4d514c;
   font-size: 12px;
 }
@@ -423,46 +460,6 @@
   font-size: 10px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-.sales-preview-photo {
-  position: relative;
-  min-height: 450px;
-  background: #e5e5df;
-}
-
-.sales-preview-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-
-.sales-preview-photo > div {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  left: 24px;
-  width: fit-content;
-  max-width: calc(100% - 48px);
-  padding: 14px 18px;
-  border-radius: 8px;
-  background: #191d19e6;
-  color: white;
-}
-
-
-.sales-preview-photo strong {
-  display: block;
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 1.25;
-}
-
-.sales-preview-body {
-  align-self: center;
-  padding: 28px;
 }
 
 .sales-preview-stay {
@@ -544,8 +541,8 @@
 }
 
 .sales-preview-extras > label.is-selected {
-  border-color: #757f39;
-  background: #f7fbdc;
+  border-color: #17432a;
+  background: #f1f6ee;
 }
 
 .sales-preview-extras input[type="checkbox"] {
@@ -557,7 +554,7 @@
 }
 
 .sales-preview-extras > label:has(input:focus-visible) {
-  outline: 2px solid #596700;
+  outline: 2px solid #17432a;
   outline-offset: 3px;
 }
 
@@ -641,7 +638,7 @@
 }
 
 .sales-preview-cta:hover {
-  background: #cbe900;
+  background: #ffdf61;
 }
 
 .sales-preview-note {
@@ -732,7 +729,7 @@
   padding: 12px 22px;
   border: 0;
   border-radius: 28px;
-  color: #656765;
+  color: #65675e;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -799,7 +796,7 @@
 .sales-product-description li svg {
   flex-shrink: 0;
   margin-top: 3px;
-  color: #596700;
+  color: #17432a;
 }
 
 .sales-text-link {
@@ -836,7 +833,7 @@
   border: 10px solid var(--sales-shell);
   border-radius: 26px;
   background: var(--sales-stone);
-  box-shadow: 0 15px 35px #191d191f;
+  box-shadow: 0 15px 35px #1111111f;
 }
 
 .sales-workspace-heading {
@@ -1160,7 +1157,7 @@
 .sales-price-card li svg {
   flex-shrink: 0;
   margin-top: 1px;
-  color: #596700;
+  color: #17432a;
 }
 
 .sales-price-card > .sales-button {
@@ -1537,7 +1534,7 @@
 /* Show the working booking example next to the trial offer on larger screens. */
 @media (min-width: 1024px) {
   .sales-hero-grid {
-    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
     align-items: center;
     gap: clamp(28px, 3.6vw, 58px);
     padding-block: clamp(46px, 5vw, 80px);
@@ -1551,16 +1548,6 @@
   .sales-hero .sales-signup,
   .sales-hero .sales-signup-note { margin-inline: 0; }
   .sales-hero-description { max-width: 38ch; }
-  .sales-hero-stage { padding: clamp(14px, 1.7vw, 25px); }
-  .sales-booking-preview { grid-template-columns: minmax(128px, .57fr) minmax(0, 1fr); border-width: 7px; border-radius: 18px; }
-  .sales-preview-photo { min-height: 0; }
-  .sales-preview-photo img { position: absolute; inset: 0; object-position: 52% center; }
-  .sales-preview-photo > div {
-    right: 14px; bottom: 18px; left: 14px; max-width: none;
-    padding: 0; background: transparent; text-shadow: 0 1px 5px #000;
-  }
-  .sales-preview-photo strong { font-size: clamp(22px, 2vw, 28px); }
-  .sales-preview-body { padding: clamp(14px, 1.4vw, 22px); }
   .sales-preview-stay { gap: 8px; }
   .sales-preview-extras > label { gap: 8px; padding-inline: 9px; }
 }
@@ -1569,31 +1556,6 @@
   .sales-hero-grid {
     gap: 44px;
     padding-top: 64px;
-  }
-
-  .sales-hero-stage {
-    padding: 24px;
-  }
-
-  .sales-booking-preview {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    border-width: 10px;
-  }
-
-  .sales-preview-body {
-    padding: 24px 20px;
-  }
-
-  .sales-preview-photo > div {
-    right: 18px;
-    bottom: 18px;
-    left: 18px;
-    max-width: calc(100% - 36px);
-    padding: 12px;
-  }
-
-  .sales-preview-photo strong {
-    font-size: 25px;
   }
 
   .sales-section {
@@ -1685,39 +1647,6 @@
   .sales-hero-description {
     max-width: 520px;
     font-size: 15px;
-  }
-
-  .sales-hero-stage {
-    padding: 20px;
-    border-radius: 20px;
-  }
-
-  .sales-booking-preview {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 520px;
-    border-width: 8px;
-    border-radius: 22px;
-  }
-
-  .sales-preview-photo {
-    min-height: 0;
-    height: 215px;
-  }
-
-  .sales-preview-photo > div {
-    right: 18px;
-    bottom: 16px;
-    left: 18px;
-    max-width: calc(100% - 36px);
-    padding: 12px 15px;
-  }
-
-  .sales-preview-photo strong {
-    font-size: 24px;
-  }
-
-  .sales-preview-body {
-    padding: 24px;
   }
 
   .sales-hero-footnote {
@@ -1926,11 +1855,6 @@
 }
 
 @media (max-width: 479px) {
-  .sales-announcement {
-    min-height: 32px;
-    padding-inline: 16px;
-    font-size: 11px;
-  }
 
   .sales-wordmark {
     font-size: 24px;
@@ -1966,28 +1890,17 @@
   }
 
   .sales-hero .sales-kicker {
-    font-size: 10px;
+    font-size: 12px;
     letter-spacing: 0.025em;
   }
 
   .sales-hero-description {
-    font-size: 14px;
-    line-height: 1.8;
+    font-size: 16px;
+    line-height: 1.55;
   }
 
   .sales-signup .sales-button {
     width: 100%;
-  }
-
-  .sales-hero-stage {
-    margin-inline: -8px;
-    padding: 12px;
-    border-radius: 16px;
-  }
-
-  .sales-booking-preview {
-    border-width: 7px;
-    border-radius: 19px;
   }
 
   .sales-preview-browser {
@@ -1998,18 +1911,6 @@
 
   .sales-example-label {
     font-size: 9px;
-  }
-
-  .sales-preview-photo {
-    height: 180px;
-  }
-
-  .sales-preview-photo strong {
-    font-size: 22px;
-  }
-
-  .sales-preview-body {
-    padding: 20px 14px;
   }
 
   .sales-preview-stay {

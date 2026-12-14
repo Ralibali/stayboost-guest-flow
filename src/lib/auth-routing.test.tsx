@@ -341,6 +341,28 @@ it("mounts the real onboarding form and reloads the layout before routing to the
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
+  const preview = container.querySelector("aside")!;
+  expect(preview.textContent).toContain("Min gård");
+  expect(preview.textContent).toContain("Tält");
+  const capacity = container.querySelector<HTMLInputElement>('input[type="number"]')!;
+  const enter = async (input: HTMLInputElement, text: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const secrets = container.querySelectorAll<HTMLInputElement>('input[type="password"]');
+  expect(secrets).toHaveLength(2);
+  for (const input of secrets) await enter(input, "privat-test");
+  expect(preview.textContent).not.toContain("privat-test");
+  for (const input of secrets) await enter(input, "");
+  for (const value of ["", "21", "1.5"]) {
+    await enter(capacity, value);
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  }
+  await enter(capacity, "2");
+  expect(preview.textContent).toContain("2 gäster");
   mocks.properties.mockResolvedValue({ data: [property], error: null });
   const submit = [...container.querySelectorAll("button")].find((button) =>
     button.textContent?.includes("Skapa anläggning"),

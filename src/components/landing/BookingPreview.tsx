@@ -3,44 +3,54 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 
-const EXTRAS = [
-  { id: "late", label: "En lugnare morgon", detail: "Sen utcheckning", price: 300 },
-  { id: "fika", label: "Fika för två", detail: "Redo när ni kommer", price: 180 },
-] as const;
+import { BOOKING_UNITS } from "@/lib/booking-data";
+import { ADDONS } from "@/lib/demo-data";
+
+const EXTRAS = ADDONS.filter(
+  (addon) => addon.id === "sen-utcheckning" || addon.id === "fika",
+);
 
 /** Local, labelled example. Never submits a booking or payment. */
 export function BookingPreview() {
+  const [unit, setUnit] = useState(BOOKING_UNITS[0]);
   const [nights, setNights] = useState(2);
   const [extras, setExtras] = useState<string[]>([]);
   const total =
-    nights * 1200 +
+    nights * unit.basePrice +
     EXTRAS.reduce((sum, extra) => sum + (extras.includes(extra.id) ? extra.price : 0), 0);
   return (
     <div className="sales-booking-preview" aria-label="Interaktivt bokningsexempel">
       <div className="sales-preview-browser">
         <span>
-          <LockKeyhole size={12} aria-hidden="true" /> Din egen hemsida
+          <LockKeyhole size={12} aria-hidden="true" /> Bergs Slussar Glamping
         </span>
-        <span className="sales-example-label">Exempeldata</span>
+        <span className="sales-example-label">Exempelpriser</span>
       </div>
       <div className="sales-preview-photo">
-        <img
-          src="/hero-glamping.jpg"
-          alt="Utsikt från ett glampingtält över vattnet i kvällsljus"
-          width="1920"
-          height="1280"
-          fetchPriority="high"
-        />
+        <img src={unit.photo} alt={unit.name} width="640" height="400" fetchPriority="high" />
         <div>
-          <strong>En helg vid vattnet</strong>
+          <strong>{unit.name}</strong>
         </div>
+      </div>
+      <div className="sales-unit-picker" role="group" aria-label="Prova ett annat tält">
+        {BOOKING_UNITS.map((tent) => (
+          <button
+            type="button"
+            key={tent.id}
+            aria-pressed={unit.id === tent.id}
+            onClick={() => setUnit(tent)}
+          >
+            <img src={tent.photo} alt="" width="44" height="36" loading="lazy" />
+            {tent.name}
+          </button>
+        ))}
       </div>
       <div className="sales-preview-body">
         <div className="sales-preview-stay">
           <div>
-            <span>Glampingtält · 2 gäster</span>
+            <span>Upp till {unit.capacity} gäster</span>
             <strong>
-              1 200 kr <small>/ natt</small>
+              {unit.basePrice.toLocaleString("sv-SE")} kr <small>/ natt</small>
             </strong>
           </div>
           <label>
@@ -54,35 +64,38 @@ export function BookingPreview() {
             </select>
           </label>
         </div>
-        <fieldset className="sales-preview-extras">
-          <legend>Gör vistelsen lite mer din</legend>
-          {EXTRAS.map((extra) => (
-            <label key={extra.id} className={extras.includes(extra.id) ? "is-selected" : ""}>
-              <input
-                type="checkbox"
-                checked={extras.includes(extra.id)}
-                onChange={(event) =>
-                  setExtras((current) =>
-                    event.target.checked
-                      ? [...current, extra.id]
-                      : current.filter((id) => id !== extra.id),
-                  )
-                }
-              />
-              <span className="sales-preview-check" aria-hidden="true">
-                {extras.includes(extra.id) && <Check size={13} />}
-              </span>
-              <span>
-                <strong>{extra.label}</strong>
-                <small>{extra.detail}</small>
-              </span>
-              <b>+{extra.price} kr</b>
-            </label>
-          ))}
-        </fieldset>
+        <details className="sales-extra-toggle">
+          <summary>Prova tillval{extras.length > 0 ? " (" + extras.length + ")" : ""}</summary>
+          <fieldset className="sales-preview-extras">
+            <legend className="sr-only">Välj tillval</legend>
+            {EXTRAS.map((extra) => (
+              <label key={extra.id} className={extras.includes(extra.id) ? "is-selected" : ""}>
+                <input
+                  type="checkbox"
+                  checked={extras.includes(extra.id)}
+                  onChange={(event) =>
+                    setExtras((current) =>
+                      event.target.checked
+                        ? [...current, extra.id]
+                        : current.filter((id) => id !== extra.id),
+                    )
+                  }
+                />
+                <span className="sales-preview-check" aria-hidden="true">
+                  {extras.includes(extra.id) && <Check size={13} />}
+                </span>
+                <span>
+                  <strong>{extra.name}</strong>
+                  <small>{extra.description}</small>
+                </span>
+                <b>+{extra.price} kr</b>
+              </label>
+            ))}
+          </fieldset>
+        </details>
         <div className="sales-preview-total" aria-live="polite" aria-atomic="true">
           <span>
-            Totalt i exemplet<small>Boende och valda tillval</small>
+            Totalt i exemplet<small>Slutstädning ingår</small>
           </span>
           <strong>{total.toLocaleString("sv-SE")} kr</strong>
         </div>
@@ -97,10 +110,10 @@ export function BookingPreview() {
             })
           }
         >
-          Prova hela bokningen <ArrowRight size={17} aria-hidden="true" />
+          Prova med egna datum <ArrowRight size={17} aria-hidden="true" />
         </Link>
         <p className="sales-preview-note">
-          Testa utan konto. Ingen riktig bokning eller betalning.
+          Exempel med grundpris. I demon styr valda datum priset.
         </p>
       </div>
     </div>

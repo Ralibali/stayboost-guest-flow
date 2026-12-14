@@ -1,0 +1,88 @@
+.owner-welcome {
+  color: #111;
+  padding-bottom: 48px;
+}
+.owner-welcome > h1 {
+  font: 700 clamp(28px, 4vw, 40px)/1.12 "Inter", sans-serif;
+  letter-spacing: -.042em;
+  text-wrap: balance;
+}
+.owner-welcome-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: 24px;
+}
+.owner-welcome .card-surface,
+.owner-welcome-preview {
+  background: white;
+  border: 1px solid #e8e5d9;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgb(8 9 7 / 4%);
+}
+.owner-welcome .inp { min-width: 0; width: 100%; font-size: 16px; }
+.owner-welcome button[type=submit] {
+  background: #ffe36e;
+  color: #111;
+  border: 1px solid #ebcd52;
+}
+.owner-welcome button[type=submit]:enabled:hover { background: #ffdf61; }
+.owner-welcome-preview {
+  min-width: 0;
+  padding: 22px;
+  background: #fffdf4;
+  overflow-wrap: anywhere;
+}
+.owner-welcome-preview > p {
+  color: #5b6157;
+  font-size: 13px;
+}
+.owner-welcome-preview h2 {
+  margin-top: 12px;
+  font: 500 26px/1.12 "Fraunces", Georgia, serif;
+  letter-spacing: -.02em;
+}
+.owner-welcome-preview ul {
+  margin-block: 18px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #e8e5d9;
+}
+.owner-welcome-preview li {
+  padding: 14px 0;
+  border-bottom: 1px solid #e8e5d9;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.owner-welcome-preview li span {
+  color: #17432a;
+  font-weight: 600;
+  font-size: 13px;
+}
+.owner-welcome-preview li p {
+  width: 100%;
+  color: #53574e;
+  font-size: 14px;
+}
+.owner-welcome-preview small {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (min-width: 960px) {
+  .owner-welcome-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+    gap: 28px;
+  }
+  .owner-welcome-preview {
+    position: sticky;
+    top: 96px;
+    max-height: calc(100dvh - 116px);
+    overflow: auto;
+  }
+}
