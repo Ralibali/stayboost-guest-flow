@@ -1,0 +1,25 @@
+name: Check StayBoost 139 demo
+on:
+  push:
+    branches: ['qa/stayboost-139-demo-2baf16a']
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run build > "$RUNNER_TEMP/build-stayboost.log"
+      - name: Check prices and demo in Chrome on localhost
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.58.2
+          python3 -m http.server 4187 --directory .output/public --bind 127.0.0.1 > "$RUNNER_TEMP/local.log" 2>&1 &
+          trap 'kill $!' EXIT
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/demo-stayboost-139.cjs
