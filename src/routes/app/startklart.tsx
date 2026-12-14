@@ -272,8 +272,11 @@ function LaunchPage() {
         )}
       </section>
       {!nextCheck && property.booking_enabled && (
-        <Link to="/app/installningar" hash="hemsida"
-          className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
+        <Link
+          to="/app/installningar"
+          hash="hemsida"
+          className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"
+        >
           Hämta länken till din bokningssida →
         </Link>
       )}

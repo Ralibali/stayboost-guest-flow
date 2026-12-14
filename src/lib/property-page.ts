@@ -15,13 +15,22 @@ export function propertyLinks(slug: string, name: string, language?: Lang) {
   return {
     calendar: calendar.href,
     page: page.href,
-    embed: '<iframe src="' + calendar.href + '" title="' + title +
+    embed:
+      '<iframe src="' +
+      calendar.href +
+      '" title="' +
+      title +
       '" style="width:100%;height:1100px;border:0"></iframe>',
   };
 }
 
 export function wantsPropertyPage(search: string, framed: boolean): boolean {
   const query = new URLSearchParams(search);
-  return !framed && query.get("view") === "stay" &&
-    !query.has("embed") && !query.has("payment") && !query.has("unit");
+  return (
+    !framed &&
+    query.get("view") === "stay" &&
+    !query.has("embed") &&
+    !query.has("payment") &&
+    !query.has("unit")
+  );
 }

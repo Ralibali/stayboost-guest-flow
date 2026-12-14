@@ -177,9 +177,16 @@ describe("the booking page's steps", () => {
     const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: "viken" });
     const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
       property: {
-        name: "Viken", slug: "viken", contactEmail: null, bookingEnabled: true,
-        maxStay: 14, checkinTime: "15:00", checkoutTime: "11:00",
-        swishNumber: null, stripeAvailable: true, availableThrough: addIsoDays(today, 60),
+        name: "Viken",
+        slug: "viken",
+        contactEmail: null,
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(today, 60),
       },
       units: [tent("a"), tent("b", { basePrice: 2100, imageUrl: "https://example.test/b.jpg" })],
       addons: [],

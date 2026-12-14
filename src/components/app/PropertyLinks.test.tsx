@@ -27,7 +27,9 @@ it("changes language, keeps embed links direct and reports copy failure without 
     await pick(1, "de");
     vi.mocked(copyToClipboard).mockResolvedValueOnce(true);
     await act(async () => el.querySelector("button")!.click());
-    expect(copyToClipboard).toHaveBeenCalledWith("https://stayboost.se/boka/viken?lang=de&view=stay");
+    expect(copyToClipboard).toHaveBeenCalledWith(
+      "https://stayboost.se/boka/viken?lang=de&view=stay",
+    );
     expect(el.textContent).toContain("Länken är kopierad");
     await pick(0, "embed");
     expect(el.textContent).not.toContain("Länken är kopierad");

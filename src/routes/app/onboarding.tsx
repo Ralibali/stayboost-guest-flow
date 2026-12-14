@@ -40,10 +40,16 @@ function OnboardingPage() {
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const valid = form.name.trim().length > 1 && units.every((u) =>
-    u.name.trim().length > 0 && u.max_guests !== "" &&
-    Number.isInteger(u.max_guests) && u.max_guests >= 1 && u.max_guests <= 20,
-  );
+  const valid =
+    form.name.trim().length > 1 &&
+    units.every(
+      (u) =>
+        u.name.trim().length > 0 &&
+        u.max_guests !== "" &&
+        Number.isInteger(u.max_guests) &&
+        u.max_guests >= 1 &&
+        u.max_guests <= 20,
+    );
 
   const submit = async () => {
     if (!supabase || !reload || !valid || submitting.current) return;
@@ -256,7 +262,13 @@ function OnboardingPage() {
                 <input value={form.wifi_name} onChange={set("wifi_name")} className="inp" />
               </Field>
               <Field label="Lösenord (wifi)">
-                <input type="password" autoComplete="off" value={form.wifi_password} onChange={set("wifi_password")} className="inp" />
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={form.wifi_password}
+                  onChange={set("wifi_password")}
+                  className="inp"
+                />
               </Field>
             </div>
             <Field label="Vägbeskrivning">
