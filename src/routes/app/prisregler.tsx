@@ -1,3 +1,4 @@
+import { propertyDay } from "@/lib/property-dates";
 import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { DiscountCodes } from "@/components/app/DiscountCodes";
@@ -31,7 +32,7 @@ type Draft = {
   note: string;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = propertyDay;
 
 const EMPTY: Draft = {
   name: "",
@@ -83,6 +84,9 @@ const kindHelp: Record<RateRuleKind, string> = {
 function RateRulesPage() {
   const session = useSession();
   const { property, units } = useProperty(session);
+  const [kind, setKind] = useState("");
+  const [year, setYear] = useState("");
+  const [showPast, setShowPast] = useState(false);
   const [rules, setRules] = useState<RateRule[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -273,7 +277,24 @@ function RateRulesPage() {
 
   if (!property) return null;
 
+  const now = today();
+  const years = Array.from(
+    new Set(
+      rules.flatMap((r) => {
+        const first = Number(r.date_from.slice(0, 4)),
+          last = Number(r.date_to.slice(0, 4));
+        return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => String(first + i));
+      }),
+    ),
+  ).sort();
   const visibleRules = rules
+    .filter(
+      (r) =>
+        (!kind || r.kind === kind) &&
+        (year
+          ? r.date_from <= year + "-12-31" && r.date_to >= year + "-01-01"
+          : showPast || r.date_to >= now),
+    )
     .filter((r) =>
       [r.name, unitName(r.unit_id), r.date_from, r.date_to]
         .join(" ")
@@ -543,6 +564,40 @@ function RateRulesPage() {
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
+      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+        <label>
+          Typ av regel
+          <select className="inp mt-1" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">Alla typer</option>
+            {Object.entries(RATE_RULE_LABELS).map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          År
+          <select className="inp mt-1" value={year} onChange={(e) => setYear(e.target.value)}>
+            <option value="">Alla år</option>
+            {years.map((y) => (
+              <option key={y}>{y}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            type="checkbox"
+            checked={!!year || showPast}
+            disabled={!!year}
+            onChange={(e) => setShowPast(e.target.checked)}
+          />
+          Visa även utgångna regler
+        </label>
+      </div>
+      <p className="mt-3 text-sm" role="status">
+        Visar {visibleRules.length} av {rules.length} regler
+      </p>
       <div className="mt-6 divide-y divide-[color:var(--line)] overflow-hidden rounded-2xl border border-[color:var(--line)] bg-white">
         {loading && (
           <div className="flex items-center justify-center gap-2 px-4 py-10 text-[13px] text-[color:var(--ink)]/50">

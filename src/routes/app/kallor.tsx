@@ -59,7 +59,12 @@ function formatDateTime(iso: string | null) {
 function SourcesPage() {
   const session = useSession();
   const { property, units } = useProperty(session);
-  const [sources, setSources] = useState<IcalSource[]>([]);
+  const [allSources, setSources] = useState<IcalSource[]>([]);
+  const sources = useMemo(
+    () => allSources.filter((s) => s.property_id === property?.id && !s.retired_at),
+    [allSources, property?.id],
+  );
+  const retired = allSources.filter((s) => s.property_id === property?.id && s.retired_at);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [unitId, setUnitId] = useState("");
@@ -179,10 +184,14 @@ function SourcesPage() {
   const unhealthyUnits = useMemo(() => {
     const map = new Map<string, string>();
     for (const source of sources) {
-      if (!icalSourceFresh(source)) map.set(source.unit_id, source.unit?.name ?? "Boendet");
+      if (
+        units.some((u) => u.active !== false && u.id === source.unit_id) &&
+        !icalSourceFresh(source)
+      )
+        map.set(source.unit_id, source.unit?.name ?? "Boendet");
     }
     return Array.from(map.values());
-  }, [sources]);
+  }, [sources, units]);
 
   if (!property) return null;
 
@@ -379,6 +388,30 @@ function SourcesPage() {
         )}
       </div>
 
+      {retired.length > 0 && (
+        <details className="card-surface mt-5 p-5">
+          <summary className="cursor-pointer font-semibold">
+            Avslutade kopplingar ({retired.length})
+          </summary>
+          <p className="mt-2 text-sm leading-relaxed">
+            De här kalendrarna hämtas inte längre. Tidigare synkfel spärrar inte direktbokning.
+            Importerade vistelser och stängda datum ligger kvar tills de har stämts av.
+          </p>
+          <ul className="mt-3 divide-y divide-line">
+            {retired.map((s) => (
+              <li key={s.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                <span>
+                  {s.name} · {s.unit?.name}
+                </span>{" "}
+                <span>Avslutad {s.retired_at?.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+          <a href="/app/bokningar" className="inline-flex min-h-11 items-center underline">
+            Granska bokningar
+          </a>
+        </details>
+      )}
       {sources.length > 0 && (
         <div className="mt-5">
           <button

@@ -56,7 +56,20 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const rendered = await normalizeCatastrophicSsrResponse(response);
+      const path = new URL(request.url).pathname;
+      if (!/^\/(?:app|login)(?:\/|$)/.test(path)) return rendered;
+      const headers = new Headers(rendered.headers);
+      headers.append(
+        "Content-Security-Policy",
+        "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+      );
+      headers.set("X-Frame-Options", "DENY");
+      return new Response(rendered.body, {
+        status: rendered.status,
+        statusText: rendered.statusText,
+        headers,
+      });
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

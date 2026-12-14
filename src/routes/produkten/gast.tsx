@@ -272,7 +272,7 @@ function GuestHub() {
             },
             {
               q: "Kan vi få sen utcheckning?",
-              a: "Ja! Mot 150 kr kan ni stanna till kl 13:00. Boka som tillval ovan — det bekräftas direkt via sms.",
+              a: "I exemplet kostar sen utcheckning 150 kr. Då kan ni stanna till kl 12:00.",
             },
           ].map((f, i) => (
             <div key={i}>

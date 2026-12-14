@@ -49,6 +49,11 @@ vi.mock("./supabase", () => ({
           if (field === "property_id" || field === "booking.property_id") propertyId = value;
           return chain;
         },
+        is: (field: string, value: null) => {
+          expect(table).toBe("ical_sources");
+          expect([field, value]).toEqual(["retired_at", null]);
+          return chain;
+        },
         gte: () => chain,
         lte: () => chain,
         in: () => chain,

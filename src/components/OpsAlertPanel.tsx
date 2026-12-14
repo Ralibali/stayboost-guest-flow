@@ -88,9 +88,9 @@ export function OpsAlertPanel({ propertyId }: { propertyId: string }) {
   if (!cronStale && !cronFailedAfterSuccess && alerts.length === 0) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[11px] font-semibold text-emerald-900">
-        <span className="inline-flex items-center gap-1.5">Driften fungerar. </span>
+        <span className="inline-flex items-center gap-1.5">Inga öppna driftlarm. </span>
         <span className="font-medium text-emerald-800/65">
-          Senaste kontroll {formatTime(cron?.last_succeeded_at ?? null)}
+          Senaste automatiska körning {formatTime(cron?.last_succeeded_at ?? null)}
         </span>
       </div>
     );

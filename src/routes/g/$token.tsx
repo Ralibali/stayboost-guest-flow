@@ -41,6 +41,7 @@ const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em]";
 const endpoint = `${SUPABASE_URL.replace(/\/$/, "")}/functions/v1/guest-page`;
 
 type GuestData = {
+  arrival?: "reported" | "available" | null;
   bookingStatus: string;
   phase?: "before" | "arrival" | "during" | "departure" | "finished" | "no_show";
   accessAvailable?: boolean;
@@ -309,7 +310,11 @@ function GuestPage() {
           <h1 className="mt-3 font-[Fraunces] text-[36px] leading-[1.1]">{p.name}</h1>
           <p className="mt-4 text-[15px]">
             <span style={{ color: C.muted }}>{t.guest} </span>
-            <span className="font-medium">{data.guestName ?? t.welcome}</span>
+            <span className="font-medium">
+              {data.guestName && !/^(?:Gäst\s+)?Booking\s*#?\d+$/i.test(data.guestName.trim())
+                ? data.guestName
+                : t.welcome}
+            </span>
           </p>
           <p className="mt-1 text-[15px]">
             {date(data.checkinDate)} – {date(data.checkoutDate)}
@@ -482,6 +487,19 @@ function GuestPage() {
           </Status>
         )}
 
+        {data.arrival &&
+          !cancelled &&
+          !expired &&
+          !pending &&
+          data.phase === "arrival" &&
+          data.accessAvailable === true && (
+            <GuestArrival
+              key={token}
+              token={token}
+              lang={lang}
+              reported={data.arrival === "reported"}
+            />
+          )}
         {!cancelled && !!data.addons?.length && (
           <section className="mt-8 space-y-3">
             <h2 className="font-[Fraunces] text-2xl">{t.addons}</h2>
@@ -644,6 +662,87 @@ function GuestPage() {
   );
 }
 
+const arrivalText = {
+  sv: [
+    "Jag är på plats",
+    "Anmäl din ankomst till värden. Värden bekräftar incheckningen.",
+    "Meddela värden att du är på plats?",
+    "Din ankomst är anmäld. Värden bekräftar incheckningen.",
+    "Det gick inte att anmäla ankomsten. Kontakta värden.",
+  ],
+  en: [
+    "I’m here",
+    "Notify your host of your arrival. Your host confirms check-in.",
+    "Notify your host that you have arrived?",
+    "Arrival reported. Your host confirms check-in.",
+    "Could not report arrival. Contact your host.",
+  ],
+  de: [
+    "Ich bin da",
+    "Melden Sie Ihre Ankunft. Ihr Gastgeber bestätigt den Check-in.",
+    "Ihre Ankunft melden?",
+    "Ankunft gemeldet. Ihr Gastgeber bestätigt den Check-in.",
+    "Meldung fehlgeschlagen. Kontaktieren Sie Ihren Gastgeber.",
+  ],
+  da: [
+    "Jeg er fremme",
+    "Giv værten besked. Værten bekræfter indtjekningen.",
+    "Vil du melde din ankomst?",
+    "Din ankomst er meldt. Værten bekræfter indtjekningen.",
+    "Ankomsten kunne ikke meldes. Kontakt værten.",
+  ],
+  no: [
+    "Jeg er fremme",
+    "Gi verten beskjed. Verten bekrefter innsjekkingen.",
+    "Vil du melde din ankomst?",
+    "Ankomsten er meldt. Verten bekrefter innsjekkingen.",
+    "Kunne ikke melde ankomst. Kontakt verten.",
+  ],
+};
+function GuestArrival({ token, lang, reported }: { token: string; lang: Lang; reported: boolean }) {
+  const [state, setState] = useState<"idle" | "pending" | "done" | "error">("idle");
+  const t = arrivalText[lang];
+  async function report() {
+    if (state === "pending" || !window.confirm(t[2])) return;
+    setState("pending");
+    try {
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, action: "arrival" }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok || (await r.json()).reported !== true) throw Error();
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  }
+  return (
+    <div className="mt-4 rounded-xl border border-[#d6dfd6] p-4 text-sm" role="status">
+      {state === "done" || reported ? (
+        <p>{t[3]}</p>
+      ) : (
+        <>
+          <p>{t[1]}</p>
+          <button
+            type="button"
+            disabled={state === "pending"}
+            className="mt-3 min-h-11 rounded-xl bg-[#173c2b] px-4 font-medium text-white"
+            onClick={() => void report()}
+          >
+            {state === "pending" ? "…" : t[0]}
+          </button>
+          {state === "error" && (
+            <p role="alert" className="mt-2 text-red-800">
+              {t[4]}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 function ReceiptCard({ receipt, lang }: { receipt: Receipt; lang: Lang }) {
   const t = getGuestStrings(lang);
   const locale = LOCALES[lang];

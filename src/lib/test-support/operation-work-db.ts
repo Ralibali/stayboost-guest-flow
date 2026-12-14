@@ -1,0 +1,21 @@
+export const operationWorkFixture = `
+    create role anon;create role authenticated;create role service_role bypassrls;
+    create schema auth;create schema storage;
+    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+    grant usage on schema auth,storage to anon,authenticated,service_role;
+    create table properties(id uuid primary key,owner_id uuid);
+    create table units(id uuid primary key,property_id uuid references properties(id) on delete cascade,name text);
+    create table bookings(id uuid primary key,property_id uuid references properties(id) on delete cascade,unit_id uuid references units(id),guest_name text,checkin_date date,checkout_date date,status text,stay_status text,payment_status text);
+    create table addons(id uuid primary key,property_id uuid references properties(id) on delete cascade,name text,price_type text);
+    create table booking_addons(booking_id uuid references bookings(id) on delete cascade,addon_id uuid references addons(id),quantity integer,unit_price integer,primary key(booking_id,addon_id));
+    create function owns_property(pid uuid) returns boolean language sql stable security invoker as $$select exists(select 1 from public.properties where id=pid and owner_id=auth.uid())$$;
+    grant select on properties,units,bookings to authenticated;
+    alter table properties enable row level security;
+    create policy own_properties on properties for select to authenticated using(owner_id=auth.uid());
+    alter table bookings enable row level security;
+    create policy own_bookings on bookings for select to authenticated using(owns_property(property_id));
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,unique(bucket_id,name));
+    alter table storage.objects enable row level security;
+    grant select,insert,update,delete on storage.objects to authenticated;
+  `;

@@ -25,7 +25,7 @@ export const Route = createFileRoute("/villkor")({
 
 function Terms() {
   return (
-    <LegalLayout title="Användarvillkor" updated="6 december 2026">
+    <LegalLayout title="Användarvillkor" updated="14 december 2026">
       <p>
         Dessa villkor gäller när <strong>Aurora Media AB</strong> (”StayBoost”) tillhandahåller
         tjänsten StayBoost till dig som kund. Genom att skapa konto eller använda tjänsten godkänner
@@ -100,9 +100,10 @@ function Terms() {
       <h2>7. Data och äganderätt</h2>
       <p>
         Du äger dina kunduppgifter och det innehåll du lägger in. Vi behandlar dessa som
-        personuppgiftsbiträde enligt vårt <a href="/dpa">personuppgiftsbiträdesavtal (DPA)</a>. Vid
-        avtalets slut kan du exportera din data i 30 dagar, därefter raderas den enligt vår
-        gallringspolicy.
+        personuppgiftsbiträde enligt ett separat avtal. Läs{" "}
+        <a href="/dpa">underlaget för biträdesavtalet</a> och kontakta oss innan du lägger in
+        gästuppgifter. Vid avtalets slut kan du exportera din data i 30 dagar. Läs om lagring och
+        radering i <a href="/integritetspolicy">integritetspolicyn</a>.
       </p>
 
       <h2>8. Immateriella rättigheter</h2>
@@ -137,17 +138,14 @@ function Terms() {
         även vända sig till{" "}
         <a href="https://www.arn.se" rel="noopener" target="_blank">
           Allmänna reklamationsnämnden (ARN)
-        </a>{" "}
-        eller EU:s{" "}
-        <a href="https://ec.europa.eu/consumers/odr" rel="noopener" target="_blank">
-          ODR-plattform
         </a>
         .
       </p>
 
       <h2>13. Kontakt</h2>
       <p>
-        Aurora Media AB, Linköping · <a href="mailto:info@auroramedia.se">info@auroramedia.se</a>
+        Aurora Media AB, org.nr 559272-0220 · Stjärnorp skolan 1, 585 78 Vreta Kloster ·{" "}
+        <a href="mailto:info@auroramedia.se">info@auroramedia.se</a>
       </p>
     </LegalLayout>
   );

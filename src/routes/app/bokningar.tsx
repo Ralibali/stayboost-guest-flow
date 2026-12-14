@@ -1,3 +1,4 @@
+import { reviewCalendar } from "@/lib/ical-review";
 import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { BookingEditor } from "@/components/app/BookingEditor";
 import { ImportedPaymentPanel } from "@/components/app/ImportedPaymentPanel";
@@ -140,6 +141,8 @@ function BookingsPage() {
   const navigate = Route.useNavigate();
   const session = useSession();
   const { property, units } = useProperty(session);
+  const [candidates, setCandidates] = useState<(Booking & { marked: boolean })[]>([]);
+  const [markBusy, setMarkBusy] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [sourceValues, setSourceValues] = useState<Record<string, SirvoyCalendarValues>>({});
   const [loading, setLoading] = useState(true);
@@ -172,6 +175,7 @@ function BookingsPage() {
     setLoading(true);
     setPageError(null);
     setSourceValues({});
+    setCandidates([]);
     try {
       const data = await fetchAllRows<Booking>((from, to) =>
         client
@@ -182,8 +186,12 @@ function BookingsPage() {
           .order("id")
           .range(from, to),
       );
+      const checked = await reviewCalendar(data, propertyId);
       if (ticket !== generation.current) return;
-      setBookings(data);
+      setBookings(checked.visible);
+      setCandidates(checked.review);
+      if (checked.failed)
+        setPageError("Dubblettgranskningen kunde inte hämtas. Alla poster visas.");
       if (data.some(isSirvoyCalendarBooking)) {
         try {
           const values = await fetchAllRows<SirvoyCalendarValues>((from, to) =>
@@ -217,6 +225,46 @@ function BookingsPage() {
     };
   }, [load]);
 
+  async function reviewOne(b: Booking & { marked: boolean }) {
+    if (!supabase || !propertyId || markBusy || b.property_id !== propertyId) return;
+    const label =
+      (b.unit?.name ?? "Boende") + " · " + svDate(b.checkin_date) + " – " + svDate(b.checkout_date);
+    if (
+      !window.confirm(
+        label +
+          "\n" +
+          (b.marked
+            ? "Visa posten som en egen bokning igen?"
+            : "Har du kontrollerat att detta är en dubblett? Posten döljs i planeringen. Datumen förblir upptagna och inget skickas till gästen."),
+      )
+    )
+      return;
+    const ticket = generation.current;
+    setMarkBusy(true);
+    try {
+      const table = supabase.from("ical_duplicate_marks");
+      const result = b.marked
+        ? await table
+            .delete()
+            .eq("booking_id", b.id)
+            .eq("property_id", propertyId)
+            .select("booking_id")
+            .single()
+        : await table
+            .insert({ booking_id: b.id, property_id: propertyId })
+            .select("booking_id")
+            .single();
+      if (result.error) throw result.error;
+      if (ticket === generation.current) await load();
+    } catch {
+      if (ticket === generation.current)
+        setPageError(
+          "Markeringen kunde inte sparas. Uppdatera bokningslistan och kontrollera källan igen.",
+        );
+    } finally {
+      setMarkBusy(false);
+    }
+  }
   const lookup = useContext(BookingLookup);
   const today = propertyDay();
   useEffect(() => {
@@ -546,12 +594,50 @@ function BookingsPage() {
         </p>
       )}
 
+      {candidates.length > 0 && (
+        <details className="rounded-2xl border border-line bg-white p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            Granska importerade kalenderposter · {candidates.filter((b) => !b.marked).length} kvar
+            av {candidates.length}
+          </summary>
+          <p className="my-3 max-w-2xl leading-relaxed">
+            De här posterna saknades i flera hämtningar före arkiveringen. För varje post finns en
+            annan post kvar i samma kalender med exakt samma boende och datum. Kontrollera mot
+            underlaget innan du markerar en dubblett. Du kan ångra markeringen här.
+          </p>
+          {candidates.map((b) => (
+            <div
+              key={b.id}
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3"
+            >
+              <div>
+                <strong>
+                  {b.unit?.name} · {svDate(b.checkin_date)} – {svDate(b.checkout_date)}
+                </strong>
+                <p className="mt-1 text-xs">
+                  Post {b.id.slice(0, 8)} · Saknades {b.ical_missing_count} gånger{" "}
+                  {b.marked ? "· Dold som dubblett" : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="workspace-secondary min-h-11"
+                disabled={markBusy}
+                onClick={() => void reviewOne(b)}
+              >
+                {b.marked ? "Ångra markering" : "Markera som dubblett"}
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       {conflictIds.size > 0 && (
         <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-[13px] text-red-800">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" />
           <span>
-            <strong>{conflictIds.size} bokningar krockar.</strong> Kontrollera dem direkt och avboka
-            eller flytta den felaktiga bokningen.
+            <strong>{conflictIds.size} bokningsposter överlappar.</strong> Jämför gäster, datum och
+            bokningsreferenser. En kalenderpost kan vara en spärr och sakna gästuppgifter. Låt
+            datumen vara upptagna tills du vet vilken post som gäller.
           </span>
         </div>
       )}
@@ -849,6 +935,11 @@ function BookingCard({
               <Badge tone="green">Återbetald</Badge>
             )}
             {conflicting && <Badge tone="red">Krock</Badge>}
+            {b.source === "ical" && b.ical_missing_since && (
+              <Badge tone="red">
+                {"Saknas i källan sedan " + b.ical_missing_since.slice(0, 10)}
+              </Badge>
+            )}
             {needsContact && <Badge tone="amber">Kontakt saknas</Badge>}
             {!b.unit_id && <Badge tone="red">Boende saknas</Badge>}
             {moment ? <Badge tone={moment.tone}>{moment.label}</Badge> : null}
@@ -1266,8 +1357,9 @@ function BookingCard({
 
               {external && !editing ? (
                 <p className="mt-3 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900">
-                  Datum och tält styrs av bokningskanalen. Avboka eller flytta där, så uppdateras
-                  bokningen här vid nästa synkning.
+                  {b.source === "ical"
+                    ? "Importerad kalenderpost. Jämför med kanalens bokningsunderlag. Avslutade kopplingar kan inte längre uppdatera posten."
+                    : "Avboka eller flytta bokningen i ursprungskanalen."}
                 </p>
               ) : null}
 

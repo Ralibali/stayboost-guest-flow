@@ -58,6 +58,21 @@ it("brings a future stay from the public demo calendar to the simulated payment 
     const finalPrice = fmtKr(lodging + getAddonById("sen-utcheckning")!.price);
     await click(button("Till betalning"));
     expect(text()).toContain("Dina uppgifter");
+    const approval = container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(approval?.checked).toBe(false);
+    expect(
+      Array.from(container.querySelectorAll("button")).find((el) =>
+        el.textContent?.includes("Betala "),
+      )?.disabled,
+    ).toBe(true);
+    await click(approval);
+    expect(approval?.checked).toBe(true);
+    await click(button("Tillbaka till tillval"));
+    await click(button("Tillbaka till boende"));
+    await click(button("Tillbaka till datum"));
+    await click(button("Fortsätt"));
+    await click(button("Fortsätt"));
+    await click(button("Till betalning"));
     expect(text()).toContain("Betala " + finalPrice.replace(/\s+/g, " "));
   } finally {
     await act(async () => root.unmount());

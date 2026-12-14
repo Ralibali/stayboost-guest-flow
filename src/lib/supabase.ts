@@ -132,6 +132,8 @@ export type Booking = {
   property_id: string;
   unit_id: string | null;
   source: "manual" | "ical" | "direct" | "sirvoy" | "channex";
+  ical_missing_since?: string | null;
+  ical_missing_count?: number;
   external_id?: string | null;
   source_accommodation_record_id?: string | null;
   source_booking_record_id?: string | null;
@@ -218,6 +220,7 @@ export type IcalSource = {
   name: string;
   url: string;
   channel_type: IcalChannelType;
+  retired_at?: string | null;
   paused: boolean;
   last_synced_at: string | null;
   last_status: string | null;
@@ -398,6 +401,7 @@ export function useProperty(session: Session | null | undefined) {
     session: Session;
     property: Property | null | undefined;
     units: Unit[];
+    unitsPending?: boolean;
     error: string | null;
   } | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -411,7 +415,7 @@ export function useProperty(session: Session | null | undefined) {
     (async () => {
       setResult((previous) =>
         previous?.property && previous.session.user.id === session.user.id
-          ? { ...previous, session, error: null }
+          ? { ...previous, session, unitsPending: true, error: null }
           : { session, property: undefined, units: [], error: null },
       );
       const { data: props, error: propertyError } = await supabase
@@ -433,6 +437,7 @@ export function useProperty(session: Session | null | undefined) {
       setResult((previous) => ({
         session,
         property: p,
+        unitsPending: !!p,
         units:
           p && previous?.session === session && previous.property?.id === p.id
             ? previous.units
@@ -480,6 +485,8 @@ export function useProperty(session: Session | null | undefined) {
   return {
     property: session === null ? null : current?.property,
     units: current?.units ?? [],
+    // A real empty result must be distinguishable from a unit list still in flight.
+    unitsPending: current?.unitsPending === true,
     error: current && current.session === session ? current.error : null,
     reload: () => setReloadTick((t) => t + 1),
   };

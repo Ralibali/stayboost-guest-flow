@@ -2,7 +2,7 @@ import "@/components/app/owner-welcome.css";
 import { AdminDateInput } from "@/components/app/AdminDateInput";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ReloadOwnerProperty, supabase } from "@/lib/supabase";
 import { trackOwnerOnboardingSucceeded } from "@/lib/owner-funnel";
 
@@ -33,6 +33,22 @@ function OnboardingPage() {
     contact_phone: "",
     review_url: "",
   });
+  useEffect(() => {
+    let current = true;
+    void supabase?.auth
+      ?.getSession?.()
+      .then(({ data }) => {
+        const suggested: unknown = data.session?.user.user_metadata?.property_name;
+        if (current && typeof suggested === "string" && suggested.trim())
+          setForm((prev) => (prev.name ? prev : { ...prev, name: suggested.trim().slice(0, 120) }));
+      })
+      .catch(() => {
+        /* The name can still be entered manually. */
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
   const [units, setUnits] = useState<UnitDraft[]>([emptyUnit()]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

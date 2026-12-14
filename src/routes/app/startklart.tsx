@@ -3,13 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, FileUp, Loader2, RefreshCw } from "lucide-react";
 import { supabase, useProperty, useSession } from "@/lib/supabase";
 import { prepareSirvoyImport } from "@/lib/sirvoy-cutover";
-import { CalendarReadiness } from "@/components/app/CalendarReadiness";
+import { receiptSeller } from "../../../supabase/functions/_shared/receipt";
+import { useCalendarReadiness } from "@/components/app/CalendarReadiness";
 import { StripeReadinessDetails } from "@/components/app/StripeReadinessDetails";
 import { StripeConnectionCheck } from "@/components/app/StripeConnectionCheck";
 import { StripeCheckoutCheck } from "@/components/app/StripeCheckoutCheck";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
 import {
   isLaunchReadiness,
+  paymentCheckText,
   smsLaunchReadiness,
   type LaunchReadiness,
 } from "@/lib/launch-readiness";
@@ -17,7 +19,7 @@ import {
 export const Route = createFileRoute("/app/startklart")({ component: LaunchPage });
 function LaunchPage() {
   const session = useSession();
-  const { property, units } = useProperty(session);
+  const { property, units, unitsPending, error: propertyError, reload } = useProperty(session);
   const [content, setContent] = useState("");
   const [basic, setBasic] = useState("");
   const [guestCounts, setGuestCounts] = useState<Record<string, number>>({});
@@ -33,6 +35,7 @@ function LaunchPage() {
   const readinessRequest = useRef(0);
   const propertyId = property?.id;
   const ownerId = session?.user.id;
+  const calendar = useCalendarReadiness({ propertyId, units, refresh: calendarRefresh });
   const refresh = useCallback(async () => {
     if (!supabase || !propertyId || !ownerId) return;
     const request = ++readinessRequest.current;
@@ -40,7 +43,7 @@ function LaunchPage() {
     setConnectionError(null);
     try {
       const { data, error: loadError } = await supabase.functions.invoke("booking-import", {
-        body: { propertyId, action: "readiness" },
+        body: { propertyId, action: "readiness", includePaymentCheck: true },
       });
       if (loadError || !isLaunchReadiness(data))
         throw new Error(
@@ -68,6 +71,8 @@ function LaunchPage() {
     propertyId: string;
     ownerId: string;
     connected: boolean;
+    revision: number;
+    failed: boolean;
   } | null>(null);
   const cardsConnected =
     cardReadiness?.propertyId === propertyId &&
@@ -78,15 +83,28 @@ function LaunchPage() {
     let alive = true;
     void (async () => {
       try {
-        const { data } = await supabase!
+        const { data, error } = await supabase!
           .from("stripe_accounts")
           .select("charges_enabled")
           .eq("property_id", propertyId)
           .maybeSingle();
         if (alive)
-          setCardReadiness({ propertyId, ownerId, connected: data?.charges_enabled === true });
+          setCardReadiness({
+            propertyId,
+            ownerId,
+            connected: data?.charges_enabled === true,
+            revision: calendarRefresh,
+            failed: !!error,
+          });
       } catch {
-        if (alive) setCardReadiness({ propertyId, ownerId, connected: false });
+        if (alive)
+          setCardReadiness({
+            propertyId,
+            ownerId,
+            connected: false,
+            revision: calendarRefresh,
+            failed: true,
+          });
       }
     })();
     return () => {
@@ -161,9 +179,61 @@ function LaunchPage() {
       setBusy(false);
     }
   };
+  if (!property && propertyError)
+    return (
+      <div role="alert" className="space-y-3">
+        <p>{propertyError}</p>
+        <button type="button" className="workspace-secondary" onClick={reload}>
+          Försök igen
+        </button>
+      </div>
+    );
   if (!property) return null;
   const smsReadiness = smsLaunchReadiness(connections);
+  const pending =
+    unitsPending ||
+    calendar.loading ||
+    checking ||
+    (!connections && !connectionError) ||
+    cardReadiness?.propertyId !== propertyId ||
+    cardReadiness?.ownerId !== ownerId ||
+    cardReadiness?.revision !== calendarRefresh;
+  const unavailable = !!(
+    propertyError ||
+    connectionError ||
+    calendar.error ||
+    cardReadiness?.failed
+  );
+  const seller = receiptSeller(property);
   const checks = [
+    {
+      label: "Kalenderkopplingar",
+      detail: calendar.detail,
+      action: "Granska kopplingar",
+      hash: undefined,
+      ok: calendar.ok,
+      href: "/app/kallor" as const,
+    },
+    {
+      label: "Överlappande vistelser",
+      detail: calendar.clashes
+        ? calendar.clashes + " poster behöver granskas. Datumen hålls upptagna."
+        : "Inga krockar bland pågående eller kommande vistelser.",
+      action: "Granska bokningar",
+      hash: undefined,
+      ok: calendar.clashes === 0,
+      href: "/app/bokningar" as const,
+    },
+    {
+      label: "Kvitton och företagsuppgifter",
+      detail: seller?.address
+        ? "Företagsuppgifter finns sparade."
+        : "Kontrollera företagsnamn, organisationsnummer, momsnummer och adress.",
+      action: "Fyll i kvittouppgifter",
+      hash: "kvitton",
+      ok: !!seller?.address,
+      href: "/app/installningar" as const,
+    },
     {
       label: "Aktiva boenden har kapacitet och pris",
       action: "Fyll i boenden och priser",
@@ -222,56 +292,107 @@ function LaunchPage() {
   ];
   const completed = checks.filter((check) => check.ok).length;
   const nextCheck = checks.find((check) => !check.ok);
+  const ready = !pending && !unavailable;
+  const receiptMissing = !seller?.address;
+  const blockers = [
+    !calendar.ok && calendar.detail,
+    !property.booking_enabled && "Bokningssidan är pausad.",
+  ].filter(Boolean);
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Kom igång</h1>
-        <p className="mt-2 text-sm text-ink/65">
-          Gör bokningssidan redo, steg för steg. Kontrollerna nedan hjälper dig se vad som återstår.
+        <h1 className="mt-2 font-[Fraunces] text-3xl font-semibold">Startkontroll</h1>
+        <p className="mt-2 text-sm text-ink/70">
+          Se vad som påverkar bokningar, kvitton och gästmeddelanden.
         </p>
       </header>
       <section
-        className="rounded-2xl bg-[color:var(--forest)] p-5 text-white sm:p-7"
         aria-label="Nästa steg"
+        aria-busy={pending}
+        className="rounded-[18px] border border-[#e8e5d9] bg-[#fffdf4] p-5 text-[#111] sm:p-7"
       >
-        <p className="text-xs font-semibold uppercase tracking-wider text-white/65">
-          {completed} av {checks.length} grundkontroller klara
+        <p role="status" className="text-sm font-semibold text-[#17432a]">
+          {pending
+            ? "Hämtar aktuella uppgifter…"
+            : unavailable
+              ? "Kontrollen är ofullständig"
+              : completed + " av " + checks.length + " kontroller klara"}
         </p>
-        <h2 className="mt-2 font-[Fraunces] text-2xl font-semibold text-white">
-          {nextCheck ? nextCheck.label : "Dags att prova bokningen"}
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/75">
-          {nextCheck
-            ? "Fortsätt där du är. Sparade uppgifter finns kvar när du kommer tillbaka."
-            : "Inställningarna är klara. Kontrollera kalendern nedan och genomför en provbokning innan du länkar från hemsidan."}
-        </p>
-        {nextCheck ? (
-          <Link
-            to={nextCheck.href}
-            hash={nextCheck.hash}
-            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[color:var(--forest)]"
-          >
-            {nextCheck.action}{" "}
-            <span aria-hidden="true" className="ml-2">
-              →
-            </span>
-          </Link>
-        ) : (
-          <Link
-            to="/boka/$slug"
-            params={{ slug: property.slug }}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[color:var(--forest)]"
-          >
-            Öppna bokningssidan{" "}
-            <span aria-hidden="true" className="ml-2">
-              ↗
-            </span>
-          </Link>
+        {ready && (
+          <>
+            <div className="mt-4 grid gap-2 text-sm">
+              {connections?.paymentCheck && (
+                <p
+                  role="status"
+                  className={
+                    connections.paymentCheck.status === "verified" ||
+                    connections.paymentCheck.status === "waiting"
+                      ? "max-w-2xl leading-relaxed text-ink/80"
+                      : "rounded-lg bg-[#fdf3d7] p-3 text-[#6e4e06]"
+                  }
+                >
+                  <strong className="block text-ink">Senaste betalningen via Stripe</strong>
+                  {paymentCheckText(connections.paymentCheck)}
+                </p>
+              )}
+              {blockers.length > 0 && (
+                <p className="rounded-lg bg-[#faeae6] p-3 text-[#8a2c17]">
+                  <strong>Hindrar bokning</strong> · {blockers.join(" ")}
+                </p>
+              )}
+              {receiptMissing && (
+                <p className="rounded-lg bg-[#fdf3d7] p-3 text-[#6e4e06]">
+                  <strong>Återstår för kvitton</strong> · Kontrollera företagets uppgifter.
+                </p>
+              )}
+              {calendar.clashes > 0 && (
+                <p className="rounded-lg bg-[#fdf3d7] p-3 text-[#6e4e06]">
+                  <strong>Behöver granskas</strong> · {calendar.clashes} bokningsposter överlappar.
+                </p>
+              )}
+            </div>
+            <h2 className="mt-4 font-[Fraunces] text-2xl font-semibold">
+              {nextCheck
+                ? nextCheck.label
+                : connections?.paymentCheck?.status === "verified"
+                  ? "Bokning och betalning"
+                  : "Dags att prova bokningen"}
+            </h2>
+            {nextCheck ? (
+              <Link
+                to={nextCheck.href}
+                hash={nextCheck.hash}
+                className="mt-5 inline-flex min-h-11 items-center rounded-[13px] bg-[#ffe36e] px-5 py-3 text-sm font-semibold text-[#111] hover:bg-[#ffea8a]"
+              >
+                {nextCheck.action}{" "}
+                <span aria-hidden="true" className="ml-2">
+                  →
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/boka/$slug"
+                params={{ slug: property.slug }}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex min-h-11 items-center rounded-[13px] bg-[#ffe36e] px-5 py-3 text-sm font-semibold text-[#111] hover:bg-[#ffea8a]"
+              >
+                Öppna bokningssidan{" "}
+                <span aria-hidden="true" className="ml-2">
+                  ↗
+                </span>
+              </Link>
+            )}
+          </>
+        )}
+        {!pending && unavailable && (
+          <p role="alert" className="mt-2">
+            {propertyError ??
+              "Alla svar gick inte att hämta. Uppdatera startkontrollen innan du öppnar bokningen."}
+          </p>
         )}
       </section>
-      {!nextCheck && property.booking_enabled && (
+      {ready && !nextCheck && property.booking_enabled && (
         <Link
           to="/app/installningar"
           hash="hemsida"
@@ -283,7 +404,7 @@ function LaunchPage() {
       <section className="card-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Startkontroll</h2>
+            <h2 className="font-semibold">Alla kontroller</h2>
             <p className="text-sm text-ink/70">
               Se varje kontroll och ändra dina inställningar här.
             </p>
@@ -291,19 +412,21 @@ function LaunchPage() {
           <button
             type="button"
             onClick={() => {
+              reload();
               setCalendarRefresh((value) => value + 1);
               void refresh();
             }}
-            disabled={checking}
-            aria-busy={checking}
+            disabled={checking || unitsPending}
+            aria-busy={checking || unitsPending}
             className="inline-flex min-h-11 items-center gap-2 text-sm text-forest disabled:opacity-50"
           >
             <RefreshCw size={16} className={checking ? "animate-spin" : undefined} /> Uppdatera
           </button>
         </div>
         <p className="mt-2 text-sm text-ink/60">
-          Kontrollen visar sparade inställningar. Betalning och meddelandeleverans verifieras med en
-          genomförd provbokning.
+          Poängen gäller inställningarna. Den senaste betalda direktbokningen via Stripe
+          kontrolleras separat när du öppnar eller uppdaterar sidan. Kontrollera även att gästmejlet
+          kommer fram.
         </p>
         {connectionError ? (
           <p role="alert" className="mt-3 text-sm text-red-700">
@@ -311,35 +434,31 @@ function LaunchPage() {
           </p>
         ) : null}
         <ul className="mt-4 divide-y divide-line">
-          <CalendarReadiness
-            key={property.id}
-            propertyId={property.id}
-            units={units}
-            refresh={calendarRefresh}
-          />
-          {checks.map((c) => (
-            <li key={c.label} className="flex items-center gap-3 py-3">
-              {c.ok ? (
-                <CheckCircle2 size={20} className="shrink-0 text-forest" />
-              ) : (
-                <Circle size={20} className="shrink-0 text-amber-600" />
-              )}
-              <span className="flex-1 text-sm">
-                {c.label}
-                <span className="ml-2 text-xs text-ink/50">
-                  {c.ok ? "Kontrollerat" : "Återstår"}
+          {ready &&
+            checks.map((c) => (
+              <li key={c.label} className="flex items-center gap-3 py-3">
+                {c.ok ? (
+                  <CheckCircle2 size={20} className="shrink-0 text-forest" />
+                ) : (
+                  <Circle size={20} className="shrink-0 text-amber-600" />
+                )}
+                <span className="flex-1 text-sm">
+                  {c.label}
+                  {c.detail && <span className="mt-1 block text-xs text-ink/75">{c.detail}</span>}
+                  <span className="ml-2 text-xs text-ink/50">
+                    {c.ok ? "Kontrollerat" : "Återstår"}
+                  </span>
                 </span>
-              </span>
-              <Link
-                to={c.href}
-                hash={c.hash}
-                aria-label={`${c.ok ? "Ändra" : "Öppna"}: ${c.label}`}
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-forest"
-              >
-                {c.ok ? "Ändra" : "Öppna"}
-              </Link>
-            </li>
-          ))}
+                <Link
+                  to={c.href}
+                  hash={c.hash}
+                  aria-label={`${c.ok ? "Ändra" : "Öppna"}: ${c.label}`}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-forest"
+                >
+                  {c.ok ? "Ändra" : "Öppna"}
+                </Link>
+              </li>
+            ))}
         </ul>
         {/* These checks cover the one place set up with StayBoost's own Stripe
             account. Other places connect their own under Inställningar. */}

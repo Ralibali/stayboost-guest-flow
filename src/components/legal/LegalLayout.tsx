@@ -43,6 +43,12 @@ export function LegalLayout({
             Personuppgiftsbiträdesavtal
           </Link>
         </div>
+        <p className="mt-5 text-sm text-ink/75">
+          Aurora Media AB · Org.nr 559272-0220 · Stjärnorp skolan 1, 585 78 Vreta Kloster, Sverige ·{" "}
+          <a href="mailto:info@auroramedia.se" className="underline">
+            info@auroramedia.se
+          </a>
+        </p>
       </article>
     </main>
   );

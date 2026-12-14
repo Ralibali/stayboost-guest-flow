@@ -148,7 +148,8 @@ export function CaseStudy() {
             </div>
             <p className="mt-6 text-xs text-[color:var(--ink)]/55 tabular-nums">
               Sammanlagd merförsäljning: {formatSek(stats.paidAddonRevenueSek)}. Beloppen är
-              avrundade till hela kronor.
+              avrundade till hela kronor. Fördelningen gäller 2026. Utbudet kan ändras mellan
+              säsonger.
             </p>
           </div>
         </div>
@@ -162,7 +163,8 @@ export function CaseStudy() {
             </time>{" "}
             redovisar {formatInt(SIRVOY_EXPORT_STATS.bookings2026)} bokningar och{" "}
             {formatSek(SIRVOY_EXPORT_STATS.paidAddonRevenueSek)} i tillval för 2026. En bokning kan
-            förekomma i båda systemen, så exporten redovisas separat.
+            förekomma i båda systemen. Sirvoys export omfattar även tillval registrerade där.
+            Summorna ska därför inte läggas ihop.
           </p>
         </details>
         <SignupCta location="case-study" className="mt-5" />

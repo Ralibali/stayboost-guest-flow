@@ -236,6 +236,15 @@ describe("session-bound property snapshots", () => {
     renders.length = 0;
   });
 
+  it("distinguishes a delayed unit list from a completed empty result", async () => {
+    const delayed = deferred<QueryResult<Unit>>();
+    mocks.units.mockReturnValueOnce(delayed.promise);
+    await act(async () => root.render(<Probe session={owner} />));
+    await act(async () => propertyQuery.resolve({ data: [property], error: null }));
+    expect(renders.at(-1)).toMatchObject({ property, units: [], unitsPending: true, error: null });
+    await act(async () => delayed.resolve({ data: [], error: null }));
+    expect(renders.at(-1)).toMatchObject({ property, units: [], unitsPending: false, error: null });
+  });
   it("keeps a known same-owner property mounted during token refresh", async () => {
     await act(async () => root.render(<Probe session={owner} />));
     await act(async () => propertyQuery.resolve({ data: [property], error: null }));
