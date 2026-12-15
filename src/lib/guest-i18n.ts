@@ -26,6 +26,8 @@ const strings = {
     departure: "Dags för utcheckning",
     finished: "Tack för din vistelse",
     no_show: "Kontakta boendet om din vistelse",
+    unpaid: "Ej betald",
+    selectedAddons: "Dina valda tillval",
     addons: "Dina bokade tillval",
     quantity: "st",
     addonChanged: "Bokningen har ändrats – värden behöver se över leveransen",
@@ -111,6 +113,8 @@ const strings = {
     refundIfCancelled: "Avbokar du nu får du tillbaka {amount} ({percent} %).",
     noRefundIfCancelled: "Avbokar du nu återbetalas inget enligt avbokningsvillkoren.",
     unpaidCancel: "Ingen betalning har dragits. Datumen släpps direkt när du avbokar.",
+    manualProtection:
+      "Har du köpt avbokningsskydd? Mejla värden innan du avbokar så att skyddet räknas med i återbetalningen.",
     protectionApplies: "Ditt avbokningsskydd gäller.",
     protectionFeeKept: "Avbokningsskyddet ({amount}) återbetalas inte.",
     refundToCard: "Pengarna går tillbaka till kortet du betalade med, oftast inom 5–10 bankdagar.",
@@ -159,6 +163,8 @@ const strings = {
     departure: "Time to check out",
     finished: "Thank you for your stay",
     no_show: "Contact the property about your stay",
+    unpaid: "Unpaid",
+    selectedAddons: "Your selected extras",
     addons: "Your booked extras",
     quantity: "pcs",
     addonChanged: "Your booking has changed – your host needs to review delivery",
@@ -243,6 +249,8 @@ const strings = {
     refundIfCancelled: "If you cancel now you get {amount} back ({percent} %).",
     noRefundIfCancelled: "If you cancel now, nothing is refunded under the cancellation terms.",
     unpaidCancel: "No payment has been taken. Your dates are released as soon as you cancel.",
+    manualProtection:
+      "Bought cancellation protection? Email the host before cancelling so your refund takes the protection into account.",
     protectionApplies: "Your cancellation protection applies.",
     protectionFeeKept: "The cancellation protection ({amount}) is not refunded.",
     refundToCard:
@@ -292,6 +300,8 @@ const strings = {
     departure: "Zeit für den Check-out",
     finished: "Vielen Dank für Ihren Aufenthalt",
     no_show: "Kontaktieren Sie die Unterkunft zu Ihrem Aufenthalt",
+    unpaid: "Nicht bezahlt",
+    selectedAddons: "Ihre ausgewählten Extras",
     addons: "Ihre gebuchten Extras",
     quantity: "Stk.",
     addonChanged: "Ihre Buchung wurde geändert – die Lieferung muss geprüft werden",
@@ -382,6 +392,8 @@ const strings = {
       "Wenn Sie jetzt stornieren, wird gemäß den Stornierungsbedingungen nichts erstattet.",
     unpaidCancel:
       "Es wurde noch keine Zahlung abgebucht. Ihre Daten werden mit der Stornierung sofort freigegeben.",
+    manualProtection:
+      "Haben Sie einen Stornoschutz gebucht? Schreiben Sie dem Gastgeber vor der Stornierung eine E-Mail, damit der Schutz bei der Erstattung berücksichtigt wird.",
     protectionApplies: "Ihr Stornierungsschutz gilt.",
     protectionFeeKept: "Der Stornierungsschutz ({amount}) wird nicht erstattet.",
     refundToCard:
@@ -434,6 +446,8 @@ const strings = {
     departure: "Tid til udtjekning",
     finished: "Tak for dit ophold",
     no_show: "Kontakt overnatningsstedet om dit ophold",
+    unpaid: "Ikke betalt",
+    selectedAddons: "Dine valgte tilvalg",
     addons: "Dine bookede tilvalg",
     quantity: "stk.",
     addonChanged: "Bookingen er ændret – værten skal gennemgå leveringen",
@@ -522,6 +536,8 @@ const strings = {
       "Afbestiller du nu, tilbagebetales intet ifølge afbestillingsbetingelserne.",
     unpaidCancel:
       "Der er ikke trukket nogen betaling. Dine datoer frigives, så snart du afbestiller.",
+    manualProtection:
+      "Har du købt afbestillingsbeskyttelse? Skriv til værten inden afbestilling, så beskyttelsen indgår i tilbagebetalingen.",
     protectionApplies: "Din afbestillingsbeskyttelse gælder.",
     protectionFeeKept: "Afbestillingsbeskyttelsen ({amount}) tilbagebetales ikke.",
     refundToCard:
@@ -571,6 +587,8 @@ const strings = {
     departure: "Tid for utsjekking",
     finished: "Takk for oppholdet",
     no_show: "Kontakt overnattingsstedet om oppholdet ditt",
+    unpaid: "Ikke betalt",
+    selectedAddons: "Dine valgte tillegg",
     addons: "Dine bestilte tillegg",
     quantity: "stk.",
     addonChanged: "Bestillingen er endret – verten må se over leveringen",
@@ -658,6 +676,8 @@ const strings = {
     noRefundIfCancelled:
       "Avbestiller du nå, tilbakebetales ingenting etter avbestillingsvilkårene.",
     unpaidCancel: "Ingen betaling er trukket. Datoene frigis med en gang du avbestiller.",
+    manualProtection:
+      "Har du kjøpt avbestillingsbeskyttelse? Send en e-post til verten før du avbestiller, slik at beskyttelsen tas med i refusjonen.",
     protectionApplies: "Avbestillingsbeskyttelsen din gjelder.",
     protectionFeeKept: "Avbestillingsbeskyttelsen ({amount}) tilbakebetales ikke.",
     refundToCard: "Pengene går tilbake til kortet du betalte med, vanligvis innen 5–10 virkedager.",

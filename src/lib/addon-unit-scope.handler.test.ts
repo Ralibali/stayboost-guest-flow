@@ -525,6 +525,9 @@ it.each([
   { slug: "glamping", language: "sv", returnTo: undefined },
   { slug: "anlaggning-c96440", language: "en", returnTo: undefined },
   { slug: "anlaggning-c96440", language: "de", returnTo: "goglamping" },
+  { slug: "anlaggning-c96440", language: "sv", returnTo: "goglamping", returnOnCancel: "true" },
+  { slug: "anlaggning-c96440", language: "sv", returnOnCancel: true },
+  { slug: "other", language: "en", returnTo: "goglamping", returnOnCancel: true },
 ])("keeps cancelled checkout resumable for $slug in $language", async (request) => {
   const appBase = "https://booking.example.test";
   const f = fixture("all", [], { PUBLIC_APP_URL: appBase });
@@ -570,6 +573,37 @@ it.each([
   expect(f.tables.booking_addons).toHaveLength(1);
   expect(f.createCheckoutSession).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["sv", ""],
+  ["en", "/en"],
+  ["de", "/de"],
+])(
+  "keeps a resumable %s hold on the site with no token in the Stripe return URLs",
+  async (language, prefix) => {
+    const f = fixture("all");
+    f.tables.properties[0].slug = "anlaggning-c96440";
+    const response = await f.post("tent1", {
+      slug: "anlaggning-c96440",
+      language,
+      returnTo: "goglamping",
+      returnOnCancel: true,
+    });
+    expect(response.status).toBe(200);
+    const { guestToken } = await response.json();
+    const params = f.createCheckoutSession.mock.calls[0][0];
+    const base = `https://goglampingsweden.se${prefix}/boka?payment=`;
+    expect(params.successUrl).toBe(base + "paid#boka");
+    expect(params.cancelUrl).toBe(base + "cancelled#boka");
+    expect(String(params.cancelUrl)).not.toContain(guestToken);
+    expect(f.tables.bookings).toHaveLength(1);
+    expect(f.tables.bookings[0]).toMatchObject({
+      status: "confirmed",
+      payment_status: "pending",
+      stripe_session_id: "cs_mock",
+    });
+  },
+);
 
 it("sends a guest from the glamping frame back to the site after payment", async () => {
   const f = fixture("all");

@@ -12,6 +12,7 @@ import { CheckoutForm, Route } from "../routes/boka/$slug";
 import { getStrings, LOCALES } from "./boka-i18n";
 import * as bookingOffer from "./booking-offer";
 import type { EngineUnit } from "./booking-offer";
+import { GOGLAMPING_PROPERTY_SLUG } from "./glamping-embed";
 import { addIsoDays } from "./booking-search";
 import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { policyTermLines } from "./cancellation-text";
@@ -322,6 +323,37 @@ describe("the booking page's steps", () => {
     expect(document.activeElement).toBe(day("2027-06-16"));
   });
 
+  it("brings the first possible check-out into view for end-of-month arrivals", async () => {
+    const planner = createStayPlanner([tent("a", { minStay: 2 })], {
+      ...window_,
+      today: "2027-05-01",
+    });
+    const pick = vi.fn();
+    const move = vi.fn();
+    await act(async () =>
+      root.render(
+        <StayCalendar
+          today="2027-05-01"
+          monthOffset={0}
+          maxOffset={3}
+          onMonthOffset={move}
+          day={planCalendar(planner, two, null).day}
+          checkin={null}
+          checkout={null}
+          shortest={null}
+          onPick={pick}
+          lang="sv"
+          locale={LOCALES.sv}
+        />,
+      ),
+    );
+    await act(async () => day("2027-05-29").click());
+    expect(move).not.toHaveBeenCalled();
+    await act(async () => day("2027-05-30").click());
+    expect(move).toHaveBeenCalledWith(1);
+    expect(pick.mock.calls).toEqual([["2027-05-29"], ["2027-05-30"]]);
+  });
+
   it("shows contact help instead of confirming an unverified glamping payment return", async () => {
     const previousUrl = window.location.href;
     const slug = "anlaggning-c96440";
@@ -367,6 +399,155 @@ describe("the booking page's steps", () => {
       fetchOffer.mockRestore();
       params.mockRestore();
       Object.defineProperty(window, "parent", { value: window, configurable: true });
+      window.history.replaceState({}, "", previousUrl);
+    }
+  });
+
+  it("shows all errors, extras and the configured price bands on the Berg booking page", async () => {
+    const today = stockholmDay();
+    const previousUrl = window.location.href;
+    window.history.replaceState({}, "", "?lang=sv");
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: GOGLAMPING_PROPERTY_SLUG });
+    const extraNames = ["Husdjur", "Tidig incheckning", "Sen utcheckning", "Avbokningsskydd"];
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Bergs Slussar",
+        slug: GOGLAMPING_PROPERTY_SLUG,
+        contactEmail: null,
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(today, 60),
+        discountCodes: true,
+        bookingForm: {
+          questions: [{ id: "name", label: "Gästens namn", required: true }],
+        },
+      },
+      units: [
+        tent("a", {
+          amenities: [
+            "Wifi",
+            "Tvättmaskin",
+            "Fläkt",
+            "Kylskåp",
+            "Kaffemaskin",
+            "Rökfritt",
+            "Dusch",
+          ],
+          maxGuests: 4,
+          partyPricingEnabled: true,
+          adultPrices: [995, 1995, 2895, 3495],
+          childPriceBasis: "per_booking",
+          childPricePerBooking: 329,
+          childFreeThroughAge: 3,
+          childMaxAge: 12,
+        }),
+      ],
+      addons: extraNames.map((name, i) => ({
+        id: String(i),
+        name,
+        description: null,
+        imageUrl: null,
+        availableFrom: null,
+        availableTo: null,
+        price: [499, 400, 400, 399][i],
+        priceType: "per_booking",
+        maxQuantity: 1,
+      })),
+    });
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status: 503 }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const Page = Route.options.component!;
+      await act(async () => root.render(<Page />));
+      expect(container.textContent!.replace(/\s/g, " ")).toContain(
+        "0–3 år gratis · 4–12 år 329 kr per barn och vistelse",
+      );
+      await act(async () => day(today).click());
+      await act(async () => day(addIsoDays(today, 1)).click());
+      await act(async () => button("Visa lediga boenden")!.click());
+      const card = container.querySelector(".sb-tent-card")!;
+      expect(card.textContent).not.toMatch(/Wifi|Tvättmaskin/);
+      expect(card.textContent).toContain("Rökfritt");
+      expect(card.textContent).toContain("Gemensam dusch ca 150 m bort");
+      expect(card.textContent).toContain("Husdjur som tillval");
+      expect(card.textContent).toContain("Kaffe och te");
+      await act(async () => button("Välj: Tält a")!.click());
+      for (const name of extraNames) await act(async () => button(`Lägg till: ${name}`)!.click());
+      await act(async () => button("Fortsätt")!.click());
+      const form = container.querySelector("form")!;
+      expect(form.querySelectorAll(".sb-extra-card.is-selected")).toHaveLength(4);
+      expect(form.textContent).toContain("Mejla värden innan du avbokar");
+      expect(form.querySelector('[aria-label^="Öka:"]')).toBeNull();
+      expect(form.querySelector('[placeholder="Rabattkod"]')).not.toBeNull();
+      const country = form.querySelector<HTMLSelectElement>('select[autocomplete="country"]')!;
+      expect(country.value).toBe("SE");
+      expect(country.selectedOptions[0].textContent).toBe("Sverige");
+      const invalid = () => [...form.querySelectorAll('[aria-invalid="true"]')];
+      const submit = () =>
+        act(async () => {
+          form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        });
+      expect(invalid()).toHaveLength(0);
+      await submit();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(invalid().map((node) => node.getAttribute("data-booking-field"))).toEqual([
+        "name",
+        "email",
+        "tel",
+        "address-line1",
+        "postal-code",
+        "address-level2",
+        "question-name",
+        "terms",
+      ]);
+      for (const node of invalid())
+        expect(
+          document.getElementById(node.getAttribute("aria-describedby")!)?.textContent,
+        ).toBeTruthy();
+      const input = (field: string) =>
+        form.querySelector<HTMLInputElement>(`[data-booking-field="${field}"]`)!;
+      const enter = (field: string, value: string) =>
+        act(async () => {
+          const node = input(field);
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+            node,
+            value,
+          );
+          node.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      await enter("name", "Test Testsson");
+      expect(invalid()).toHaveLength(7);
+      await enter("email", "invalid");
+      expect(input("email").getAttribute("aria-invalid")).toBe("true");
+      await enter("email", "test@example.test");
+      await enter("tel", "0701234567");
+      await enter("address-line1", "Testgatan 1");
+      await enter("postal-code", "12345");
+      await enter("address-level2", "Teststad");
+      await enter("question-name", "Test Testsson");
+      await act(async () => input("terms").click());
+      expect(invalid()).toHaveLength(0);
+      await act(async () => {
+        country.value = "DE";
+        country.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await submit();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+      expect(body.address.country).toBe("Tyskland");
+      expect(body.addons).toHaveLength(4);
+      expect(body.expectedTotal).toBe(3693);
+    } finally {
+      fetchOffer.mockRestore();
+      params.mockRestore();
       window.history.replaceState({}, "", previousUrl);
     }
   });

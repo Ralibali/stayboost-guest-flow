@@ -7,7 +7,6 @@
  * offer; the booking engine checks everything again when the guest books.
  */
 import {
-  nightlyPriceWithRules,
   partyIssue,
   partySize,
   quoteStay,
@@ -16,7 +15,12 @@ import {
   type UnitPricing,
 } from "../../supabase/functions/_shared/pricing";
 import { rulesForUnit } from "../../supabase/functions/_shared/rate-rules";
-import { findAvailableStays, type SearchUnit, type StaySuggestion } from "./booking-search";
+import {
+  addIsoDays,
+  findAvailableStays,
+  type SearchUnit,
+  type StaySuggestion,
+} from "./booking-search";
 
 export type PlanUnit = SearchUnit;
 
@@ -60,16 +64,18 @@ export type CalendarDay = {
   iso: string;
   /** The guest can pick the date now. */
   selectable: boolean;
-  /** No accommodation that fits the party is free this night. */
+  /** Earliest departure if this date is chosen as the new arrival. */
+  firstCheckout: string | null;
+  /** Every open accommodation fitting the party is booked. */
   full: boolean;
-  /** Lowest price for this night among accommodations free that night. */
+  /** Lowest first-night price, or total for the stay when picking a check-out. */
   price: number | null;
   /**
    * Why a date that is not full cannot be picked: check-in or check-out is not
    * allowed that day, the stay would be shorter than required, the free nights
    * are too few for any stay to start, or a night on the way is taken.
    */
-  hint: "no_arrival" | "no_departure" | "min_stay" | "gap" | "unavailable" | null;
+  hint: "closed" | "no_arrival" | "no_departure" | "min_stay" | "gap" | "unavailable" | null;
 };
 
 type UnitCalendar<U extends PlanUnit = PlanUnit> = {
@@ -230,21 +236,6 @@ function fits(calendar: UnitCalendar, party: BookingParty): boolean {
   return !partyIssue(calendar.pricing, availabilityParty(party), calendar.unit.maxGuests);
 }
 
-function nightPrice(calendar: UnitCalendar, iso: string, party: BookingParty): number | null {
-  try {
-    const price = nightlyPriceWithRules(
-      calendar.pricing,
-      iso,
-      calendar.unit.rateRules ?? [],
-      calendar.unit.id,
-      calendar.unit.partyPricingEnabled ? party : undefined,
-    ).price;
-    return Number.isFinite(price) && price >= 0 ? price : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The calendar for one party. With no check-in chosen, dates that can start a
  * stay are selectable; once a check-in is chosen, dates after it that can end
@@ -259,12 +250,12 @@ export function planCalendar(
   const pricesKnown = partyComplete(party);
   const arrival = checkin ? daysBetween(planner.window.today, checkin) : Number.NaN;
   const choosingCheckout = Number.isInteger(arrival) && arrival >= 0 && arrival < planner.nights;
-  const shortest = choosingCheckout
-    ? fitting.reduce<number | null>((best, calendar) => {
-        const length = calendar.shortestFrom[arrival];
-        return length > 0 && (best === null || length < best) ? length : best;
-      }, null)
-    : null;
+  const shortestAt = (index: number) =>
+    fitting.reduce<number | null>((best, calendar) => {
+      const length = calendar.shortestFrom[index];
+      return length > 0 && (best === null || length < best) ? length : best;
+    }, null);
+  const shortest = choosingCheckout ? shortestAt(arrival) : null;
   const cache = new Map<string, CalendarDay>();
 
   const day = (iso: string): CalendarDay => {
@@ -278,15 +269,11 @@ export function planCalendar(
             index < planner.nights && !calendar.booked[index] && !calendar.closed[index],
         )
       : [];
-    let price: number | null = null;
-    if (pricesKnown)
-      for (const calendar of freeTonight) {
-        const candidate = nightPrice(calendar, iso, party);
-        if (candidate !== null && (price === null || candidate < price)) price = candidate;
-      }
-    const canStart =
-      inWindow &&
-      fitting.some((calendar) => index < planner.nights && calendar.shortestFrom[index] > 0);
+    const noVacancy =
+      inWindow && index < planner.nights && fitting.length > 0 && !freeTonight.length;
+    const closed = noVacancy && fitting.every((calendar) => calendar.closed[index]);
+    const minNights = inWindow && (!choosingCheckout || index < arrival) ? shortestAt(index) : null;
+    const canStart = minNights !== null;
 
     let selectable = canStart;
     let hint: CalendarDay["hint"] = null;
@@ -306,11 +293,30 @@ export function planCalendar(
     } else if (!canStart && freeTonight.length > 0) {
       hint = freeTonight.every((calendar) => calendar.noArrival[index]) ? "no_arrival" : "gap";
     }
+    // A closure or booking on the departure night need not prevent check-out.
+    if (!selectable && closed) hint = "closed";
+
+    // Use the same quotation as checkout. One-off charges (e.g. children per
+    // booking) belong in the first-night preview, but only once in the total.
+    let price: number | null = null;
+    if (pricesKnown) {
+      if (choosingCheckout && checkin) {
+        if (selectable && index > arrival) price = cheapestStay(planner, party, checkin, iso);
+      } else if (freeTonight.length) {
+        const nextDay = addIsoDays(iso, 1);
+        for (const calendar of freeTonight) {
+          if (canStart && !calendar.shortestFrom[index]) continue;
+          const quote = quoteFor(calendar, party, iso, nextDay);
+          if (quote && (price === null || quote.total < price)) price = quote.total;
+        }
+      }
+    }
     const result: CalendarDay = {
       iso,
       selectable: inWindow && selectable,
-      full: inWindow && index < planner.nights && freeTonight.length === 0,
-      price: inWindow && (selectable || !choosingCheckout || index <= arrival) ? price : null,
+      firstCheckout: minNights ? addIsoDays(iso, minNights) : null,
+      full: !selectable && noVacancy && !closed,
+      price,
       hint: inWindow ? hint : null,
     };
     cache.set(iso, result);

@@ -73,6 +73,100 @@ describe("one calendar for every accommodation", () => {
     expect(day("2027-06-12")).toMatchObject({ selectable: true, price: 1000 });
   });
 
+  it("distinguishes winter closures, full nights and a party that fits no tent", () => {
+    const winter = rule("closed", "2026-09-30", "2027-05-30");
+    const planner = createStayPlanner(
+      [
+        tent("a", { rateRules: [winter, rule("closed", "2027-06-02", "2027-06-02")] }),
+        tent("b", { rateRules: [winter], booked: [{ from: "2027-06-02", to: "2027-06-03" }] }),
+      ],
+      { ...window, today: "2026-12-15" },
+    );
+    const { day } = planCalendar(planner, two, null);
+    expect(day("2027-05-30")).toMatchObject({
+      selectable: false,
+      full: false,
+      hint: "closed",
+      price: null,
+    });
+    expect(day("2027-05-31")).toMatchObject({ selectable: true, full: false, hint: null });
+    expect(day("2027-06-02")).toMatchObject({ selectable: false, full: true });
+    expect(planCalendar(planner, four, null).day("2027-06-01")).toMatchObject({
+      selectable: false,
+      full: false,
+      price: null,
+    });
+  });
+
+  it("can check out on the first closed night unless departures are also blocked", () => {
+    const closure = rule("closed", "2027-06-05", "2027-06-30");
+    const departing = (rules: RateRule[]) =>
+      planCalendar(
+        createStayPlanner([tent("a", { rateRules: rules })], window),
+        two,
+        "2027-06-03",
+      ).day("2027-06-05");
+    expect(departing([closure])).toMatchObject({
+      selectable: true,
+      full: false,
+      hint: null,
+      price: 2000,
+    });
+    expect(departing([closure, rule("no_departure", "2027-06-05", "2027-06-05")])).toMatchObject({
+      selectable: false,
+      full: false,
+      price: null,
+    });
+  });
+
+  it("counts a child surcharge once in both the first-night preview and check-out totals", () => {
+    const family = tent("family", {
+      maxGuests: 4,
+      partyPricingEnabled: true,
+      adultPrices: [700, 1295, 2195, 2795],
+      childPriceBasis: "per_booking",
+      childPricePerBooking: 329,
+      childFreeThroughAge: 3,
+      childMaxAge: 12,
+      rateRules: [
+        rule("price_override", "2027-05-01", "2027-09-29", {
+          adult_prices: [995, 1995, 2895, 3495],
+        }),
+      ],
+    });
+    const planner = createStayPlanner([family], window);
+    const adultsWithChildren = { adults: 2, childrenAges: [4, 12] };
+    const arrival = "2027-06-10";
+    expect(planCalendar(planner, two, null).day(arrival).price).toBe(1995);
+    expect(planCalendar(planner, adultsWithChildren, null).day(arrival).price).toBe(2653);
+    const { day } = planCalendar(planner, adultsWithChildren, arrival);
+    expect(day(arrival).price).toBeNull();
+    expect(day("2027-06-11").price).toBe(2653);
+    expect(day("2027-06-12").price).toBe(4648);
+    expect(day("2027-06-25").price).toBeNull();
+    expect(
+      planCalendar(planner, { adults: 2, childrenAges: [3, 4] }, null).day(arrival).price,
+    ).toBe(2324);
+  });
+
+  it("does not use a cheaper tent in a quote if it cannot take the arrival or full stay", () => {
+    const planner = createStayPlanner(
+      [
+        tent("blocked", {
+          basePrice: 500,
+          rateRules: [rule("no_arrival", "2027-06-10", "2027-06-10")],
+        }),
+        tent("one-night", { booked: [{ from: "2027-06-11", to: "2027-06-13" }] }),
+        tent("free", { basePrice: 1600, cleaningFee: 250 }),
+      ],
+      window,
+    );
+    expect(planCalendar(planner, two, null).day("2027-06-10").price).toBe(1000);
+    const { day } = planCalendar(planner, two, "2027-06-10");
+    expect(day("2027-06-11").price).toBe(1000);
+    expect(day("2027-06-12").price).toBe(3450);
+  });
+
   it("leaves out accommodations the party does not fit in", () => {
     const planner = createStayPlanner(
       [

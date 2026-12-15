@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  backFromPayment,
+  checkoutReturnKind,
+  siteTakesCancelledReturn,
   bookingLanguage,
   EMBED_MAX_HEIGHT,
   EMBED_MIN_HEIGHT,
@@ -142,8 +143,12 @@ describe("Glamping embed contract", () => {
     expect(siteTakesPaidReturn("?lang=sv&embed=goglamping&returnTo=goglamping")).toBe(true);
     expect(siteTakesPaidReturn("?lang=sv&embed=goglamping")).toBe(false);
     expect(siteTakesPaidReturn("?returnTo=https://evil.example")).toBe(false);
-    expect(backFromPayment("?embed=goglamping&payment=paid")).toBe(true);
-    expect(backFromPayment("?embed=goglamping&payment=cancelled")).toBe(false);
-    expect(backFromPayment("")).toBe(false);
+    expect(siteTakesCancelledReturn("?returnTo=goglamping&returnOnCancel=1")).toBe(true);
+    expect(siteTakesCancelledReturn("?returnTo=goglamping")).toBe(false);
+    expect(siteTakesCancelledReturn("?returnOnCancel=1")).toBe(false);
+    expect(checkoutReturnKind("?embed=goglamping&payment=paid")).toBe("paid");
+    expect(checkoutReturnKind("?embed=goglamping&payment=cancelled")).toBe("cancelled");
+    expect(checkoutReturnKind("?payment=unknown")).toBeNull();
+    expect(checkoutReturnKind("")).toBeNull();
   });
 });

@@ -100,11 +100,78 @@ describe("five-language public booking", () => {
   });
 
   it.each([
+    ["sv", "Stängt", "kr"],
+    ["en", "Closed", "SEK"],
+    ["de", "Geschlossen", "SEK"],
+    ["da", "Lukket", "kr"],
+    ["no", "Stengt", "kr"],
+  ] as const)(
+    "shows closures and currency without example day numbers in %s",
+    (lang, closed, currency) => {
+      const planner = createStayPlanner(
+        [
+          {
+            ...unit,
+            rateRules: [
+              {
+                id: "season",
+                unit_id: null,
+                kind: "closed",
+                date_from: "2027-05-01",
+                date_to: "2027-05-30",
+                active: true,
+                fixed_price: null,
+                pct_delta: null,
+                min_stay: null,
+                priority: 1,
+              },
+            ],
+          },
+        ],
+        { today: "2027-05-01", through: "2027-08-31", maxNights: 14 },
+      );
+      const renderCalendar = (checkin: string | null) =>
+        renderToStaticMarkup(
+          <StayCalendar
+            today="2027-05-01"
+            monthOffset={0}
+            maxOffset={2}
+            onMonthOffset={noop}
+            day={planCalendar(planner, party, checkin).day}
+            checkin={checkin}
+            checkout={null}
+            shortest={null}
+            onPick={noop}
+            lang={lang}
+            locale={LOCALES[lang]}
+          />,
+        ).replace(/\u00a0/g, " ");
+      const html = renderCalendar(null);
+      const f = flowStrings(lang);
+      expect(html).toContain(`title="${closed}"`);
+      expect(html).not.toContain(f.hintFull);
+      expect(html).toContain(`${f.legendPrice} (${currency})`);
+      expect(html).toContain(
+        `${(1029).toLocaleString(LOCALES[lang]).replace(/\u00a0/g, " ")} ${currency}`,
+      );
+      const labels = html.slice(html.lastIndexOf("</button>")).replace(/<[^>]+>/g, "");
+      expect(labels).toContain(f.legendFree);
+      expect(labels).toContain(closed);
+      expect(labels).not.toContain("12");
+      const checkout = renderCalendar("2027-05-31");
+      expect(checkout).toContain(`${f.legendTotal} (${currency})`);
+      expect(checkout).toContain(
+        `${(1729).toLocaleString(LOCALES[lang]).replace(/\u00a0/g, " ")} ${currency}`,
+      );
+    },
+  );
+
+  it.each([
     [
       "da",
       "Vælg alder",
       "Børnetillæg · én gang pr. ophold",
-      "Pris pr. nat fra",
+      "Laveste pris for første nat",
       "Se alle billeder og læs mere",
       "Betalingen er modtaget",
     ],
@@ -112,7 +179,7 @@ describe("five-language public booking", () => {
       "no",
       "Velg alder",
       "Barnetillegg · én gang per opphold",
-      "Pris per natt fra",
+      "Laveste pris for første natt",
       "Se alle bilder og les mer",
       "Betalingen er mottatt",
     ],

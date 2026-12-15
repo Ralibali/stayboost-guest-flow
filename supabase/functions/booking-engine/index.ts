@@ -829,8 +829,11 @@ Deno.serve(async (req) => {
           successUrl: backToSite
             ? `https://goglampingsweden.se${sitePrefix}/boka?payment=paid#boka`
             : `${appBase}/g/${booking.guest_token}?paid=1&lang=${language}`,
-          // Keep the reservation reachable so the guest can resume this session.
-          cancelUrl: `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,
+          // Older frames cannot resume cancelled checkout. Keep their guest link.
+          cancelUrl:
+            backToSite && body?.returnOnCancel === true
+              ? `https://goglampingsweden.se${sitePrefix}/boka?payment=cancelled#boka`
+              : `${appBase}/g/${booking.guest_token}?cancelled=1&lang=${language}`,
           customerEmail: guestEmail,
           expiresAtUnix: stripeExpiresAtUnix,
           idempotencyKey: `stayboost-checkout-${booking.id}`,

@@ -108,6 +108,68 @@ afterEach(async () => {
 });
 
 describe("guest cancellation on the guest page", () => {
+  it.each([
+    ["pending", "Dina valda tillval", "Ej betald"],
+    ["paid", "Dina bokade tillval", "Bokat – inväntar leverans"],
+    ["expired", "", ""],
+  ])("labels extras correctly for a %s payment", async (status, heading, label) => {
+    fetchMock.mockResolvedValueOnce(
+      json(
+        view({
+          payment: { ...view().payment, status, canResume: status === "pending" },
+          addons: [
+            {
+              id: "dog",
+              name: "Husdjur",
+              quantity: 1,
+              dueDate: "2027-06-10",
+              status: "pending",
+            },
+          ],
+        }),
+      ),
+    );
+    await act(async () => root.render(<GuestPage />));
+    if (status === "expired") {
+      expect(text()).not.toContain("Husdjur");
+    } else {
+      expect(text()).toContain(heading);
+      expect(text()).toContain(label);
+    }
+    if (status !== "paid") {
+      expect(text()).not.toContain("Bokat – inväntar leverans");
+      expect(text()).not.toContain("Dina bokade tillval");
+      expect(text()).not.toContain("Planerat datum");
+    }
+    if (status === "pending") {
+      fetchMock.mockResolvedValueOnce(json({ checkoutUrl: "https://example.test/invalid" }));
+      await act(async () => button("Fortsätt betala med kort")!.click());
+      expect(posted()[1]).toEqual({ token: TOKEN, action: "resume_payment" });
+      expect(text()).toContain("Betalningen kunde inte öppnas");
+    }
+  });
+
+  it.each([
+    ["anlaggning-c96440", "2027-06-08", true],
+    ["anlaggning-c96440", "2027-06-01", false],
+    ["another-property", "2027-06-08", false],
+  ] as const)(
+    "flags manual protection for partial refunds at %s on %s",
+    async (slug, today, expected) => {
+      fetchMock.mockResolvedValueOnce(
+        json(
+          view({
+            property: { ...view().property, slug },
+            cancellation: cancellationQuote(paidBooking, { ...TERMS, protection: null }, today),
+          }),
+        ),
+      );
+      await act(async () => root.render(<GuestPage />));
+      expect(text().includes("Mejla värden innan du avbokar")).toBe(expected);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("accepts the cancellation quote only when it is consistent", () => {
     expect(isGuestResponse(view())).toBe(true);
     expect(isGuestResponse(view({ cancellation: { available: false, reason: "disabled" } }))).toBe(

@@ -54,8 +54,14 @@ export function siteTakesPaidReturn(search: string): boolean {
   return new URLSearchParams(search).get("returnTo") === "goglamping";
 }
 
-export function backFromPayment(search: string): boolean {
-  return new URLSearchParams(search).get("payment") === "paid";
+/** Older host pages only pass paid returns into the frame. */
+export function siteTakesCancelledReturn(search: string): boolean {
+  return siteTakesPaidReturn(search) && new URLSearchParams(search).get("returnOnCancel") === "1";
+}
+
+export function checkoutReturnKind(search: string): "paid" | "cancelled" | null {
+  const value = new URLSearchParams(search).get("payment");
+  return value === "paid" || value === "cancelled" ? value : null;
 }
 
 /**

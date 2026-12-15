@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LockKeyhole, Minus } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getStrings, type Lang } from "@/lib/boka-i18n";
 import { addIsoDays } from "@/lib/booking-search";
+import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings } from "@/lib/booking-flow-i18n";
-import { BOOKING_COLORS as C, formatKr } from "@/lib/booking-theme";
-import { calendarMonthStart, type CalendarDay } from "@/lib/stay-planner";
+import { BOOKING_COLORS as C, bookingCurrency, formatKr } from "@/lib/booking-theme";
+import { calendarMonthStart, monthsBetween, type CalendarDay } from "@/lib/stay-planner";
 
 function monthCells(start: string): (string | null)[] {
   const [year, month] = start.split("-").map(Number);
@@ -66,6 +67,10 @@ export function StayCalendar({
     return () => observer.disconnect();
   }, []);
   const months = [monthOffset, monthOffset + 1].map((offset) => calendarMonthStart(today, offset));
+  const cells = months.map(monthCells);
+  const visibleDays = cells
+    .slice(0, monthCount)
+    .flatMap((month) => month.flatMap((iso) => (iso && iso !== checkout ? [day(iso)] : [])));
   const visibleFrom = months[0];
   const visibleTo = addIsoDays(calendarMonthStart(today, monthOffset + monthCount), -1);
 
@@ -125,6 +130,7 @@ export function StayCalendar({
 
   const hintText = (info: CalendarDay) => {
     if (info.full) return f.hintFull;
+    if (info.hint === "closed") return f.closed;
     if (info.hint === "no_arrival") return f.hintNoArrival;
     if (info.hint === "no_departure") return f.hintNoDeparture;
     if (info.hint === "min_stay") return f.hintMinStay(shortest ?? 2);
@@ -169,6 +175,13 @@ export function StayCalendar({
         </button>
       </div>
 
+      <p
+        className="mt-1 text-center text-[12px] font-medium"
+        style={{ color: C.muted }}
+        aria-live="polite"
+      >
+        {choosingCheckout ? f.legendTotal : f.legendPrice} ({bookingCurrency(locale)})
+      </p>
       <div className="mt-4 grid gap-8 @xl:grid-cols-2" onKeyDown={onKeyDown}>
         {months.map((start, monthIndex) => (
           <div
@@ -190,14 +203,17 @@ export function StayCalendar({
               ))}
             </div>
             <div className="grid grid-cols-7 gap-y-1">
-              {monthCells(start).map((iso, index) => {
+              {cells[monthIndex].map((iso, index) => {
                 if (!iso) return <div key={`blank-${index}`} />;
                 const info = day(iso);
                 const isStart = iso === checkin;
                 const isEnd = iso === rangeEnd;
                 const inRange = Boolean(checkin && rangeEnd && iso > checkin && iso < rangeEnd);
                 const filled = isStart || isEnd;
-                const hint = hintText(info);
+                // After a range is selected the planner prepares for a new
+                // arrival. Keep the current departure distinct from that night.
+                const departure = iso === checkout;
+                const hint = departure ? bookingExtraStrings(lang).checkout : hintText(info);
                 const label = [
                   new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
                     weekday: "long",
@@ -205,7 +221,9 @@ export function StayCalendar({
                     month: "long",
                     timeZone: "UTC",
                   }),
-                  info.price !== null ? f.stayFrom(formatKr(info.price, locale)) : null,
+                  !departure && info.price !== null
+                    ? f.stayFrom(formatKr(info.price, locale))
+                    : null,
                   hint,
                 ]
                   .filter(Boolean)
@@ -232,9 +250,19 @@ export function StayCalendar({
                       aria-disabled={!info.selectable}
                       aria-label={label}
                       title={hint ?? undefined}
-                      onClick={() => {
-                        setFocusIso(iso);
-                        if (info.selectable) onPick(iso);
+                      onClick={(event) => {
+                        if (!info.selectable) return;
+                        // E.g. 31 May on mobile: bring the first valid departure
+                        // into view while leaving the choice to the guest.
+                        if (info.firstCheckout && info.firstCheckout > visibleTo) {
+                          const offset = monthsBetween(today, info.firstCheckout) - monthCount + 1;
+                          onMonthOffset(Math.min(maxOffset, offset));
+                          setFocusIso(info.firstCheckout);
+                          focusAfterRender.current = event.detail === 0;
+                        } else {
+                          setFocusIso(iso);
+                        }
+                        onPick(iso);
                       }}
                       onMouseEnter={() => setPreview(choosingCheckout ? iso : null)}
                       onFocus={() => setPreview(choosingCheckout ? iso : null)}
@@ -260,7 +288,7 @@ export function StayCalendar({
                         {Number(iso.slice(8))}
                       </span>
                       <span
-                        className="mt-1 h-3.5 text-[clamp(9px,3.55cqi,11px)] font-semibold leading-[14px] tabular-nums"
+                        className="mt-1 flex h-3.5 items-center text-[clamp(9px,3.55cqi,11px)] font-semibold leading-[14px] tabular-nums"
                         style={{
                           color: filled
                             ? "rgba(255,255,255,.78)"
@@ -269,7 +297,11 @@ export function StayCalendar({
                               : C.faint,
                         }}
                       >
-                        {info.price !== null ? info.price.toLocaleString(locale) : ""}
+                        {departure ? null : info.hint === "closed" ? (
+                          <LockKeyhole aria-hidden="true" size={11} />
+                        ) : (
+                          info.price?.toLocaleString(locale)
+                        )}
                       </span>
                       {iso === today && !filled ? (
                         <span
@@ -291,30 +323,28 @@ export function StayCalendar({
         className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-medium"
         style={{ color: C.muted }}
       >
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="grid h-6 w-6 place-items-center rounded-md border bg-white text-[11px] font-bold"
-            style={{ borderColor: C.line, color: C.ink }}
-          >
-            12
+        {visibleDays.some((info) => info.selectable) && (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-3 rounded-sm border bg-white"
+              style={{ borderColor: C.ink }}
+            />
+            {f.legendFree}
           </span>
-          {f.legendFree}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="grid h-6 w-6 place-items-center text-[11px] font-bold line-through"
-            style={{ color: C.faint }}
-          >
-            12
+        )}
+        {visibleDays.some((info) => info.full) && (
+          <span className="inline-flex items-center gap-1.5">
+            <Minus aria-hidden="true" size={16} />
+            {f.legendFull}
           </span>
-          {f.legendFull}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="text-[11px] font-bold tabular-nums" style={{ color: C.ink }}>
-            kr
+        )}
+        {visibleDays.some((info) => info.hint === "closed") && (
+          <span className="inline-flex items-center gap-1.5">
+            <LockKeyhole aria-hidden="true" size={12} />
+            {f.closed}
           </span>
-          {f.legendPrice}
-        </span>
+        )}
       </div>
     </div>
   );

@@ -114,6 +114,7 @@ export async function guestPaymentStatus(
   endpoint: string,
   token: string,
   signal?: AbortSignal,
+  leftCheckout = false,
 ): Promise<string | null> {
   try {
     const response = await fetch(endpoint, {
@@ -125,7 +126,7 @@ export async function guestPaymentStatus(
     if (!response.ok) return null;
     const result = (await response.json()) as {
       bookingStatus?: unknown;
-      payment?: { status?: unknown } | null;
+      payment?: { status?: unknown; canResume?: boolean; expiresAt?: string | null } | null;
     } | null;
     const payment = result?.payment?.status;
     if (payment === "refunded" || payment === "refund_pending" || payment === "expired")
@@ -133,6 +134,12 @@ export async function guestPaymentStatus(
     // A cancelled non-refundable stay can still have a paid charge.
     if (result?.bookingStatus === "cancelled") return "cancelled";
     if (result?.bookingStatus !== "confirmed") return null;
+    if (leftCheckout && payment === "pending") {
+      if (result.payment?.canResume === true) return "unpaid";
+      if (result.payment?.expiresAt && Date.parse(result.payment.expiresAt) <= Date.now())
+        return "expired";
+      return null;
+    }
     return typeof payment === "string" ? payment : null;
   } catch {
     return null;
@@ -145,7 +152,7 @@ export type ClosedPaymentStatus = "cancelled" | "expired" | "refunded" | "refund
 export type PaidReturnState =
   /** No saved booking: another browser, or storage the browser blocks. */
   | { status: "unknown" }
-  | { status: "processing" | "paid"; booking: CheckoutReturn }
+  | { status: "processing" | "paid" | "unpaid"; booking: CheckoutReturn }
   /** Expired, cancelled or refunded: nothing to confirm. */
   | { status: "gone"; reason: ClosedPaymentStatus; booking: CheckoutReturn };
 
@@ -165,6 +172,7 @@ export async function followPaidReturn({
   signal,
   onState,
   onPaid,
+  leftCheckout = false,
   wait = pause,
 }: {
   store: CheckoutReturnStore | null;
@@ -173,6 +181,7 @@ export async function followPaidReturn({
   signal: AbortSignal;
   onState: (state: PaidReturnState) => void;
   onPaid: (booking: CheckoutReturn) => void;
+  leftCheckout?: boolean;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }): Promise<void> {
   const saved = readCheckoutReturn(store, slug);
@@ -199,7 +208,10 @@ export async function followPaidReturn({
       clearCheckoutReturn(store);
       return onState({ status: "gone", reason: answer, booking: saved });
     }
-    if (answer !== "pending" && answer !== null) return onState({ status: "unknown" });
+    // Leaving Checkout neither cancels the reservation nor confirms a charge.
+    if (leftCheckout && answer === "unpaid") return onState({ status: "unpaid", booking: saved });
+    if (leftCheckout || (answer !== "pending" && answer !== null))
+      return onState({ status: "unknown" });
     onState({ status: "processing", booking: saved });
     if (check < PAYMENT_CHECKS) await wait(check < 3 ? 2000 : 8000, signal);
     if (signal.aborted) return;

@@ -72,12 +72,7 @@ export function PropertyShowcase({
                 </p>
                 {unit.description && <p className="sb-showcase-summary">{unit.description}</p>}
                 {unit.amenities.length > 0 && (
-                  <p>
-                    {unit.amenities
-                      .slice(0, 4)
-                      .map((a) => unitAmenityLabel(a, lang))
-                      .join(" · ")}
-                  </p>
+                  <p>{unit.amenities.map((a) => unitAmenityLabel(a, lang)).join(" · ")}</p>
                 )}
               </div>
               {details}

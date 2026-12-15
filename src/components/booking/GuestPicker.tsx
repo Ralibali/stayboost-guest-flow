@@ -1,10 +1,46 @@
 import { Minus, Plus } from "lucide-react";
-import { getStrings, type Lang } from "@/lib/boka-i18n";
+import { getStrings, LOCALES, type Lang } from "@/lib/boka-i18n";
 import { bookingExtraStrings } from "@/lib/booking-extra-i18n";
 import { flowStrings } from "@/lib/booking-flow-i18n";
-import { BOOKING_COLORS as C } from "@/lib/booking-theme";
+import { BOOKING_COLORS as C, formatKr } from "@/lib/booking-theme";
+import type { EngineUnit } from "@/lib/booking-offer";
 import { partyLabels } from "@/lib/party-i18n";
 import type { BookingParty } from "../../../supabase/functions/_shared/pricing";
+
+/** Never promise a single age band or price if the accommodations disagree. */
+function childPriceHint(units: EngineUnit[], lang: Lang): string | undefined {
+  const first = units[0];
+  if (!first?.partyPricingEnabled) return;
+  const free = first.childFreeThroughAge ?? 3;
+  const oldest = first.childMaxAge ?? 12;
+  const perStay = first.childPriceBasis === "per_booking";
+  const price = (unit: EngineUnit) =>
+    perStay ? unit.childPricePerBooking : unit.childPricePerNight;
+  const amount = price(first);
+  if (
+    !amount ||
+    free >= oldest ||
+    !units.every(
+      (unit) =>
+        unit.partyPricingEnabled &&
+        (unit.childFreeThroughAge ?? 3) === free &&
+        (unit.childMaxAge ?? 12) === oldest &&
+        (unit.childPriceBasis === "per_booking") === perStay &&
+        price(unit) === amount,
+    )
+  )
+    return;
+
+  const ages = free + 1 === oldest ? String(oldest) : `${free + 1}–${oldest}`;
+  const rate = formatKr(amount, LOCALES[lang]);
+  return {
+    sv: `0–${free} år gratis · ${ages} år ${rate} per barn och ${perStay ? "vistelse" : "natt"}`,
+    en: `Ages 0–${free} free · Ages ${ages} ${rate} per child per ${perStay ? "stay" : "night"}`,
+    de: `0–${free} Jahre kostenlos · ${ages} Jahre ${rate} pro Kind und ${perStay ? "Aufenthalt" : "Nacht"}`,
+    da: `0–${free} år gratis · ${ages} år ${rate} pr. barn pr. ${perStay ? "ophold" : "nat"}`,
+    no: `0–${free} år gratis · ${ages} år ${rate} per barn per ${perStay ? "opphold" : "natt"}`,
+  }[lang];
+}
 
 function Stepper({
   label,
@@ -75,6 +111,7 @@ export function GuestPicker({
   withChildren,
   maxGuests,
   maxChildAge,
+  units = [],
   lang,
   onChange,
 }: {
@@ -82,6 +119,7 @@ export function GuestPicker({
   withChildren: boolean;
   maxGuests: number;
   maxChildAge: number;
+  units?: EngineUnit[];
   lang: Lang;
   onChange: (party: BookingParty) => void;
 }) {
@@ -119,7 +157,7 @@ export function GuestPicker({
         />
         <Stepper
           label={p.children}
-          detail={f.childrenAge(maxChildAge)}
+          detail={childPriceHint(units, lang) ?? f.childrenAge(maxChildAge)}
           value={children}
           min={0}
           max={Math.max(0, maxGuests - party.adults)}

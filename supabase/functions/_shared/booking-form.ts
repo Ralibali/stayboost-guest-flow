@@ -71,22 +71,25 @@ export function readGuestFields(
 ) {
   const input = record(values),
     answers = record(responses);
+  // Keep the first field for the booking API and report every issue to the form.
+  const issues: { id: string; question: boolean }[] = [];
   const clean = {} as Record<FieldKey, string>;
   for (const key of fieldKeys) {
     const mode = key === "phone" && swish ? "required" : form.fields[key];
     const raw = input[key];
     const val = mode === "hidden" || raw == null ? "" : typeof raw === "string" ? raw.trim() : null;
     if (val === null || (mode === "required" && !val) || val.length > (key === "email" ? 254 : 120))
-      return { error: key } as const;
-    clean[key] = val;
+      issues.push({ id: key, question: false });
+    clean[key] = val ?? "";
   }
   const snapshot: { id: string; label: string; value: string }[] = [];
   for (const q of form.questions) {
     const raw = Object.hasOwn(answers, q.id) ? answers[q.id] : "";
     if (typeof raw !== "string" || raw.length > 500 || (q.required && !raw.trim()))
-      return { error: q.id } as const;
-    if (raw.trim()) snapshot.push({ id: q.id, label: q.label, value: raw.trim() });
+      issues.push({ id: q.id, question: true });
+    else if (raw.trim()) snapshot.push({ id: q.id, label: q.label, value: raw.trim() });
   }
+  if (issues.length > 0) return { error: issues[0].id, issues } as const;
   const address = [
     clean.street,
     [clean.postal, clean.city].filter(Boolean).join(" "),
