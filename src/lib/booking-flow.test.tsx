@@ -403,6 +403,82 @@ describe("the booking page's steps", () => {
     }
   });
 
+  it("keeps the Berg checkout summary and protection deadline on the selected arrival time", async () => {
+    const today = stockholmDay();
+    const previousUrl = window.location.href;
+    window.history.replaceState({}, "", "?lang=sv");
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: GOGLAMPING_PROPERTY_SLUG });
+    const protection = "7ab82d8a-3546-5fe9-81a3-f483bf514b4b";
+    const early = "95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc";
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Bergs Slussar",
+        slug: GOGLAMPING_PROPERTY_SLUG,
+        contactEmail: null,
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(today, 60),
+        cancellationPolicy: {
+          version: 1,
+          tiers: [
+            { minDays: 6, refundPercent: 100 },
+            { minDays: 3, refundPercent: 50 },
+          ],
+          protection: { addonId: protection, minDays: 0, refundFee: false },
+        },
+      },
+      units: [tent("a")],
+      addons: [
+        { id: protection, name: "Avbokningsskydd", price: 399 },
+        { id: early, name: "Tidig incheckning", price: 400 },
+      ].map((addon) => ({
+        ...addon,
+        description: null,
+        imageUrl: null,
+        availableFrom: null,
+        availableTo: null,
+        priceType: "per_booking",
+        maxQuantity: 1,
+      })),
+    });
+    try {
+      const Page = Route.options.component!;
+      await act(async () => root.render(<Page />));
+      await act(async () => day(today).click());
+      await act(async () => day(addIsoDays(today, 1)).click());
+      await act(async () => button("Visa lediga boenden")!.click());
+      await act(async () => button("Välj: Tält a")!.click());
+      await act(async () => button("Lägg till: Avbokningsskydd")!.click());
+      await act(async () => button("Fortsätt")!.click());
+      const summary = () => container.querySelector(".sb-stay-summary")?.textContent;
+      const terms = () => container.querySelector("#step-details form")?.textContent;
+      const assertTime = (time: string) => {
+        expect(summary()).toContain(`Incheckning från ${time}`);
+        expect(terms()).toContain(`Avboka före kl. ${time} svensk tid på ankomstdagen.`);
+        expect(terms()).toContain("Avbokningsskyddet återbetalas aldrig.");
+      };
+      assertTime("15:00");
+      await act(async () => button("Lägg till: Tidig incheckning")!.click());
+      assertTime("12:00");
+      expect(summary()).not.toContain("Incheckning från 15:00");
+      await act(async () => button("Ta bort: Tidig incheckning")!.click());
+      assertTime("15:00");
+      await act(async () => button("Ta bort: Avbokningsskydd")!.click());
+      expect(terms()).not.toContain("svensk tid på ankomstdagen");
+      await act(async () => button("Lägg till: Tidig incheckning")!.click());
+      expect(summary()).toContain("Incheckning från 12:00");
+      expect(terms()).not.toContain("svensk tid på ankomstdagen");
+    } finally {
+      fetchOffer.mockRestore();
+      params.mockRestore();
+      window.history.replaceState({}, "", previousUrl);
+    }
+  });
+
   it("shows all errors, extras and the configured price bands on the Berg booking page", async () => {
     const today = stockholmDay();
     const previousUrl = window.location.href;
