@@ -50,7 +50,7 @@ interface TurnstileFieldProps {
 /** Renders nothing when siteKey is null, so the form behaves as before. */
 const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldProps>(
   function TurnstileField({ siteKey, onToken, action }, ref) {
-    const container = useRef<HTMLDivElement>(null);
+    const widgetHost = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string | null>(null);
     const tokenCallback = useRef(onToken);
     const [failed, setFailed] = useState(false);
@@ -72,8 +72,8 @@ const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldProps>(
       let cancelled = false;
       loadTurnstile()
         .then((turnstile) => {
-          if (cancelled || !container.current) return;
-          widgetId.current = turnstile.render(container.current, {
+          if (cancelled || !widgetHost.current) return;
+          widgetId.current = turnstile.render(widgetHost.current, {
             sitekey: siteKey,
             action,
             language: "sv",
@@ -96,7 +96,7 @@ const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldProps>(
     if (!siteKey) return null;
     return (
       <div className="space-y-2">
-        <div ref={container} />
+        <div ref={widgetHost} />
         {failed && (
           <p role="alert" className="text-sm text-destructive">
             Säkerhetskontrollen kunde inte laddas. Kontrollera anslutningen och ladda om sidan.
