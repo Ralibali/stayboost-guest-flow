@@ -11,7 +11,7 @@ import * as rules from "../../supabase/functions/_shared/rate-rules";
 import * as addons from "../../supabase/functions/_shared/addons";
 import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
 import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-contact";
-import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
+import { protectionDeadline, stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
 import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
@@ -255,6 +255,7 @@ function engine(
       bookingForm,
       readGuestFields,
       stockholmDay,
+      protectionDeadline,
       ...discount,
       collectPages,
       sanitizedHttpsUrl,
