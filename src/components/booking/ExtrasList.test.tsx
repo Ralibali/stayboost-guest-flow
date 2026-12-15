@@ -64,10 +64,11 @@ afterEach(async () => {
 
 it("keeps focus on the extra when it is added and removed", async () => {
   await press("Lägg till: Sen utcheckning");
-  expect(document.activeElement).toBe(button("Minska: Sen utcheckning"));
+  expect(document.activeElement).toBe(button("Ta bort: Sen utcheckning"));
+  expect(button("Öka: Sen utcheckning")).toBeUndefined();
   expect(container.textContent).toContain("400");
 
-  await press("Minska: Sen utcheckning");
+  await press("Ta bort: Sen utcheckning");
   expect(document.activeElement).toBe(button("Lägg till: Sen utcheckning"));
 });
 

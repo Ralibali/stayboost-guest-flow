@@ -32,7 +32,7 @@ export function StayCard({
 }) {
   const x = bookingExtraStrings(lang);
   const f = flowStrings(lang);
-  const specs = unit.amenities?.filter((a) => !shared.includes(a)).slice(0, 3) ?? [];
+  const specs = unit.amenities?.filter((a) => !shared.includes(a)) ?? [];
   const hasMedia = unitDisplayImages(unit).length > 0;
   return (
     <article

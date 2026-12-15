@@ -27,9 +27,13 @@ export function bookingAccent(hex: string): string {
   return "#" + rgb.map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-/** Whole kronor in the guest's language, e.g. "1 495 kr", never broken before "kr". */
+export function bookingCurrency(locale: string): string {
+  return /^(en|de)(-|$)/i.test(locale) ? "SEK" : "kr";
+}
+
+/** Whole kronor with the currency kept on the same line. */
 export function formatKr(value: number, locale: string): string {
-  return `${Math.round(value).toLocaleString(locale)}\u00a0kr`;
+  return `${Math.round(value).toLocaleString(locale)}\u00a0${bookingCurrency(locale)}`;
 }
 
 /** Upper-cases the first letter only, so "juni" stays lower case mid-sentence. */

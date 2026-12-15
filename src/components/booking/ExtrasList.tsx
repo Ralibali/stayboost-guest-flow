@@ -131,6 +131,20 @@ export function ExtrasList({
                   >
                     {t.add}
                   </button>
+                ) : max === 1 ? (
+                  <button
+                    type="button"
+                    ref={keep(decreaseButtons.current, addon.id)}
+                    onClick={() => {
+                      focusNext.current = { id: addon.id, control: "add" };
+                      onChange(addon.id, 0);
+                    }}
+                    className="min-h-11 rounded-full border px-5 text-[13px] font-bold"
+                    style={{ borderColor: C.forest, color: C.forest }}
+                    aria-label={`${x.remove}: ${addon.name}`}
+                  >
+                    {x.remove}
+                  </button>
                 ) : (
                   <div
                     className="flex items-center gap-1 rounded-full border bg-white p-1"

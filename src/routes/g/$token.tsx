@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { canonicalUrl } from "@/lib/canonical";
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { LANGS, LOCALES, detectLang, persistLang, type Lang } from "@/lib/boka-i18n";
-import { bookingLanguage, isHostedStripeCheckout } from "@/lib/glamping-embed";
+import { bookingLanguage, GOGLAMPING_PROPERTY_SLUG } from "@/lib/glamping-embed";
 import { getGuestStrings } from "@/lib/guest-i18n";
 import { isGuestResponse } from "@/lib/public-response";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../../../supabase/functions/_shared/addon-content";
 import type { Receipt } from "../../../supabase/functions/_shared/receipt";
 import type { CancellationQuote } from "../../../supabase/functions/_shared/cancellation";
+import { ResumePayment } from "@/components/guest/ResumePayment";
 import { GuestCancellation } from "@/components/guest/GuestCancellation";
 import { fill } from "@/lib/cancellation-text";
 
@@ -101,8 +102,6 @@ function GuestPage() {
   const [polls, setPolls] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
-  const [resuming, setResuming] = useState(false);
-  const [resumeError, setResumeError] = useState<string | null>(null);
   const [justPaid, setJustPaid] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
   const t = getGuestStrings(lang);
@@ -189,31 +188,6 @@ function GuestPage() {
       setTimeout(() => setCopiedField(null), 1500);
     } catch {
       setCopiedField(null);
-    }
-  };
-
-  const resumePayment = async () => {
-    if (resuming) return;
-    setResuming(true);
-    setResumeError(null);
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, action: "resume_payment" }),
-        signal: AbortSignal.timeout(20000),
-      });
-      const result = await response.json();
-      if (response.status === 409) {
-        setResumeError(t.resumeUnavailable);
-        setPolls((value) => value + 1);
-      } else if (!response.ok || !isHostedStripeCheckout(result.checkoutUrl))
-        setResumeError(t.resumeError);
-      else window.location.assign(result.checkoutUrl);
-    } catch {
-      setResumeError(t.resumeError);
-    } finally {
-      setResuming(false);
     }
   };
 
@@ -439,18 +413,14 @@ function GuestPage() {
               </p>
             )}
             {payment.canResume && !justPaid && (
-              <button
-                disabled={resuming}
-                className="mt-4 min-h-11 w-full rounded-xl bg-[#173D2E] p-3 font-semibold text-white disabled:opacity-50"
-                onClick={resumePayment}
-              >
-                {resuming ? t.updating : t.resume}
-              </button>
-            )}
-            {resumeError && (
-              <p role="alert" className="mt-3">
-                {resumeError}
-              </p>
+              <ResumePayment
+                key={token}
+                token={token}
+                endpoint={endpoint}
+                lang={lang}
+                onCheckout={(url) => window.location.assign(url)}
+                onUnavailable={() => setPolls((value) => value + 1)}
+              />
             )}
             {refresh}
           </Status>
@@ -500,9 +470,9 @@ function GuestPage() {
               reported={data.arrival === "reported"}
             />
           )}
-        {!cancelled && !!data.addons?.length && (
+        {!cancelled && !expired && !!data.addons?.length && (
           <section className="mt-8 space-y-3">
-            <h2 className="font-[Fraunces] text-2xl">{t.addons}</h2>
+            <h2 className="font-[Fraunces] text-2xl">{pending ? t.selectedAddons : t.addons}</h2>
             {data.addons.map((addon) => (
               <article
                 key={addon.id}
@@ -523,17 +493,23 @@ function GuestPage() {
                   </p>
                 )}
                 <p className="mt-1 text-sm">
-                  {addon.contextChanged
-                    ? t.addonChanged
-                    : addon.status === "done"
-                      ? t.delivered
-                      : addon.status === "in_progress"
-                        ? t.preparing
-                        : t.booked}
+                  {pending
+                    ? justPaid
+                      ? t.processing
+                      : t.unpaid
+                    : addon.contextChanged
+                      ? t.addonChanged
+                      : addon.status === "done"
+                        ? t.delivered
+                        : addon.status === "in_progress"
+                          ? t.preparing
+                          : t.booked}
                 </p>
-                <p className="mt-1 text-sm" style={{ color: C.muted }}>
-                  {t.planned}: {date(addon.dueDate)}
-                </p>
+                {!pending && (
+                  <p className="mt-1 text-sm" style={{ color: C.muted }}>
+                    {t.planned}: {date(addon.dueDate)}
+                  </p>
+                )}
                 {addon.nameSource === "current_catalog" && (
                   <p className="mt-1 text-xs" style={{ color: C.muted }}>
                     {t.oldAddon}
@@ -607,6 +583,21 @@ function GuestPage() {
         )}
         {guestInfo.directions && <Section title={t.directions}>{guestInfo.directions}</Section>}
         {guestInfo.house_rules && <Section title={t.houseRules}>{guestInfo.house_rules}</Section>}
+        {!cancelled &&
+          !expired &&
+          p.slug === GOGLAMPING_PROPERTY_SLUG &&
+          data.cancellation?.available &&
+          data.cancellation.protectionMinDays === null &&
+          data.cancellation.refundAmount < data.cancellation.paidAmount && (
+            <p className="mt-8 rounded-xl border p-4 text-[15px]">
+              {t.manualProtection}{" "}
+              {p.contact_email && (
+                <a className="underline" href={`mailto:${p.contact_email}`}>
+                  {p.contact_email}
+                </a>
+              )}
+            </p>
+          )}
         {!cancelled && !expired && data.cancellation && (
           <GuestCancellation
             quote={data.cancellation}

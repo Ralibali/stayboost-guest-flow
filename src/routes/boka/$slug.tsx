@@ -7,11 +7,14 @@ import {
   type BookingForm,
 } from "../../../supabase/functions/_shared/booking-form";
 import { SUPABASE_URL } from "@/lib/supabase-config";
+import { ResumePayment } from "@/components/guest/ResumePayment";
 import { BookingContact } from "@/components/BookingContact";
 import { BookingBar, type BookingBarState } from "@/components/booking/BookingBar";
 import { BookingProgress } from "@/components/booking/BookingProgress";
 import "@/components/booking/guest-booking.css";
 import { ExtrasList } from "@/components/booking/ExtrasList";
+import { glampingAmenities } from "@/lib/glamping-amenities";
+import { CountryPicker } from "@/components/booking/CountryPicker";
 import { GuestPicker } from "@/components/booking/GuestPicker";
 import { StayCalendar } from "@/components/booking/StayCalendar";
 import { StayOptions } from "@/components/booking/StayOptions";
@@ -78,7 +81,8 @@ import {
   type StayQuote,
 } from "../../../supabase/functions/_shared/pricing";
 import {
-  backFromPayment,
+  checkoutReturnKind,
+  siteTakesCancelledReturn,
   bookingLanguage,
   extraAddedEvent,
   GLAMPING_ORIGIN,
@@ -176,6 +180,9 @@ function PublicBookingPage() {
             units: sourceData.units.map((candidate) => ({
               ...candidate,
               ...localizedUnitText(candidate, lang),
+              amenities: glampingProperty
+                ? glampingAmenities(candidate, sourceData.addons, lang)
+                : candidate.amenities,
             })),
             addons: sourceData.addons.map((addon) => ({
               ...addon,
@@ -183,14 +190,14 @@ function PublicBookingPage() {
             })),
           }
         : null,
-    [sourceData, lang],
+    [sourceData, lang, glampingProperty],
   );
   const config = useMemo(
     () => bookingForm(data?.property.bookingForm),
     [data?.property.bookingForm],
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [invalidField, setInvalidField] = useState("");
+  const [showValidation, setShowValidation] = useState(false);
   const [loadError, setLoadError] = useState<"notfound" | "temporary" | "channel" | null>(null);
   const [loadRetries, setLoadRetries] = useState(0);
   const [loadContact, setLoadContact] = useState<BookingContactInfo | null>(null);
@@ -218,7 +225,6 @@ function PublicBookingPage() {
   const [editingContact, setEditingContact] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [flowNotice, setFlowNotice] = useState<string | null>(null);
-  const [codeOpen, setCodeOpen] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
   const [discountRule, setDiscountRule] = useState<DiscountRule | null>(null);
   const [discountError, setDiscountError] = useState<string | null>(null);
@@ -229,12 +235,13 @@ function PublicBookingPage() {
     total?: number;
     stay?: { unitName: string; checkin: string; checkout: string };
     /** Set for a guest back from Stripe: whether the guest page has the payment yet. */
-    payment?: "unknown" | "processing" | "paid" | ClosedPaymentStatus;
+    payment?: "unknown" | "processing" | "paid" | "unpaid" | ClosedPaymentStatus;
     swishNumber?: string;
     paymentRef?: string;
     paymentExpiresAt?: string;
   } | null>(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const [paymentChecks, setPaymentChecks] = useState(0);
   // Focus moves to the confirmation once, as it does to each step.
   const doneHeading = useRef<HTMLHeadingElement>(null);
   const doneShown = Boolean(done);
@@ -249,7 +256,8 @@ function PublicBookingPage() {
   useEffect(() => {
     setPropertyPage(wantsPropertyPage(window.location.search, window.parent !== window));
     setPreferredId(new URLSearchParams(window.location.search).get("unit"));
-    setAddress({ street: "", postal: "", city: "", country: "" });
+    setAddress({ street: "", postal: "", city: "", country: glampingProperty ? "SE" : "" });
+    setShowValidation(false);
     setStep("dates");
     setUnitId(null);
     setCheckin(null);
@@ -259,7 +267,7 @@ function PublicBookingPage() {
     openedMonth.current = false;
     sharedStayApplied.current = false;
     setFlowNotice(null);
-  }, [slug]);
+  }, [slug, glampingProperty]);
 
   // A new choice on the host page must not reset the party or its dates.
   useEffect(() => {
@@ -305,18 +313,25 @@ function PublicBookingPage() {
   }, [embedTarget, loadError, data, done, checkingPayment]);
 
   // Stripe sends a guest from this frame back to goglampingsweden.se, and the
-  // site passes `payment=paid` on. The frame shows the booking it saved before
-  // the redirect and, once the guest page has the payment, the site counts it.
+  // frame checks the saved booking on both return paths. Only a payment
+  // confirmed by the guest endpoint may count as a sale.
   useEffect(() => {
-    if (!embedTarget || window.parent === window || !backFromPayment(window.location.search))
-      return;
+    const kind = checkoutReturnKind(window.location.search);
+    if (!embedTarget || window.parent === window || !kind) return;
+    const leftCheckout = kind === "cancelled";
     const controller = new AbortController();
     setCheckingPayment(true);
     void followPaidReturn({
       store: frameStorage(),
       slug,
+      leftCheckout,
       status: (token, signal) =>
-        guestPaymentStatus(`${FUNCTIONS_BASE}/functions/v1/guest-page`, token, signal),
+        guestPaymentStatus(
+          `${FUNCTIONS_BASE}/functions/v1/guest-page`,
+          token,
+          signal,
+          leftCheckout,
+        ),
       signal: controller.signal,
       onState: (state) => {
         setCheckingPayment(false);
@@ -342,7 +357,7 @@ function PublicBookingPage() {
       controller.abort();
       setCheckingPayment(false);
     };
-  }, [embedTarget, slug, report]);
+  }, [embedTarget, slug, report, paymentChecks]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -496,6 +511,12 @@ function PublicBookingPage() {
     availableAddons.find((a) => a.fulfillmentType === "each_morning" && a.price > 0) ??
     availableAddons.find((a) => a.fulfillmentType === "departure" && a.price > 0) ??
     availableAddons.find((a) => a.price > 0);
+  const checkoutExtras =
+    config.extrasAtCheckout || (glampingProperty && config.recommendExtra)
+      ? availableAddons
+      : config.recommendExtra && checkoutExtra
+        ? [checkoutExtra]
+        : [];
   const hasExtras =
     !config.extrasAtCheckout &&
     (unit ? availableAddons.length > 0 : (data?.addons.length ?? 0) > 0);
@@ -531,6 +552,18 @@ function PublicBookingPage() {
       )
     : [];
 
+  // Berg also handles protection by email for bookings without an automated policy.
+  if (
+    glampingProperty &&
+    !cancellationPolicy?.protection &&
+    sourceData?.addons.some(
+      (addon) =>
+        addon.name.trim().toLowerCase() === "avbokningsskydd" &&
+        chosenAddons.some((item) => item.id === addon.id),
+    )
+  )
+    cancellationTerms.push(g.manualProtection);
+
   const addonsTotal = chosenAddons.reduce((sum, addon) => sum + addon.lineTotal, 0);
   // Same rule as the booking engine: the code lowers the accommodation price only.
   const discountApplies =
@@ -551,8 +584,6 @@ function PublicBookingPage() {
           ? "swish"
           : null;
 
-  const nameValid = name.trim().length >= 2;
-  const emailValid = EMAIL.test(email.trim());
   const canSubmit = Boolean(
     unit &&
     quote &&
@@ -610,42 +641,31 @@ function PublicBookingPage() {
   };
 
   const discountField = data?.property.discountCodes ? (
-    codeOpen || discountRule ? (
-      <DiscountField
-        value={discountInput}
-        applied={discountRule}
-        off={discountOff}
-        applies={discountApplies}
-        error={
-          discountError ??
-          (discountRule && quote && !discountApplies && discountRule.minNights
-            ? x.discountMinNights(discountRule.minNights)
-            : null)
-        }
-        checking={checkingDiscount}
-        x={x}
-        fmtKr={fmtKr}
-        onChange={(value) => {
-          setDiscountInput(value);
-          setDiscountError(null);
-        }}
-        onApply={applyDiscount}
-        onRemove={() => {
-          setDiscountRule(null);
-          setDiscountInput("");
-          setDiscountError(null);
-        }}
-      />
-    ) : (
-      <button
-        type="button"
-        onClick={() => setCodeOpen(true)}
-        className="mt-4 min-h-11 text-[13px] font-bold underline underline-offset-4"
-        style={{ color: C.forest }}
-      >
-        {f.haveCode}
-      </button>
-    )
+    <DiscountField
+      value={discountInput}
+      applied={discountRule}
+      off={discountOff}
+      applies={discountApplies}
+      error={
+        discountError ??
+        (discountRule && quote && !discountApplies && discountRule.minNights
+          ? x.discountMinNights(discountRule.minNights)
+          : null)
+      }
+      checking={checkingDiscount}
+      x={x}
+      fmtKr={fmtKr}
+      onChange={(value) => {
+        setDiscountInput(value);
+        setDiscountError(null);
+      }}
+      onApply={applyDiscount}
+      onRemove={() => {
+        setDiscountRule(null);
+        setDiscountInput("");
+        setDiscountError(null);
+      }}
+    />
   ) : null;
 
   // ---- Moving between the steps ----
@@ -660,6 +680,7 @@ function PublicBookingPage() {
   const openStep = (target: Step) => {
     if (submitting.current) return;
     setFormError(null);
+    setShowValidation(false);
     setStep(target);
     pendingFocus.current = target;
   };
@@ -782,65 +803,52 @@ function PublicBookingPage() {
     chooseUnit(stay.unitId, stay.checkin, stay.checkout);
   };
 
-  const focusBookingField = (field: string) => {
-    const input = document.querySelector<HTMLInputElement>(`form [data-booking-field="${field}"]`);
-    if (!input) return;
-    input.focus({ preventScroll: true });
-    const top = input.getBoundingClientRect().top + window.scrollY;
-    if (!scrollParent(Math.max(0, top - 90))) input.scrollIntoView({ block: "center" });
-  };
+  // Show all issues after the first submit, then clear each one as it is corrected.
+  // Question IDs may coincide with built-in fields, so they have a separate namespace.
+  const errors: Record<string, string> = {};
+  const details = readGuestFields(
+    config,
+    { name, email, phone, ...address },
+    answers,
+    payMethod === "swish",
+  );
+  for (const issue of details.issues ?? []) {
+    const field = issue.question ? `question-${issue.id}` : issue.id;
+    errors[field] =
+      field === "phone" && payMethod === "swish" ? x.errSwishPhone : requiredLabels[lang];
+  }
+  if (config.fields.name !== "hidden" && name.trim() && (name.trim().length < 2 || errors.name))
+    errors.name = x.errName;
+  if (
+    config.fields.email !== "hidden" &&
+    email.trim() &&
+    (!EMAIL.test(email.trim()) || errors.email)
+  )
+    errors.email = x.errEmail;
+  if (
+    (config.fields.phone !== "hidden" || payMethod === "swish") &&
+    phone.trim() &&
+    !normalizeGuestPhone(phone.trim())
+  )
+    errors.phone = x.errPhone;
+  if (!termsAccepted) errors.terms = x.errTerms;
+  const fieldErrors = showValidation ? errors : {};
   const validateBeforeSubmit = () => {
     if (!unit || !quote || !canSubmit) return false;
-    const details = readGuestFields(
-      config,
-      { name, email, phone, ...address },
-      answers,
-      payMethod === "swish",
-    );
-    setInvalidField("");
-    if (details.error !== undefined) {
-      const field = details.error;
-      const label =
-        field === "name"
-          ? x.fullName
-          : field === "email"
-            ? x.email
-            : field === "phone"
-              ? x.phone
-              : (config.questions.find((q) => q.id === field)?.label ??
-                guestLabels[lang][field as keyof typeof guestLabels.sv]);
-      const message =
-        field === "phone" && payMethod === "swish"
-          ? x.errSwishPhone
-          : label + " · " + requiredLabels[lang];
-      setInvalidField(field);
-      setFormError(message);
-      focusBookingField(
-        addressFields.find(([, k]) => k === field)?.[0] ?? (field === "phone" ? "tel" : field),
+    if (!Object.keys(errors).length) return true;
+    setFormError(null);
+    setShowValidation(true);
+    // Let React render the messages before moving focus and measuring the frame.
+    window.requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLElement>(
+        'form [data-booking-field][aria-invalid="true"]',
       );
-      return false;
-    }
-    if (details.clean.name && !nameValid) {
-      setFormError(x.errName);
-      focusBookingField("name");
-      return false;
-    }
-    if (details.clean.email && !emailValid) {
-      setFormError(x.errEmail);
-      focusBookingField("email");
-      return false;
-    }
-    if (details.clean.phone && !normalizeGuestPhone(details.clean.phone)) {
-      setFormError(x.errPhone);
-      focusBookingField("tel");
-      return false;
-    }
-    if (!termsAccepted) {
-      setFormError(x.errTerms);
-      focusBookingField("terms");
-      return false;
-    }
-    return true;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      const top = input.getBoundingClientRect().top + window.scrollY;
+      if (!scrollParent(Math.max(0, top - 90))) input.scrollIntoView({ block: "center" });
+    });
+    return false;
   };
 
   const submit = async () => {
@@ -850,6 +858,16 @@ function PublicBookingPage() {
     setSending(true);
     setFormError(null);
     try {
+      // Store a printable country name in the same address format as the old text field.
+      const guestAddress =
+        glampingProperty && address.country
+          ? {
+              ...address,
+              country:
+                new Intl.DisplayNames(locale, { type: "region" }).of(address.country) ??
+                address.country,
+            }
+          : address;
       const returnStore =
         embedTarget && window.parent !== window && siteTakesPaidReturn(window.location.search)
           ? frameStorage()
@@ -871,7 +889,7 @@ function PublicBookingPage() {
             guest_address: [
               address.street.trim(),
               [address.postal.trim(), address.city.trim()].filter(Boolean).join(" "),
-              address.country.trim(),
+              guestAddress.country.trim(),
             ]
               .filter(Boolean)
               .join("\n"),
@@ -879,7 +897,7 @@ function PublicBookingPage() {
           address: Object.fromEntries(
             addressFields
               .filter(([, key]) => config.fields[key] !== "hidden")
-              .map(([, key]) => [key, address[key]]),
+              .map(([, key]) => [key, guestAddress[key]]),
           ),
           answers: Object.fromEntries(config.questions.map((q) => [q.id, answers[q.id] ?? ""])),
           guests: partySize(party),
@@ -894,6 +912,9 @@ function PublicBookingPage() {
           website,
           ...(payMethod ? { paymentMethod: payMethod } : {}),
           ...(returnToSite ? { returnTo: "goglamping" } : {}),
+          ...(returnToSite && siteTakesCancelledReturn(window.location.search)
+            ? { returnOnCancel: true }
+            : {}),
         }),
       });
       const payload = await response.json();
@@ -1108,6 +1129,7 @@ function PublicBookingPage() {
     const paymentMessages = {
       unknown: [g.unverifiedPayment, g.unverifiedPaymentBody],
       processing: [g.processing, g.processingBody],
+      unpaid: [g.unpaid, g.cardPendingBody],
       paid: [t.thankYou, g.paidBody],
       cancelled: [g.cancelled, g.closedPaymentBody],
       expired: [g.expired, g.expiredBody],
@@ -1235,7 +1257,19 @@ function PublicBookingPage() {
               </div>
             ) : null}
 
-            {done.payment === "expired" && (
+            {done.payment === "unpaid" && done.token && embedTarget && (
+              <ResumePayment
+                key={done.token}
+                token={done.token}
+                endpoint={`${FUNCTIONS_BASE}/functions/v1/guest-page`}
+                lang={lang}
+                onCheckout={(url) =>
+                  window.parent.postMessage({ type: "stayboost:checkout", url }, embedTarget)
+                }
+                onUnavailable={() => setPaymentChecks((value) => value + 1)}
+              />
+            )}
+            {(done.payment === "expired" || done.payment === "unpaid") && (
               <button className="mt-4 min-h-11 underline" onClick={() => setDone(null)}>
                 {g.rebook}
               </button>
@@ -1558,6 +1592,7 @@ function PublicBookingPage() {
                   withChildren={withChildren}
                   maxGuests={maxGuests}
                   maxChildAge={maxChildAge}
+                  units={data.units}
                   lang={lang}
                   onChange={changeParty}
                 />
@@ -1728,27 +1763,28 @@ function PublicBookingPage() {
                           <div className="grid gap-3 sm:grid-cols-2">
                             {addressFields
                               .filter(([, k]) => config.fields[k] !== "hidden")
-                              .map(([autocomplete, key]) => (
-                                <Input
-                                  key={key}
-                                  value={address[key]}
-                                  label={
+                              .map(([autocomplete, key]) => {
+                                const field = {
+                                  value: address[key],
+                                  label:
                                     guestLabels[lang][key] +
                                     (config.fields[key] === "optional"
                                       ? " (" + f.optional + ")"
-                                      : "")
-                                  }
-                                  required={config.fields[key] === "required"}
-                                  error={invalidField === key ? formError : null}
-                                  autoComplete={autocomplete}
-                                  onChange={(v) =>
+                                      : ""),
+                                  required: config.fields[key] === "required",
+                                  error: fieldErrors[key],
+                                  onChange: (v: string) =>
                                     setAddress((previous) => ({
                                       ...previous,
                                       [key]: v.slice(0, 120),
-                                    }))
-                                  }
-                                />
-                              ))}
+                                    })),
+                                };
+                                return glampingProperty && key === "country" ? (
+                                  <CountryPicker key={key} {...field} locale={locale} />
+                                ) : (
+                                  <Input key={key} {...field} autoComplete={autocomplete} />
+                                );
+                              })}
                           </div>
                         </fieldset>
                       )}
@@ -1758,12 +1794,11 @@ function PublicBookingPage() {
                             label={q.label + (q.required ? "" : " (" + f.optional + ")")}
                             value={answers[q.id] ?? ""}
                             required={q.required}
-                            fieldId={q.id}
+                            fieldId={`question-${q.id}`}
                             autoComplete="off"
-                            error={invalidField === q.id ? formError : null}
+                            error={fieldErrors[`question-${q.id}`]}
                             onChange={(v) => {
                               setAnswers((old) => ({ ...old, [q.id]: v.slice(0, 500) }));
-                              if (invalidField === q.id) setFormError(null);
                             }}
                           />
                         </div>
@@ -1771,24 +1806,16 @@ function PublicBookingPage() {
                     </>
                   }
                   config={config}
-                  invalidField={invalidField}
+                  fieldErrors={fieldErrors}
                   extraOffer={
-                    (config.extrasAtCheckout
-                      ? availableAddons.length > 0
-                      : config.recommendExtra && checkoutExtra) && (
+                    checkoutExtras.length > 0 && (
                       <section
                         className="mt-5 rounded-2xl border p-4"
                         style={{ borderColor: C.line }}
                       >
-                        <h3 className="text-sm font-bold">{guestLabels[lang].extra}</h3>
+                        <h3 className="mb-3 text-sm font-bold">{f.stepExtras}</h3>
                         <ExtrasList
-                          addons={
-                            config.extrasAtCheckout
-                              ? availableAddons
-                              : checkoutExtra
-                                ? [checkoutExtra]
-                                : []
-                          }
+                          addons={checkoutExtras}
                           quantities={addonQty}
                           nights={nights}
                           lang={lang}
@@ -1947,7 +1974,6 @@ const guestLabels = {
     city: "Ort",
     country: "Land",
     address: "Postadress",
-    extra: "Valfritt tillval",
   },
   en: {
     street: "Street address",
@@ -1955,7 +1981,6 @@ const guestLabels = {
     city: "City or town",
     country: "Country",
     address: "Postal address",
-    extra: "Optional extra",
   },
   de: {
     street: "Straße und Hausnummer",
@@ -1963,7 +1988,6 @@ const guestLabels = {
     city: "Ort",
     country: "Land",
     address: "Postanschrift",
-    extra: "Optionales Extra",
   },
   da: {
     street: "Vej og husnummer",
@@ -1971,7 +1995,6 @@ const guestLabels = {
     city: "By",
     country: "Land",
     address: "Postadresse",
-    extra: "Valgfrit tilvalg",
   },
   no: {
     street: "Gateadresse",
@@ -1979,13 +2002,12 @@ const guestLabels = {
     city: "Poststed",
     country: "Land",
     address: "Postadresse",
-    extra: "Valgfritt tillegg",
   },
 };
 
 export function CheckoutForm({
   config = bookingForm(null),
-  invalidField = "",
+  fieldErrors = {},
   unit,
   quote,
   grandTotal,
@@ -2022,7 +2044,7 @@ export function CheckoutForm({
   submitRef,
 }: {
   config?: BookingForm;
-  invalidField?: string;
+  fieldErrors?: Record<string, string>;
   unit: EngineUnit;
   quote: StayQuote;
   grandTotal: number;
@@ -2066,6 +2088,7 @@ export function CheckoutForm({
   const f = flowStrings(lang);
   const partyPriced = Boolean(unit.partyPricingEnabled && party);
   const formErrorId = useId();
+  const validationMessage = fieldErrors.terms ?? formError;
 
   return (
     <form
@@ -2122,7 +2145,7 @@ export function CheckoutForm({
                     ? x.fullName + " (" + f.optional + ")"
                     : x.fullName
                 }
-                error={invalidField === "name" || formError === x.errName ? formError : null}
+                error={fieldErrors.name ?? (formError === x.errName ? formError : null)}
                 autoComplete="name"
               />
             )}
@@ -2134,7 +2157,7 @@ export function CheckoutForm({
                 label={
                   config.fields.email === "optional" ? x.email + " (" + f.optional + ")" : x.email
                 }
-                error={invalidField === "email" || formError === x.errEmail ? formError : null}
+                error={fieldErrors.email ?? (formError === x.errEmail ? formError : null)}
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -2153,11 +2176,8 @@ export function CheckoutForm({
                 type="tel"
                 inputMode="tel"
                 error={
-                  invalidField === "phone" ||
-                  formError === x.errPhone ||
-                  formError === x.errSwishPhone
-                    ? formError
-                    : null
+                  fieldErrors.phone ??
+                  (formError === x.errPhone || formError === x.errSwishPhone ? formError : null)
                 }
                 autoComplete="tel"
               />
@@ -2186,8 +2206,8 @@ export function CheckoutForm({
           <input
             type="checkbox"
             data-booking-field="terms"
-            aria-invalid={formError === x.errTerms || undefined}
-            aria-describedby={formError === x.errTerms ? formErrorId : undefined}
+            aria-invalid={validationMessage === x.errTerms || undefined}
+            aria-describedby={validationMessage === x.errTerms ? formErrorId : undefined}
             checked={termsAccepted}
             onChange={(event) => onTerms(event.target.checked)}
             className="mt-0.5 h-5 w-5 shrink-0 accent-[#173D2E]"
@@ -2218,7 +2238,7 @@ export function CheckoutForm({
         </label>
 
         <AnimatePresence initial={false}>
-          {formError ? (
+          {validationMessage ? (
             <motion.p
               id={formErrorId}
               initial={{ opacity: 0, y: -4 }}
@@ -2228,7 +2248,7 @@ export function CheckoutForm({
               role="alert"
               style={{ background: "#FFF0ED", color: C.danger }}
             >
-              {formError}
+              {validationMessage}
             </motion.p>
           ) : null}
         </AnimatePresence>

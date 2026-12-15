@@ -14,7 +14,7 @@ import {
   type ResumeBooking,
 } from "../../supabase/functions/_shared/guest-checkout";
 import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-contact";
-import { stockholmDay } from "../../supabase/functions/_shared/guest-stay";
+import { protectionDeadline, stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
 import {
@@ -189,6 +189,7 @@ function fixture(
     bookingForm,
     readGuestFields,
     stockholmDay,
+    protectionDeadline,
     ...discount,
     collectPages,
     sanitizedHttpsUrl,
@@ -525,6 +526,9 @@ it.each([
   { slug: "glamping", language: "sv", returnTo: undefined },
   { slug: "anlaggning-c96440", language: "en", returnTo: undefined },
   { slug: "anlaggning-c96440", language: "de", returnTo: "goglamping" },
+  { slug: "anlaggning-c96440", language: "sv", returnTo: "goglamping", returnOnCancel: "true" },
+  { slug: "anlaggning-c96440", language: "sv", returnOnCancel: true },
+  { slug: "other", language: "en", returnTo: "goglamping", returnOnCancel: true },
 ])("keeps cancelled checkout resumable for $slug in $language", async (request) => {
   const appBase = "https://booking.example.test";
   const f = fixture("all", [], { PUBLIC_APP_URL: appBase });
@@ -570,6 +574,37 @@ it.each([
   expect(f.tables.booking_addons).toHaveLength(1);
   expect(f.createCheckoutSession).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["sv", ""],
+  ["en", "/en"],
+  ["de", "/de"],
+])(
+  "keeps a resumable %s hold on the site with no token in the Stripe return URLs",
+  async (language, prefix) => {
+    const f = fixture("all");
+    f.tables.properties[0].slug = "anlaggning-c96440";
+    const response = await f.post("tent1", {
+      slug: "anlaggning-c96440",
+      language,
+      returnTo: "goglamping",
+      returnOnCancel: true,
+    });
+    expect(response.status).toBe(200);
+    const { guestToken } = await response.json();
+    const params = f.createCheckoutSession.mock.calls[0][0];
+    const base = `https://goglampingsweden.se${prefix}/boka?payment=`;
+    expect(params.successUrl).toBe(base + "paid#boka");
+    expect(params.cancelUrl).toBe(base + "cancelled#boka");
+    expect(String(params.cancelUrl)).not.toContain(guestToken);
+    expect(f.tables.bookings).toHaveLength(1);
+    expect(f.tables.bookings[0]).toMatchObject({
+      status: "confirmed",
+      payment_status: "pending",
+      stripe_session_id: "cs_mock",
+    });
+  },
+);
 
 it("sends a guest from the glamping frame back to the site after payment", async () => {
   const f = fixture("all");
@@ -655,3 +690,39 @@ it("requires a phone for manual Swish even if the owner hides phone", async () =
   expect(await result.json()).toEqual({ error: "phone_required_for_swish" });
   expect(f.tables.bookings).toHaveLength(0);
 });
+
+it.each([false, true])(
+  "saves the check-in deadline from purchased extras, early=%s",
+  async (early) => {
+    const f = fixture("all");
+    const slug = "anlaggning-c96440";
+    const addonId = "7ab82d8a-3546-5fe9-81a3-f483bf514b4b";
+    const protection = { addonId, minDays: 0, refundFee: false };
+    f.tables.properties[0].slug = slug;
+    f.tables.properties[0].cancellation_policy = {
+      version: 1,
+      tiers: [{ minDays: 6, refundPercent: 100 }],
+      protection,
+    };
+    const base = f.tables.addons[0];
+    f.tables.addons = [{ ...base, id: addonId, name: "Avbokningsskydd", price: 399 }];
+    if (early)
+      f.tables.addons.push({
+        ...base,
+        id: "95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc",
+        name: "Tidig incheckning",
+        price: 400,
+      });
+    const response = await f.post("tent1", {
+      slug,
+      addons: f.tables.addons.map(({ id }) => ({ id, quantity: 1 })),
+      protectionUntilStockholm: "23:59",
+    });
+    expect(response.status).toBe(200);
+    expect(f.tables.bookings[0].quote_snapshot).toMatchObject({
+      cancellationPolicy: { protection },
+      protectionUntilStockholm: early ? "12:00" : "15:00",
+      addons: expect.arrayContaining([expect.objectContaining({ id: addonId, lineTotal: 399 })]),
+    });
+  },
+);
