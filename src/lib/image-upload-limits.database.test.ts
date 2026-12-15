@@ -10,8 +10,8 @@ import {
 
 const read = (path: string) =>
   readFileSync(new URL(`../../supabase/${path}`, import.meta.url), "utf8");
-const migration = read("migrations/20261214150000_limit_image_uploads.sql");
-const rollback = read("rollback/20261214150000_limit_image_uploads.rollback.sql");
+const migration = read("migrations/20261214230000_limit_image_uploads.sql");
+const rollback = read("rollback/20261214230000_limit_image_uploads.rollback.sql");
 const dbs: PGlite[] = [];
 afterAll(async () => Promise.all(dbs.map((db) => db.close())));
 
@@ -53,12 +53,48 @@ describe("image bucket limits", () => {
     await expect(db.exec(migration)).resolves.toBeDefined();
   });
 
-  it("rolls back to no limits", async () => {
+  it("rolls back to no limits when none were set", async () => {
     const db = await withBuckets();
     await db.exec(migration);
     await db.exec(rollback);
     const rows = await buckets(db);
     expect(rows["unit-images"]).toMatchObject({ file_size_limit: null, allowed_mime_types: null });
+    expect(rows["addon-images"]).toMatchObject({ file_size_limit: null, allowed_mime_types: null });
+    const schema = await db.query<{ n: number }>(
+      "select count(*)::int n from pg_namespace where nspname = 'migration_backup'",
+    );
+    expect(schema.rows[0].n).toBe(0);
+  });
+
+  it("restores limits set before the migration, custom values included, also after a second run", async () => {
+    const db = await withBuckets();
+    await db.exec(`update storage.buckets set file_size_limit = 2097152, allowed_mime_types = array['image/png','image/gif']
+      where id = 'addon-images'`);
+    await db.exec(migration);
+    await db.exec(migration); // a second run must not overwrite the saved values with the new limits
+    expect(Number((await buckets(db))["addon-images"].file_size_limit)).toBe(
+      IMAGE_UPLOAD_MAX_BYTES,
+    );
+    await db.exec(rollback);
+    const rows = await buckets(db);
+    expect(Number(rows["addon-images"].file_size_limit)).toBe(2097152);
+    expect(rows["addon-images"].allowed_mime_types).toEqual(["image/png", "image/gif"]);
+    expect(rows["unit-images"]).toMatchObject({ file_size_limit: null, allowed_mime_types: null });
+    await expect(db.exec(rollback)).resolves.toBeDefined(); // a second rollback changes nothing
+    expect(Number((await buckets(db))["addon-images"].file_size_limit)).toBe(2097152);
+  });
+
+  it("keeps the saved values away from API roles", async () => {
+    const db = await withBuckets();
+    await db.exec("create role authenticated; create role anon;");
+    await db.exec(migration);
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      await expect(
+        db.query("select * from migration_backup.storage_bucket_settings"),
+      ).rejects.toThrow(/permission denied/);
+      await db.exec("reset role");
+    }
   });
 });
 

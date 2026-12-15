@@ -1,5 +1,5 @@
 // Must match allowed_mime_types and file_size_limit on the unit-images and
-// addon-images buckets (supabase/migrations/20261214150000_limit_image_uploads.sql).
+// addon-images buckets (supabase/migrations/20261214230000_limit_image_uploads.sql).
 export const IMAGE_UPLOAD_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
