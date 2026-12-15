@@ -240,10 +240,12 @@ describe("guest cancellation on the guest page", () => {
     );
     await act(async () => root.render(<GuestPage />));
     await act(async () => button("Avboka bokningen")!.click());
-    expect(text()).toContain("Avbokar du nu får du tillbaka 2 000 kr (100 %).");
+    expect(text()).toContain("Avbokar du nu får du tillbaka 2 000 kr.");
+    expect(text()).not.toContain("2 000 kr (100 %)");
     expect(text()).toContain("Ditt avbokningsskydd gäller.");
-    expect(text()).toContain("Avbokningsskyddet (399 kr) återbetalas inte.");
-    expect(text()).toContain("Med avbokningsskydd: allt tillbaka till och med 1 dag före ankomst");
+    expect(text()).toContain("Avbokningsskyddet (399 kr) återbetalas aldrig.");
+    expect(text()).toContain("boendet och övriga tillval om du avbokar minst 1 dag före ankomst");
+    expect(text()).not.toContain("allt tillbaka");
   });
 
   it("points to the property when guests cannot cancel themselves", async () => {

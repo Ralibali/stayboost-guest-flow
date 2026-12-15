@@ -118,6 +118,7 @@ export interface CancellableBooking {
   payment_status: string | null;
   payment_amount: number | null;
   payment_expires_at?: string | null;
+  stay_status?: string | null;
   quote_snapshot?: unknown;
 }
 
@@ -201,6 +202,27 @@ export function cancellationQuote(
     ? protectionFee(booking.quote_snapshot, policy.protection.addonId)
     : null;
   const protection = policy.protection !== null && fee !== null;
+  // Recheck the recorded cut-off on both the preview and the cancellation
+  // request. Older snapshots and other properties keep their whole-day rules.
+  const deadline = snapshotRecord(booking.quote_snapshot)?.protectionUntilStockholm;
+  if (protection && deadline != null) {
+    if (booking.stay_status && booking.stay_status !== "expected")
+      return { available: false, reason: "too_late" };
+    if (daysBefore === 0) {
+      const currentTime = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Europe/Stockholm",
+        hourCycle: "h23",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(now);
+      if (
+        typeof deadline !== "string" ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(deadline) ||
+        currentTime >= deadline
+      )
+        return { available: false, reason: "too_late" };
+    }
+  }
   const protectionApplies = protection && daysBefore >= policy.protection!.minDays;
   const refundPercent = protectionApplies ? 100 : tierRefundPercent(policy.tiers, daysBefore);
   const keepsFee = protection && !policy.protection!.refundFee;

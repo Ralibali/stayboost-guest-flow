@@ -135,7 +135,8 @@ Deno.serve(async (req) => {
   const property = one(data.property);
   if (!property) return json({ error: "not_found" }, 404);
 
-  const quote = cancellationQuote(data, property.cancellation_policy, stockholmDay());
+  const now = new Date();
+  const quote = cancellationQuote(data, property.cancellation_policy, stockholmDay(now), now);
 
   if (action === "cancel") {
     if (!quote.available)

@@ -9,6 +9,19 @@ export function stockholmDay(now = new Date()): string {
     day: "2-digit",
   }).format(now);
 }
+// Only Berg sells this pair of extras with a clock-time deadline. Save the
+// booked check-in time so editing the property later cannot change the terms.
+export function protectionDeadline(
+  slug: string,
+  checkinTime: string | null,
+  addonIds: string[],
+): { protectionUntilStockholm?: string } {
+  if (slug !== "anlaggning-c96440" || !addonIds.includes("7ab82d8a-3546-5fe9-81a3-f483bf514b4b"))
+    return {};
+  const early = addonIds.includes("95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc");
+  return { protectionUntilStockholm: early ? "12:00" : checkinTime?.slice(0, 5) || "15:00" };
+}
+
 export function stayPhase(
   checkin: string,
   checkout: string,

@@ -485,6 +485,7 @@ describe("the booking page's steps", () => {
       const form = container.querySelector("form")!;
       expect(form.querySelectorAll(".sb-extra-card.is-selected")).toHaveLength(4);
       expect(form.textContent).toContain("Mejla värden innan du avbokar");
+      expect(form.textContent).toContain("Avbokningsskyddet återbetalas aldrig.");
       expect(form.querySelector('[aria-label^="Öka:"]')).toBeNull();
       expect(form.querySelector('[placeholder="Rabattkod"]')).not.toBeNull();
       const country = form.querySelector<HTMLSelectElement>('select[autocomplete="country"]')!;

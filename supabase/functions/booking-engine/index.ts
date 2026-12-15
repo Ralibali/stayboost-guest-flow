@@ -20,7 +20,7 @@ import { priceAddons, sumAddons, type Addon } from "../_shared/addons.ts";
 import { createCheckoutSession, expireCheckoutSession } from "../_shared/stripe.ts";
 import { appBaseUrl } from "../_shared/app-url.ts";
 import { normalizeGuestPhone } from "../_shared/guest-contact.ts";
-import { stockholmDay } from "../_shared/guest-stay.ts";
+import { protectionDeadline, stockholmDay } from "../_shared/guest-stay.ts";
 import { collectPages } from "../_shared/pagination.ts";
 import { sanitizedHttpsUrl } from "../_shared/public-links.ts";
 import { icalUnitFresh, type IcalFreshnessSource } from "../_shared/ical-freshness.ts";
@@ -458,7 +458,7 @@ Deno.serve(async (req) => {
     const { data: property, error: propertyError } = await admin
       .from("properties")
       .select(
-        "id, swish_number, swish_hold_minutes, booking_enabled, max_stay, booking_terms_url, booking_form",
+        "id, swish_number, swish_hold_minutes, booking_enabled, max_stay, booking_terms_url, booking_form, checkin_time",
       )
       .eq("slug", slug)
       .maybeSingle();
@@ -721,6 +721,11 @@ Deno.serve(async (req) => {
           party: party ?? { adults: guests, childrenAges: [] },
           partyPricingEnabled: unit.party_pricing_enabled === true,
           ...quote,
+          ...protectionDeadline(
+            slug,
+            property.checkin_time,
+            pricedAddons.map((line) => line.addon.id),
+          ),
           addons: pricedAddons.map((line) => {
             const content = projectAddonContent(line.addon);
             return {

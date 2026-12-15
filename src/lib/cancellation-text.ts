@@ -19,7 +19,13 @@ export function dayCount(lang: Lang, days: number): string {
 
 /** The terms the guest booked under, as short lines. */
 export function cancellationTermLines(
-  quote: { tiers: CancellationTier[]; protection: boolean; protectionMinDays: number | null },
+  quote: {
+    tiers: CancellationTier[];
+    protection: boolean;
+    protectionMinDays: number | null;
+    retainedProtectionFee?: number;
+    refundProtectionFee?: boolean;
+  },
   lang: Lang,
 ): string[] {
   const t = getGuestStrings(lang);
@@ -31,12 +37,17 @@ export function cancellationTermLines(
         : fill(t.tierLine, { days: dayCount(lang, tier.minDays), percent: tier.refundPercent }),
     );
   if (!quote.tiers.some((tier) => tier.minDays === 0)) lines.push(t.tierRest);
-  if (quote.protection && quote.protectionMinDays !== null)
+  if (quote.protection && quote.protectionMinDays !== null) {
+    const keepFee = quote.refundProtectionFee === false || (quote.retainedProtectionFee ?? 0) > 0;
+    const arrival = keepFee ? t.protectionArrivalExcludingFee : t.protectionArrival;
+    const before = keepFee ? t.protectionLineExcludingFee : t.protectionLine;
     lines.push(
       quote.protectionMinDays === 0
-        ? t.protectionArrival
-        : fill(t.protectionLine, { days: dayCount(lang, quote.protectionMinDays) }),
+        ? arrival
+        : fill(before, { days: dayCount(lang, quote.protectionMinDays) }),
     );
+    if (keepFee) lines.push(t.protectionNeverRefunded);
+  }
   return lines;
 }
 
@@ -54,6 +65,7 @@ export function policyTermLines(
       tiers: policy.tiers,
       protection: protectionOffered && policy.protection !== null,
       protectionMinDays: policy.protection?.minDays ?? null,
+      refundProtectionFee: policy.protection?.refundFee,
     },
     lang,
   );

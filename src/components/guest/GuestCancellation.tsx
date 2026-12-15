@@ -85,10 +85,15 @@ export function GuestCancellation({
             {quote.paidAmount === 0
               ? t.unpaidCancel
               : quote.refundAmount > 0
-                ? fill(t.refundIfCancelled, {
-                    amount: kronor(quote.refundAmount),
-                    percent: quote.refundPercent,
-                  })
+                ? fill(
+                    quote.retainedProtectionFee > 0
+                      ? t.refundExcludingProtection
+                      : t.refundIfCancelled,
+                    {
+                      amount: kronor(quote.refundAmount),
+                      percent: quote.refundPercent,
+                    },
+                  )
                 : t.noRefundIfCancelled}
           </p>
           {quote.protectionApplies && <p>{t.protectionApplies}</p>}

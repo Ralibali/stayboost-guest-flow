@@ -114,9 +114,15 @@ const strings = {
     noRefundIfCancelled: "Avbokar du nu återbetalas inget enligt avbokningsvillkoren.",
     unpaidCancel: "Ingen betalning har dragits. Datumen släpps direkt när du avbokar.",
     manualProtection:
-      "Har du köpt avbokningsskydd? Mejla värden innan du avbokar så att skyddet räknas med i återbetalningen.",
+      "Har du köpt avbokningsskydd? Mejla värden innan du avbokar så att skyddet gäller. Avbokningsskyddet återbetalas aldrig.",
     protectionApplies: "Ditt avbokningsskydd gäller.",
-    protectionFeeKept: "Avbokningsskyddet ({amount}) återbetalas inte.",
+    refundExcludingProtection: "Avbokar du nu får du tillbaka {amount}.",
+    protectionFeeKept: "Avbokningsskyddet ({amount}) återbetalas aldrig.",
+    protectionNeverRefunded: "Avbokningsskyddet återbetalas aldrig.",
+    protectionArrivalExcludingFee:
+      "Med avbokningsskydd får du tillbaka hela kostnaden för boendet och övriga tillval om du avbokar före incheckning.",
+    protectionLineExcludingFee:
+      "Med avbokningsskydd får du tillbaka hela kostnaden för boendet och övriga tillval om du avbokar minst {days} före ankomst.",
     refundToCard: "Pengarna går tillbaka till kortet du betalade med, oftast inom 5–10 bankdagar.",
     refundBySwish: "Boendet swishar tillbaka beloppet till dig.",
     illness: "Har du blivit sjuk eller råkat ut för en olycka? Kontakta boendet innan du avbokar.",
@@ -250,9 +256,15 @@ const strings = {
     noRefundIfCancelled: "If you cancel now, nothing is refunded under the cancellation terms.",
     unpaidCancel: "No payment has been taken. Your dates are released as soon as you cancel.",
     manualProtection:
-      "Bought cancellation protection? Email the host before cancelling so your refund takes the protection into account.",
+      "Bought cancellation protection? Email the host before cancelling so the protection can be applied. The cancellation protection fee is never refunded.",
     protectionApplies: "Your cancellation protection applies.",
-    protectionFeeKept: "The cancellation protection ({amount}) is not refunded.",
+    refundExcludingProtection: "If you cancel now, you get {amount} back.",
+    protectionFeeKept: "The cancellation protection fee ({amount}) is never refunded.",
+    protectionNeverRefunded: "The cancellation protection fee is never refunded.",
+    protectionArrivalExcludingFee:
+      "With cancellation protection, you get a full refund for your accommodation and other extras if you cancel before check-in.",
+    protectionLineExcludingFee:
+      "With cancellation protection, you get a full refund for your accommodation and other extras if you cancel at least {days} before arrival.",
     refundToCard:
       "The money goes back to the card you paid with, usually within 5–10 business days.",
     refundBySwish: "The property will send the amount back to you by Swish.",
@@ -393,9 +405,15 @@ const strings = {
     unpaidCancel:
       "Es wurde noch keine Zahlung abgebucht. Ihre Daten werden mit der Stornierung sofort freigegeben.",
     manualProtection:
-      "Haben Sie einen Stornoschutz gebucht? Schreiben Sie dem Gastgeber vor der Stornierung eine E-Mail, damit der Schutz bei der Erstattung berücksichtigt wird.",
+      "Haben Sie einen Stornoschutz gebucht? Schreiben Sie dem Gastgeber vor der Stornierung eine E-Mail, damit der Schutz berücksichtigt wird. Die Gebühr für den Stornierungsschutz wird nie erstattet.",
     protectionApplies: "Ihr Stornierungsschutz gilt.",
-    protectionFeeKept: "Der Stornierungsschutz ({amount}) wird nicht erstattet.",
+    refundExcludingProtection: "Wenn Sie jetzt stornieren, erhalten Sie {amount} zurück.",
+    protectionFeeKept: "Die Gebühr für den Stornierungsschutz ({amount}) wird nie erstattet.",
+    protectionNeverRefunded: "Die Gebühr für den Stornierungsschutz wird nie erstattet.",
+    protectionArrivalExcludingFee:
+      "Mit Stornierungsschutz werden die Kosten für Unterkunft und weitere Extras vollständig erstattet, wenn Sie vor dem Check-in stornieren.",
+    protectionLineExcludingFee:
+      "Mit Stornierungsschutz werden die Kosten für Unterkunft und weitere Extras vollständig erstattet, wenn Sie spätestens {days} vor der Anreise stornieren.",
     refundToCard:
       "Das Geld geht auf die Karte zurück, mit der Sie bezahlt haben, meist innerhalb von 5–10 Bankarbeitstagen.",
     refundBySwish: "Die Unterkunft überweist Ihnen den Betrag per Swish zurück.",
@@ -537,9 +555,15 @@ const strings = {
     unpaidCancel:
       "Der er ikke trukket nogen betaling. Dine datoer frigives, så snart du afbestiller.",
     manualProtection:
-      "Har du købt afbestillingsbeskyttelse? Skriv til værten inden afbestilling, så beskyttelsen indgår i tilbagebetalingen.",
+      "Har du købt afbestillingsbeskyttelse? Skriv til værten inden afbestilling, så beskyttelsen gælder. Gebyret for afbestillingsbeskyttelse tilbagebetales aldrig.",
     protectionApplies: "Din afbestillingsbeskyttelse gælder.",
-    protectionFeeKept: "Afbestillingsbeskyttelsen ({amount}) tilbagebetales ikke.",
+    refundExcludingProtection: "Afbestiller du nu, får du {amount} tilbage.",
+    protectionFeeKept: "Gebyret for afbestillingsbeskyttelse ({amount}) tilbagebetales aldrig.",
+    protectionNeverRefunded: "Gebyret for afbestillingsbeskyttelse tilbagebetales aldrig.",
+    protectionArrivalExcludingFee:
+      "Med afbestillingsbeskyttelse får du hele beløbet for opholdet og øvrige tilvalg tilbage, hvis du afbestiller før indtjekning.",
+    protectionLineExcludingFee:
+      "Med afbestillingsbeskyttelse får du hele beløbet for opholdet og øvrige tilvalg tilbage, hvis du afbestiller mindst {days} før ankomst.",
     refundToCard:
       "Pengene går tilbage til det kort, du betalte med, typisk inden for 5–10 bankdage.",
     refundBySwish: "Stedet sender beløbet tilbage til dig via Swish.",
@@ -677,9 +701,15 @@ const strings = {
       "Avbestiller du nå, tilbakebetales ingenting etter avbestillingsvilkårene.",
     unpaidCancel: "Ingen betaling er trukket. Datoene frigis med en gang du avbestiller.",
     manualProtection:
-      "Har du kjøpt avbestillingsbeskyttelse? Send en e-post til verten før du avbestiller, slik at beskyttelsen tas med i refusjonen.",
+      "Har du kjøpt avbestillingsbeskyttelse? Send en e-post til verten før du avbestiller, slik at beskyttelsen gjelder. Gebyret for avbestillingsbeskyttelse tilbakebetales aldri.",
     protectionApplies: "Avbestillingsbeskyttelsen din gjelder.",
-    protectionFeeKept: "Avbestillingsbeskyttelsen ({amount}) tilbakebetales ikke.",
+    refundExcludingProtection: "Avbestiller du nå, får du tilbake {amount}.",
+    protectionFeeKept: "Gebyret for avbestillingsbeskyttelse ({amount}) tilbakebetales aldri.",
+    protectionNeverRefunded: "Gebyret for avbestillingsbeskyttelse tilbakebetales aldri.",
+    protectionArrivalExcludingFee:
+      "Med avbestillingsbeskyttelse får du tilbake hele beløpet for oppholdet og øvrige tillegg hvis du avbestiller før innsjekking.",
+    protectionLineExcludingFee:
+      "Med avbestillingsbeskyttelse får du tilbake hele beløpet for oppholdet og øvrige tillegg hvis du avbestiller minst {days} før ankomst.",
     refundToCard: "Pengene går tilbake til kortet du betalte med, vanligvis innen 5–10 virkedager.",
     refundBySwish: "Overnattingsstedet sender beløpet tilbake til deg med Swish.",
     illness:
