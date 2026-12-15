@@ -118,6 +118,7 @@ const strings = {
     protectionApplies: "Ditt avbokningsskydd gäller.",
     refundExcludingProtection: "Avbokar du nu får du tillbaka {amount}.",
     protectionFeeKept: "Avbokningsskyddet ({amount}) återbetalas aldrig.",
+    protectionCutoff: "Avboka före kl. {time} svensk tid på ankomstdagen.",
     protectionNeverRefunded: "Avbokningsskyddet återbetalas aldrig.",
     protectionArrivalExcludingFee:
       "Med avbokningsskydd får du tillbaka hela kostnaden för boendet och övriga tillval om du avbokar före incheckning.",
@@ -260,6 +261,7 @@ const strings = {
     protectionApplies: "Your cancellation protection applies.",
     refundExcludingProtection: "If you cancel now, you get {amount} back.",
     protectionFeeKept: "The cancellation protection fee ({amount}) is never refunded.",
+    protectionCutoff: "Cancel before {time} Swedish local time on your arrival day.",
     protectionNeverRefunded: "The cancellation protection fee is never refunded.",
     protectionArrivalExcludingFee:
       "With cancellation protection, you get a full refund for your accommodation and other extras if you cancel before check-in.",
@@ -409,6 +411,7 @@ const strings = {
     protectionApplies: "Ihr Stornierungsschutz gilt.",
     refundExcludingProtection: "Wenn Sie jetzt stornieren, erhalten Sie {amount} zurück.",
     protectionFeeKept: "Die Gebühr für den Stornierungsschutz ({amount}) wird nie erstattet.",
+    protectionCutoff: "Stornieren Sie am Anreisetag vor {time} Uhr schwedischer Ortszeit.",
     protectionNeverRefunded: "Die Gebühr für den Stornierungsschutz wird nie erstattet.",
     protectionArrivalExcludingFee:
       "Mit Stornierungsschutz werden die Kosten für Unterkunft und weitere Extras vollständig erstattet, wenn Sie vor dem Check-in stornieren.",
@@ -559,6 +562,7 @@ const strings = {
     protectionApplies: "Din afbestillingsbeskyttelse gælder.",
     refundExcludingProtection: "Afbestiller du nu, får du {amount} tilbage.",
     protectionFeeKept: "Gebyret for afbestillingsbeskyttelse ({amount}) tilbagebetales aldrig.",
+    protectionCutoff: "Afbestil inden kl. {time} svensk tid på ankomstdagen.",
     protectionNeverRefunded: "Gebyret for afbestillingsbeskyttelse tilbagebetales aldrig.",
     protectionArrivalExcludingFee:
       "Med afbestillingsbeskyttelse får du hele beløbet for opholdet og øvrige tilvalg tilbage, hvis du afbestiller før indtjekning.",
@@ -705,6 +709,7 @@ const strings = {
     protectionApplies: "Avbestillingsbeskyttelsen din gjelder.",
     refundExcludingProtection: "Avbestiller du nå, får du tilbake {amount}.",
     protectionFeeKept: "Gebyret for avbestillingsbeskyttelse ({amount}) tilbakebetales aldri.",
+    protectionCutoff: "Avbestill før kl. {time} svensk tid på ankomstdagen.",
     protectionNeverRefunded: "Gebyret for avbestillingsbeskyttelse tilbakebetales aldri.",
     protectionArrivalExcludingFee:
       "Med avbestillingsbeskyttelse får du tilbake hele beløpet for oppholdet og øvrige tillegg hvis du avbestiller før innsjekking.",

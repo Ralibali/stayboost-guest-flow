@@ -25,6 +25,7 @@ export function cancellationTermLines(
     protectionMinDays: number | null;
     retainedProtectionFee?: number;
     refundProtectionFee?: boolean;
+    protectionUntilStockholm?: string;
   },
   lang: Lang,
 ): string[] {
@@ -46,6 +47,9 @@ export function cancellationTermLines(
         ? arrival
         : fill(before, { days: dayCount(lang, quote.protectionMinDays) }),
     );
+    if (quote.protectionMinDays === 0 && quote.protectionUntilStockholm) {
+      lines.push(fill(t.protectionCutoff, { time: quote.protectionUntilStockholm }));
+    }
     if (keepFee) lines.push(t.protectionNeverRefunded);
   }
   return lines;
@@ -59,6 +63,7 @@ export function policyTermLines(
   policy: CancellationPolicy,
   lang: Lang,
   protectionOffered: boolean,
+  protectionUntilStockholm?: string,
 ): string[] {
   return cancellationTermLines(
     {
@@ -66,6 +71,7 @@ export function policyTermLines(
       protection: protectionOffered && policy.protection !== null,
       protectionMinDays: policy.protection?.minDays ?? null,
       refundProtectionFee: policy.protection?.refundFee,
+      protectionUntilStockholm,
     },
     lang,
   );

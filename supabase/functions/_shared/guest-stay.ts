@@ -9,17 +9,30 @@ export function stockholmDay(now = new Date()): string {
     day: "2-digit",
   }).format(now);
 }
-// Only Berg sells this pair of extras with a clock-time deadline. Save the
-// booked check-in time so editing the property later cannot change the terms.
+const BERG_BOOKING_SLUG = "anlaggning-c96440";
+const BERG_PROTECTION_ADDON = "7ab82d8a-3546-5fe9-81a3-f483bf514b4b";
+const BERG_EARLY_ARRIVAL_ADDON = "95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc";
+
+/** The effective check-in time for a selected offer, before it is booked. */
+export function effectiveCheckinTime(
+  slug: string,
+  checkinTime: string | null,
+  addonIds: readonly string[],
+): string | null {
+  if (slug !== BERG_BOOKING_SLUG) return checkinTime;
+  return addonIds.includes(BERG_EARLY_ARRIVAL_ADDON)
+    ? "12:00"
+    : checkinTime?.slice(0, 5) || "15:00";
+}
+
+// Save the booked time so editing the property later cannot change the terms.
 export function protectionDeadline(
   slug: string,
   checkinTime: string | null,
-  addonIds: string[],
+  addonIds: readonly string[],
 ): { protectionUntilStockholm?: string } {
-  if (slug !== "anlaggning-c96440" || !addonIds.includes("7ab82d8a-3546-5fe9-81a3-f483bf514b4b"))
-    return {};
-  const early = addonIds.includes("95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc");
-  return { protectionUntilStockholm: early ? "12:00" : checkinTime?.slice(0, 5) || "15:00" };
+  if (slug !== BERG_BOOKING_SLUG || !addonIds.includes(BERG_PROTECTION_ADDON)) return {};
+  return { protectionUntilStockholm: effectiveCheckinTime(slug, checkinTime, addonIds) ?? "15:00" };
 }
 
 export function stayPhase(

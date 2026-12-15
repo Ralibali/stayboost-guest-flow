@@ -39,7 +39,11 @@ import {
 } from "@/lib/booking-offer";
 import { normalizeGuestPhone } from "../../../supabase/functions/_shared/guest-contact";
 import { localizedAddonText } from "../../../supabase/functions/_shared/addon-content";
-import { stockholmDay } from "../../../supabase/functions/_shared/guest-stay";
+import {
+  effectiveCheckinTime,
+  protectionDeadline,
+  stockholmDay,
+} from "../../../supabase/functions/_shared/guest-stay";
 import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
 import { parseCancellationPolicy } from "../../../supabase/functions/_shared/cancellation";
 import { policyTermLines } from "@/lib/cancellation-text";
@@ -540,6 +544,16 @@ function PublicBookingPage() {
         })
     : [];
 
+  const selectedAddonIds = chosenAddons.map(({ id }) => id);
+  const offerSlug = data?.property.slug ?? slug;
+  const standardCheckinTime = data?.property.checkinTime ?? null;
+  const bookedCheckinTime = effectiveCheckinTime(offerSlug, standardCheckinTime, selectedAddonIds);
+  const { protectionUntilStockholm } = protectionDeadline(
+    offerSlug,
+    standardCheckinTime,
+    selectedAddonIds,
+  );
+
   const cancellationPolicy = useMemo(
     () => parseCancellationPolicy(data?.property.cancellationPolicy),
     [data],
@@ -549,6 +563,7 @@ function PublicBookingPage() {
         cancellationPolicy,
         lang,
         availableAddons.some((addon) => addon.id === cancellationPolicy.protection?.addonId),
+        protectionUntilStockholm,
       )
     : [];
 
@@ -1891,7 +1906,7 @@ function PublicBookingPage() {
                 grandTotal={grandTotal}
                 fromTotal={datesReady ? fromTotal : null}
                 party={unit?.partyPricingEnabled ? party : undefined}
-                checkinTime={data.property.checkinTime}
+                checkinTime={bookedCheckinTime ?? data.property.checkinTime}
                 checkoutTime={data.property.checkoutTime}
                 lang={lang}
                 locale={locale}
