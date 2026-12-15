@@ -90,10 +90,17 @@ export function BookingGaps({ slug }: { slug: string }) {
         setMessage("Det gick inte att dela. Kopiera länken i stället.");
     }
   };
-  const invalid =
+  const invalidAdults = !Number.isInteger(adults) || adults < 1 || adults > 99;
+  const invalidDates =
+    !from ||
+    !to ||
+    addIsoDays(from, 0) !== from ||
+    addIsoDays(to, 0) !== to ||
     from < today ||
     to <= from ||
+    to > addIsoDays(from, 366) ||
     Boolean(data?.property.availableThrough && to > data.property.availableThrough);
+  const invalid = invalidAdults || invalidDates;
   return (
     <section className="sb-booking-gaps" aria-labelledby="booking-gaps-heading">
       <div className="page-head">
@@ -184,8 +191,10 @@ export function BookingGaps({ slug }: { slug: string }) {
               <p>Bokningen är pausad. Öppna den i inställningarna för att dela bokningsluckor.</p>
             ) : !data.property.availableThrough ? (
               <p>Bokningsperioden saknas. Uppdatera tillgängligheten.</p>
-            ) : invalid ? (
-              <p>
+            ) : invalidAdults ? (
+              <p role="alert">Ange ett helt antal vuxna mellan 1 och 99.</p>
+            ) : invalidDates ? (
+              <p role="alert">
                 Välj datum från idag till {date(data.property.availableThrough)}, med utcheckning
                 efter ankomst.
               </p>
