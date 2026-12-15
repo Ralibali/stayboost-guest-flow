@@ -170,6 +170,61 @@ describe("the booking page's steps", () => {
     },
   );
 
+  it.each([false, true])(
+    "revalidates shared dates and price against the live offer (booked: %s)",
+    async (booked) => {
+      const today = stockholmDay();
+      const checkin = addIsoDays(today, 4);
+      const checkout = addIsoDays(today, 6);
+      const previousUrl = window.location.href;
+      window.history.replaceState(
+        {},
+        "",
+        `?stay=1&lang=sv&unit=b&checkin=${checkin}&checkout=${checkout}&adults=1&price=1`,
+      );
+      const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug: "viken" });
+      const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+        property: {
+          name: "Viken",
+          slug: "viken",
+          contactEmail: null,
+          bookingEnabled: true,
+          maxStay: 14,
+          checkinTime: "15:00",
+          checkoutTime: "11:00",
+          swishNumber: null,
+          stripeAvailable: true,
+          availableThrough: addIsoDays(today, 60),
+        },
+        units: [
+          tent("a"),
+          tent("b", { basePrice: 2300, booked: booked ? [{ from: checkin, to: checkout }] : [] }),
+        ],
+        addons: [],
+      });
+      try {
+        const Page = Route.options.component!;
+        await act(async () => root.render(<Page />));
+        const step = container.querySelector("#step-dates")!;
+        if (booked) {
+          expect(step.textContent).toContain("Tält b är inte tillgängligt");
+          expect(button("Visa andra boenden")?.disabled).toBe(false);
+        } else {
+          expect(step.textContent!.replace(/\s/g, " ")).toContain("4 600 kr");
+          expect(button("Fortsätt med Tält b")?.disabled).toBe(false);
+        }
+        await act(async () => button("Rensa datum")!.click());
+        expect(step.textContent).not.toContain("4 600");
+        await act(async () => root.render(<Page />));
+        expect(step.textContent).not.toContain("4 600");
+      } finally {
+        fetchOffer.mockRestore();
+        params.mockRestore();
+        window.history.replaceState({}, "", previousUrl);
+      }
+    },
+  );
+
   it("shows host content on the shared page and uses the selected unit’s live quote", async () => {
     const today = stockholmDay();
     const previousUrl = window.location.href;

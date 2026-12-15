@@ -1,3 +1,4 @@
+import { BookingGaps } from "@/components/app/BookingGaps";
 import { reviewCalendar } from "@/lib/ical-review";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -190,6 +191,10 @@ function CalendarPage() {
           />
         ))
       )}
+      <BookingGaps
+        key={`${session?.user.id}:${property.id}:${property.slug}`}
+        slug={property.slug}
+      />
       {!loading && !error && bookings.some((booking) => !booking.unit_id) && (
         <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
           Bokningar saknar kopplat boende och kan inte visas i kalendern.{" "}

@@ -3,6 +3,8 @@ import type { Lang } from "./boka-i18n";
 /** Texts for the booking page's steps: dates, accommodation, extras and details. */
 const FLOW = {
   sv: {
+    sharedStayInvalid:
+      "Länkens vistelse kan inte längre väljas. Välj datum och antal gäster nedan.",
     language: "Språk",
     party: (adults: number, children: number) =>
       `${adults} ${adults === 1 ? "vuxen" : "vuxna"}${children ? ` · ${children} barn` : ""}`,
@@ -66,6 +68,8 @@ const FLOW = {
     agesNeeded: "Välj ålder för alla barn.",
   },
   en: {
+    sharedStayInvalid:
+      "The stay in this link can no longer be selected. Choose dates and guests below.",
     language: "Language",
     party: (adults: number, children: number) =>
       `${adults} ${adults === 1 ? "adult" : "adults"}${children ? ` · ${children} ${children === 1 ? "child" : "children"}` : ""}`,
@@ -128,6 +132,8 @@ const FLOW = {
     agesNeeded: "Choose the age of every child.",
   },
   de: {
+    sharedStayInvalid:
+      "Der Aufenthalt aus diesem Link kann nicht mehr ausgewählt werden. Wählen Sie unten Reisedaten und Gäste.",
     language: "Sprache",
     party: (adults: number, children: number) =>
       `${adults} ${adults === 1 ? "Erwachsener" : "Erwachsene"}${children ? ` · ${children} ${children === 1 ? "Kind" : "Kinder"}` : ""}`,
@@ -191,6 +197,7 @@ const FLOW = {
     agesNeeded: "Wählen Sie das Alter aller Kinder.",
   },
   da: {
+    sharedStayInvalid: "Opholdet i linket kan ikke længere vælges. Vælg datoer og gæster nedenfor.",
     language: "Sprog",
     party: (adults: number, children: number) =>
       `${adults} ${adults === 1 ? "voksen" : "voksne"}${children ? ` · ${children} ${children === 1 ? "barn" : "børn"}` : ""}`,
@@ -254,6 +261,8 @@ const FLOW = {
     agesNeeded: "Vælg alder for alle børn.",
   },
   no: {
+    sharedStayInvalid:
+      "Oppholdet i lenken kan ikke lenger velges. Velg datoer og gjester nedenfor.",
     language: "Språk",
     party: (adults: number, children: number) =>
       `${adults} ${adults === 1 ? "voksen" : "voksne"}${children ? ` · ${children} barn` : ""}`,
