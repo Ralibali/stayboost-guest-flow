@@ -51,10 +51,13 @@ describe(".dockerignore", () => {
     "supabase/functions/send-sms/.env.local",
   ])("keeps %s out of the build context", (path) => expect(excluded(path)).toBe(true));
 
-  it.each([".env.example", "supabase/functions/.env.example", "package.json", "src/lib/supabase-config.ts", "Dockerfile"])(
-    "sends %s to the build",
-    (path) => expect(excluded(path)).toBe(false),
-  );
+  it.each([
+    ".env.example",
+    "supabase/functions/.env.example",
+    "package.json",
+    "src/lib/supabase-config.ts",
+    "Dockerfile",
+  ])("sends %s to the build", (path) => expect(excluded(path)).toBe(false));
 
   it("still leaves out dependencies, build output and git history", () => {
     for (const path of [
