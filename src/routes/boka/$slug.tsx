@@ -1,3 +1,4 @@
+import { readSharedStay } from "@/lib/booking-gaps";
 import { PropertyShowcase } from "@/components/booking/PropertyShowcase";
 import { wantsPropertyPage } from "@/lib/property-page";
 import {
@@ -243,6 +244,7 @@ function PublicBookingPage() {
   const [copied, setCopied] = useState<string | null>(null);
   // Opens the calendar on the first month a stay can start, once per property.
   const openedMonth = useRef(false);
+  const sharedStayApplied = useRef(false);
 
   useEffect(() => {
     setPropertyPage(wantsPropertyPage(window.location.search, window.parent !== window));
@@ -255,6 +257,8 @@ function PublicBookingPage() {
     setAddonQty({});
     setDone(null);
     openedMonth.current = false;
+    sharedStayApplied.current = false;
+    setFlowNotice(null);
   }, [slug]);
 
   // A new choice on the host page must not reset the party or its dates.
@@ -370,6 +374,26 @@ function PublicBookingPage() {
             }),
           ),
         );
+        if (!sharedStayApplied.current) {
+          sharedStayApplied.current = true;
+          const shared = readSharedStay(window.location.search, payload, isoToday());
+          if (shared) {
+            setPreferredId(shared.unitId);
+            setCheckin(shared.checkin);
+            setCheckout(shared.checkout);
+            setParty(shared.party);
+            openedMonth.current = true;
+            setMonthOffset(monthsBetween(isoToday(), shared.checkin));
+            return;
+          }
+          const query = new URLSearchParams(window.location.search);
+          if (query.get("stay") === "1" && !query.has("payment")) {
+            setFlowNotice(
+              flowStrings(bookingLanguage(window.location.search) ?? detectLang())
+                .sharedStayInvalid,
+            );
+          }
+        }
         setParty((current) =>
           fitParty(
             current,
