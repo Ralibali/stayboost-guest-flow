@@ -34,3 +34,15 @@ export function wantsPropertyPage(search: string, framed: boolean): boolean {
     !query.has("unit")
   );
 }
+
+/** Standalone preview only. Never change embedded booking or checkout returns. */
+export function wantsReception(search: string, framed: boolean): boolean {
+  const query = new URLSearchParams(search);
+  return (
+    !framed &&
+    query.getAll("reception").length === 1 &&
+    query.get("reception") === "1" &&
+    !query.has("embed") &&
+    !query.has("payment")
+  );
+}
