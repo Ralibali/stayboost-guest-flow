@@ -97,6 +97,19 @@ Deno.serve(async (req) => {
       await finishEvent("booking_not_found");
       return json({ ok: true, ignored: "booking_not_found" });
     }
+    // A platform event cannot settle a direct charge, even for the one
+    // property that still has a legacy merchant configuration.
+    const { data: paidOn, error: accountError } = await admin
+      .from("bookings")
+      .select("stripe_account_id")
+      .eq("id", booking.id)
+      .eq("property_id", config.propertyId)
+      .maybeSingle();
+    if (accountError || !paidOn) throw new PaymentTransitionError("stripe_account_unavailable");
+    if (paidOn.stripe_account_id != null) {
+      await finishEvent("account_mismatch");
+      return json({ ok: true, ignored: "account_mismatch" });
+    }
     const { error: bindError } = await admin
       .from("stripe_webhook_events")
       .update({ booking_id: booking.id })

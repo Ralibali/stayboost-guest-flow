@@ -82,6 +82,25 @@ describe("a place's own Stripe account in the database", () => {
     expect(own.rows).toEqual([{ stripe_account_id: "acct_Place123", charges_enabled: true }]);
     await actor(STRANGER);
     expect((await db.query("select * from stripe_accounts")).rows).toEqual([]);
+    await service();
+    const other = (
+      await db.query<{ id: string }>(
+        "insert into properties(owner_id,name) values($1,'Other property') returning id",
+        [STRANGER],
+      )
+    ).rows[0].id;
+    await db.query(
+      "insert into stripe_accounts(property_id,stripe_account_id,livemode) values($1,'acct_Other456',false)",
+      [other],
+    );
+    await actor(STRANGER);
+    expect((await db.query("select stripe_account_id from stripe_accounts")).rows).toEqual([
+      { stripe_account_id: "acct_Other456" },
+    ]);
+    await actor(OWNER);
+    expect((await db.query("select stripe_account_id from stripe_accounts")).rows).toEqual([
+      { stripe_account_id: "acct_Place123" },
+    ]);
   });
 
   it("leaves every write to StayBoost's server", async () => {

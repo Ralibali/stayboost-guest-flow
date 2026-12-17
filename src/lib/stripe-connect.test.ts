@@ -272,7 +272,14 @@ function memoryDb(seed: Record<string, Row[]>) {
       let values: Row = {};
       const execute = () => {
         if (operation === "insert") {
-          if (rows.some((row) => row.event_id === values.event_id))
+          if (
+            rows.some((row) =>
+              table === "stripe_accounts"
+                ? row.property_id === values.property_id ||
+                  row.stripe_account_id === values.stripe_account_id
+                : row.event_id === values.event_id,
+            )
+          )
             return { data: null, error: { code: "23505", message: "duplicate" } };
           rows.push({ ...values, processed_at: null });
           return { data: null, error: null };
@@ -304,8 +311,9 @@ function memoryDb(seed: Record<string, Row[]>) {
   return { client, tables };
 }
 
-function ownerConnect(envPatch = {}) {
+function ownerConnect(envPatch = {}, accounts: Row[] = []) {
   const db = memoryDb({
+    stripe_accounts: accounts,
     properties: [
       { id: PLACE, owner_id: "owner", name: "Testlunden" },
       { id: OTHER_PLACE, owner_id: "someone-else" },
@@ -358,6 +366,71 @@ describe("owner onboarding through the deployed Stripe Connect handler code", ()
     });
     expect((await call("onboard")).status).toBe(503);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not report legacy availability for a mapped property when Connect configuration is missing", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const { call } = ownerConnect(
+      { STRIPE_CONNECT_WEBHOOK_SECRET: undefined, STRIPE_PROPERTY_ID: PLACE },
+      [{ property_id: PLACE, stripe_account_id: ACCOUNT, livemode: false, charges_enabled: true }],
+    );
+    expect(await (await call("status")).json()).toEqual({
+      available: false,
+      legacy: false,
+      account: null,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects an account response belonging to a different Stripe business", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ id: "acct_Other", charges_enabled: true, payouts_enabled: true }),
+        ),
+    );
+    await expect(retrieveConnectedAccount("sk_test_platform", ACCOUNT)).rejects.toThrow(
+      "stripe_account_mismatch",
+    );
+  });
+
+  it("rejects test/live mismatch without overwriting the connected account", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const row = {
+      property_id: PLACE,
+      stripe_account_id: ACCOUNT,
+      livemode: true,
+      charges_enabled: true,
+      payouts_enabled: true,
+    };
+    const { call, tables } = ownerConnect({}, [row]);
+    expect((await call("status")).status).toBe(409);
+    expect((await call("onboard")).status).toBe(409);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(tables.stripe_accounts).toEqual([row]);
+  });
+
+  it("never advertises cached payment and payout flags after a failed Stripe lookup", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ error: { message: "unavailable" } }, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    const { call } = ownerConnect({}, [
+      {
+        property_id: PLACE,
+        stripe_account_id: ACCOUNT,
+        livemode: false,
+        charges_enabled: true,
+        payouts_enabled: true,
+      },
+    ]);
+    const response = await call("status");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "account_state_unavailable" });
   });
 
   it("creates one account, renews only the link and checks payouts on return", async () => {
@@ -507,6 +580,115 @@ describe("events from places' own Stripe accounts", () => {
     expect(legacyBooking.tables.bookings[0]).toMatchObject({ payment_status: "pending" });
   });
 
+  it("settles just the matching business and deduplicates delivery, even with two booked businesses", async () => {
+    const db = memoryDb({
+      bookings: [
+        booking(),
+        {
+          ...booking(),
+          id: "booking-2",
+          property_id: OTHER_PLACE,
+          stripe_account_id: "acct_Other999",
+          stripe_session_id: "cs_test_2",
+        },
+      ],
+    });
+    const handler = connectWebhook(db);
+    expect((await handler(signed(completed()))).status).toBe(200);
+    expect(await (await handler(signed(completed()))).json()).toMatchObject({ duplicate: true });
+    expect(db.tables.bookings.map((row) => row.payment_status)).toEqual(["paid", "pending"]);
+    const otherEvent = completed("acct_Other999", "evt_other");
+    otherEvent.data.object.id = "cs_test_2";
+    otherEvent.data.object.client_reference_id = "booking-2";
+    otherEvent.data.object.metadata.booking_id = "booking-2";
+    expect((await handler(signed(otherEvent))).status).toBe(200);
+    expect(db.tables.bookings.map((row) => row.payment_status)).toEqual(["paid", "paid"]);
+  });
+
+  it("keeps unpaid and expired direct checkout out of fulfillment and handles later success", async () => {
+    const db = memoryDb({ bookings: [booking()] });
+    const handler = connectWebhook(db);
+    const unpaid = completed(ACCOUNT, "evt_unpaid");
+    unpaid.data.object.payment_status = "unpaid";
+    expect(await (await handler(signed(unpaid))).json()).toMatchObject({
+      outcome: "awaiting_payment",
+    });
+    expect(db.tables.bookings[0].payment_status).toBe("pending");
+    const expired = { ...unpaid, id: "evt_expired", type: "checkout.session.expired" };
+    expect(await (await handler(signed(expired))).json()).toMatchObject({
+      paymentStatus: "expired",
+    });
+    expect(
+      await (
+        await handler(
+          signed({
+            ...completed(ACCOUNT, "evt_late"),
+            type: "checkout.session.async_payment_succeeded",
+          }),
+        )
+      ).json(),
+    ).toMatchObject({ paymentStatus: "refund_pending" });
+    expect(db.tables.bookings[0].status).toBe("cancelled");
+  });
+
+  it("retrieves refund state on the original business, checks amount, and ignores foreign-account refunds", async () => {
+    const db = memoryDb({
+      bookings: [
+        {
+          ...booking(),
+          payment_status: "refund_pending",
+          stripe_payment_intent_id: "pi_1",
+          payment_refund_amount: 500,
+        },
+      ],
+    });
+    const provider = (status: string, amount = 50000) =>
+      Response.json({
+        id: "re_1",
+        status,
+        amount,
+        currency: "sek",
+        payment_intent: "pi_1",
+        metadata: { booking_id: "booking-1", payment_ref: "SB-ABC123" },
+      });
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(provider("pending", 1))
+      .mockResolvedValueOnce(provider("pending"))
+      .mockResolvedValueOnce(provider("succeeded"))
+      .mockResolvedValueOnce(provider("succeeded"));
+    vi.stubGlobal("fetch", fetch);
+    const event = (id: string, account = ACCOUNT) => ({
+      id,
+      account,
+      type: "refund.updated",
+      data: { object: { id: "re_1", metadata: { booking_id: "booking-1" } } },
+    });
+    const handler = connectWebhook(db);
+    expect(
+      await (await handler(signed(event("evt_foreign", "acct_Other999")))).json(),
+    ).toMatchObject({ ignored: "account_mismatch" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await handler(signed(event("evt_amount")))).status).toBe(400);
+    expect(await (await handler(signed(event("evt_pending")))).json()).toMatchObject({
+      paymentStatus: "refund_pending",
+    });
+    expect(await (await handler(signed(event("evt_success")))).json()).toMatchObject({
+      paymentStatus: "refunded",
+    });
+    expect(await (await handler(signed(event("evt_success")))).json()).toMatchObject({
+      duplicate: true,
+    });
+    expect(await (await handler(signed(event("evt_delayed")))).json()).toMatchObject({
+      paymentStatus: "refunded",
+    });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    for (const [url, init] of fetch.mock.calls) {
+      expect(url).toBe("https://api.stripe.com/v1/refunds/re_1");
+      expect(init.headers).toMatchObject({ "Stripe-Account": ACCOUNT });
+    }
+  });
+
   it("refuses events without a connected account, from the wrong mode or wrongly signed", async () => {
     const db = memoryDb({ bookings: [booking()] });
     const handler = connectWebhook(db);
@@ -518,12 +700,33 @@ describe("events from places' own Stripe accounts", () => {
     expect((await unset(signed(completed()))).status).toBe(503);
   });
 
+  it("never updates a stored account from the opposite mode", async () => {
+    const row = {
+      property_id: PLACE,
+      stripe_account_id: ACCOUNT,
+      livemode: true,
+      charges_enabled: true,
+      payouts_enabled: true,
+    };
+    const db = memoryDb({ stripe_accounts: [row] });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const handler = connectWebhook(db);
+    for (const type of ["account.updated", "account.application.deauthorized"]) {
+      const response = await handler(signed({ id: "evt_wrong", type, account: ACCOUNT }));
+      expect(await response.json()).toEqual({ ok: true, ignored: "unknown_account" });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    expect(db.tables.stripe_accounts).toEqual([row]);
+  });
+
   it("keeps the account's state up to date from Stripe", async () => {
     const db = memoryDb({
       stripe_accounts: [
         {
           property_id: PLACE,
           stripe_account_id: ACCOUNT,
+          livemode: false,
           charges_enabled: false,
           payouts_enabled: false,
         },
@@ -556,7 +759,10 @@ describe("events from places' own Stripe accounts", () => {
     await handler(
       signed({ id: "evt_b", type: "account.application.deauthorized", account: ACCOUNT }),
     );
-    expect(db.tables.stripe_accounts[0]).toMatchObject({ charges_enabled: false });
+    expect(db.tables.stripe_accounts[0]).toMatchObject({
+      charges_enabled: false,
+      payouts_enabled: false,
+    });
     const unknown = await handler(
       signed({ id: "evt_c", type: "account.updated", account: "acct_Unknown1" }),
     );

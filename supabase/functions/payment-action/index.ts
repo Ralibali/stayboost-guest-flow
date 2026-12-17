@@ -11,10 +11,7 @@ import {
 // Serverägd manuell betalningslivscykel. Klienten får inte skriva payment_status direkt.
 
 type Action =
-  | "cancel_booking"
-  | "mark_swish_paid"
-  | "request_swish_refund"
-  | "confirm_swish_refunded";
+  "cancel_booking" | "mark_swish_paid" | "request_swish_refund" | "confirm_swish_refunded";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,14 +74,15 @@ Deno.serve(async (req) => {
   }
 
   // The place's own Stripe account the checkout was made on, if any. Read on
-  // its own, so a database without Stripe Connect works as before.
+  // its own; a failed account lookup must not be interpreted as the platform.
   let stripeAccount: string | null = null;
   if (booking.payment_method === "stripe") {
-    const { data: paidOn } = await admin
+    const { data: paidOn, error: accountError } = await admin
       .from("bookings")
       .select("stripe_account_id")
       .eq("id", booking.id)
       .maybeSingle();
+    if (accountError || !paidOn) return json({ error: "stripe_account_unavailable" }, 503);
     stripeAccount = (paidOn?.stripe_account_id as string | null | undefined) ?? null;
   }
   const stripeConfig = stripeConfigForProperty(
