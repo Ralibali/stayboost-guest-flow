@@ -417,6 +417,7 @@ function Footer() {
           >
             Öppna produktdemon
           </Link>
+          <Link to="/vad-kostar-bokningssystem-stugor">Vad kostar ett bokningssystem?</Link>
           <Link to="/blogg">Guider för små boenden</Link>
           <Link to="/blogg/$slug" params={{ slug: "ankomstinformation-gaster-mall" }}>
             Mall för ankomstinformation
