@@ -7,7 +7,14 @@ const price = (plan: "booking" | "all", interval: "month" | "year") =>
 const ITEMS = [
   {
     q: "Kan gästen boka direkt på min egen hemsida?",
-    a: "Ja. Du kan bädda in StayBoosts bokningsformulär på din hemsida. Gästen väljer datum, boende och tillval i flödet. Vid kortbetalning öppnas Stripe Checkout och gästen kommer sedan tillbaka till bokningen.",
+    a: "Ja. Du kan bädda in StayBoosts bokningsformulär på din hemsida. Gästen väljer datum, boende och tillval i flödet. Vid kortbetalning öppnas Stripe Checkout och gästen kommer sedan tillbaka till bokningen. Prova gärna två nätter med och utan sen utcheckning i demon och jämför totalpriset. Demon använder exempeldata. Kontrollera dina egna priser och lediga datum innan du öppnar för bokningar.",
+    links: [
+      { href: "/produkten/boka", label: "Prova bokningen som gäst" },
+      {
+        href: "/blogg/testa-bokningsflode-fore-direktbokning",
+        label: "Checklista inför första direktbokningen",
+      },
+    ],
   },
   {
     q: "Vad kostar StayBoost per månad eller år?",
@@ -83,7 +90,18 @@ export function FAQ() {
                 {item.q}
                 <Plus size={20} aria-hidden="true" />
               </summary>
-              <p>{item.a}</p>
+              <p>
+                {item.a}
+                {item.links && (
+                  <span className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                    {item.links.map(({ href, label }) => (
+                      <a key={href} href={href} className="underline underline-offset-4">
+                        {label}
+                      </a>
+                    ))}
+                  </span>
+                )}
+              </p>
             </details>
           ))}
         </div>
