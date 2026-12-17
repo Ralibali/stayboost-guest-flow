@@ -104,6 +104,7 @@ describe("Stripe Connect in owner settings", () => {
     });
     expect(container.querySelector('[role="alert"]')).toBeTruthy();
     expect(container.textContent).not.toContain("example.test");
+    expect(container.textContent).toContain("Kontakta StayBoost");
     await mount("another-place");
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(button("Fortsätt hos Stripe")).toBeUndefined();

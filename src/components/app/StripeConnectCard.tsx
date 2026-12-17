@@ -91,6 +91,15 @@ function StripeOwnerSetup({ propertyId }: { propertyId: string }) {
     </button>
   );
 
+  const support = (
+    <a
+      className="text-sm font-semibold text-[color:var(--forest)] underline"
+      href="mailto:info@auroramedia.se?subject=StayBoost%20%E2%80%93%20Stripe%20Connect"
+    >
+      Kontakta StayBoost
+    </a>
+  );
+
   if (!status?.available) {
     return (
       <section id="kortbetalning" className="card-surface mt-5 p-6">
@@ -109,12 +118,7 @@ function StripeOwnerSetup({ propertyId }: { propertyId: string }) {
         ) : (
           <div className="flex flex-wrap items-baseline gap-x-4">
             {refresh}
-            <a
-              className="text-sm font-semibold text-[color:var(--forest)] underline"
-              href="mailto:info@auroramedia.se?subject=StayBoost%20%E2%80%93%20Stripe%20Connect"
-            >
-              Kontakta StayBoost
-            </a>
+            {support}
           </div>
         )}
       </section>
@@ -144,7 +148,7 @@ function StripeOwnerSetup({ propertyId }: { propertyId: string }) {
     } catch {
       if (!mounted.current) return;
       opening.current = false;
-      setError("Kunde inte öppna Stripe just nu. Försök igen om en stund.");
+      setError("Vi kunde inte öppna Stripe. Kontrollera status innan du försöker igen.");
       setBusy(false);
     }
   };
@@ -228,7 +232,7 @@ function StripeOwnerSetup({ propertyId }: { propertyId: string }) {
       {account || error ? refresh : null}
       {error ? (
         <p role="alert" className="mt-3 text-sm text-red-700">
-          {error}
+          {error} {support}
         </p>
       ) : null}
     </section>
