@@ -290,7 +290,10 @@ describe("actual guest payment resume uses the same secret normalization", () =>
     expect(fetch).toHaveBeenCalledOnce();
     expect(fetch.mock.calls[0][0]).toBe("https://api.stripe.com/v1/checkout/sessions/cs_synthetic");
     expect(fetch.mock.calls[0][1]?.method).toBeUndefined();
-    expect(fetch.mock.calls[0][1]?.headers).toEqual({ Authorization: "Bearer rk_live_synthetic" });
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({
+      Authorization: "Bearer rk_live_synthetic",
+      "Stripe-Version": stripe.STRIPE_API_VERSION,
+    });
   });
 
   it("keeps token and pending-payment guards ahead of provider access", async () => {

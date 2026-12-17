@@ -60,11 +60,12 @@ Deno.serve(async (req) => {
   if (booking.payment_method !== "stripe") return json({ error: "wrong_payment_method" }, 400);
   // The place's own Stripe account the guest paid into, if any. Read on its
   // own, so a database without Stripe Connect still refunds as before.
-  const { data: paidOn } = await admin
+  const { data: paidOn, error: accountError } = await admin
     .from("bookings")
     .select("stripe_account_id")
     .eq("id", booking.id)
     .maybeSingle();
+  if (accountError || !paidOn) return json({ error: "stripe_account_unavailable" }, 503);
   const stripeAccount = (paidOn?.stripe_account_id as string | null | undefined) ?? null;
   const stripeConfig = stripeConfigForProperty(
     booking.property_id,

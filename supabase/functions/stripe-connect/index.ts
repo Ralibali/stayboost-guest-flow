@@ -96,17 +96,19 @@ Deno.serve(async (req) => {
 
   const env = (name: string) => Deno.env.get(name);
   const connect = stripeConnectConfig(env);
-  // Today's card payments for this place may go to StayBoost's own account.
-  const legacy = Boolean(stripeConfigForProperty(property.id, env));
   const { data: stored, error: readError } = await admin
     .from("stripe_accounts")
     .select(ROW_COLUMNS)
     .eq("property_id", property.id)
     .maybeSingle();
   if (readError) return json({ error: "database_unavailable" }, 503);
-  // An account made with test keys is not this one once live keys are in use.
-  let row =
-    stored && connect && stored.livemode === connect.livemode ? (stored as AccountRow) : null;
+  // Match booking-engine: only a property with no mapping uses the legacy merchant.
+  const legacy = !stored && Boolean(stripeConfigForProperty(property.id, env));
+  // Test and live environments must use separate databases. Never replace a
+  // persisted account when someone accidentally configures the other mode.
+  if (stored && connect && stored.livemode !== connect.livemode)
+    return json({ error: "stripe_account_mode_mismatch" }, 409);
+  let row = stored && connect ? (stored as AccountRow) : null;
 
   if (body.action === "status") {
     if (row && connect) {
@@ -122,12 +124,15 @@ Deno.serve(async (req) => {
           })
           .eq("property_id", property.id)
           .eq("stripe_account_id", row.stripe_account_id)
+          .eq("livemode", connect.livemode)
           .select(ROW_COLUMNS)
           .maybeSingle();
-        if (!updateError && updated) row = updated as AccountRow;
-      } catch (error) {
-        // The stored state is the best answer while Stripe cannot be reached.
-        console.error("Stripe Connect status refresh failed", error);
+        if (updateError || !updated) return json({ error: "account_state_unavailable" }, 503);
+        row = updated as AccountRow;
+      } catch {
+        // Cached flags do not prove that Stripe still allows payments/payouts.
+        console.error("Stripe Connect status refresh failed");
+        return json({ error: "account_state_unavailable" }, 503);
       }
     }
     return json({ available: Boolean(connect), legacy, account: publicAccount(row) });
@@ -144,18 +149,16 @@ Deno.serve(async (req) => {
         email: user.email ?? null,
         businessName: property.name,
       });
-      const { error: saveError } = await admin.from("stripe_accounts").upsert(
-        {
-          property_id: property.id,
-          stripe_account_id: created.stripeAccountId,
-          livemode: connect.livemode,
-          charges_enabled: created.chargesEnabled,
-          details_submitted: created.detailsSubmitted,
-          payouts_enabled: created.payoutsEnabled,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "property_id" },
-      );
+      // Never overwrite an account if another onboarding request won the race.
+      const { error: saveError } = await admin.from("stripe_accounts").insert({
+        property_id: property.id,
+        stripe_account_id: created.stripeAccountId,
+        livemode: connect.livemode,
+        charges_enabled: created.chargesEnabled,
+        details_submitted: created.detailsSubmitted,
+        payouts_enabled: created.payoutsEnabled,
+        updated_at: new Date().toISOString(),
+      });
       if (saveError) throw new Error(saveError.message);
       accountId = created.stripeAccountId;
     }
@@ -167,8 +170,8 @@ Deno.serve(async (req) => {
       returnUrl: `${appUrl}/app/installningar?stripe=return`,
     });
     return json({ url });
-  } catch (error) {
-    console.error("Stripe Connect onboarding failed", error);
+  } catch {
+    console.error("Stripe Connect onboarding failed");
     return json({ error: "onboarding_failed" }, 502);
   }
 });
