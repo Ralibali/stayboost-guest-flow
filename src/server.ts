@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { gscHtmlResponse, isGscVerificationRequest } from "./lib/gsc-verification";
+import { STAY_SEARCH_PATH, staySearchResponse } from "./lib/stay-search-api";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -47,6 +48,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const path = new URL(request.url).pathname;
+    if (path === STAY_SEARCH_PATH) return staySearchResponse(request);
+
     // public/*.html is swallowed by the SPA/Nitro 404 shell on Cloudflare.
     // Serve the GSC token before TanStack routing so Google never sees app HTML.
     if (isGscVerificationRequest(request)) {
@@ -57,7 +61,6 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const rendered = await normalizeCatastrophicSsrResponse(response);
-      const path = new URL(request.url).pathname;
       if (!/^\/(?:app|login)(?:\/|$)/.test(path)) return rendered;
       const headers = new Headers(rendered.headers);
       headers.append(
