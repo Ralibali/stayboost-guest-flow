@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { safeReturnPath } from "@/lib/return-path";
 import { supabase, useSession } from "@/lib/supabase";
 import { trackOwnerSignupSucceeded } from "@/lib/owner-funnel";
+import { captchaOptions } from "@/lib/authCaptcha";
+import { useAuthCaptcha } from "@/lib/useAuthCaptcha";
 
 type LoginSearch = {
   mode?: "up";
@@ -61,6 +63,7 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const captcha = useAuthCaptcha();
 
   const next = safeReturnPath(search.next);
   useEffect(() => {
@@ -78,7 +81,7 @@ function LoginPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || captcha.missing) return;
     if (!supabase) {
       setError("Inloggningen är inte tillgänglig just nu. Försök igen om en stund.");
       return;
@@ -94,7 +97,11 @@ function LoginPage() {
     try {
       const address = email.trim();
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email: address, password });
+        const { error } = await supabase.auth.signInWithPassword(
+          captcha.token
+            ? { email: address, password, options: { captchaToken: captcha.token } }
+            : { email: address, password },
+        );
         if (error) setError(authErrorMessage(error, mode));
       } else {
         const { data, error } = await supabase.auth.signUp({
@@ -103,6 +110,7 @@ function LoginPage() {
           options: {
             // The confirmation link leads straight into the setup guide.
             emailRedirectTo: `${window.location.origin}/app/onboarding`,
+            ...captchaOptions(captcha.token),
             data: {
               terms_accepted_at: new Date().toISOString(),
               terms_version: TERMS_VERSION,
@@ -125,6 +133,7 @@ function LoginPage() {
     } catch {
       setError("Anslutningen avbröts. Dina uppgifter finns kvar – försök igen.");
     } finally {
+      captcha.reset();
       submitting.current = false;
       setBusy(false);
     }
@@ -329,9 +338,10 @@ function LoginPage() {
                   {error}
                 </p>
               )}
+              {captcha.field}
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || captcha.missing}
                 className="btn-primary w-full justify-center !rounded-xl !py-3 text-[15px] disabled:opacity-50"
               >
                 {busy ? "Vänta…" : mode === "in" ? "Logga in" : "Skapa konto och börja"}
