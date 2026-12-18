@@ -16,6 +16,12 @@ const nitro: NitroConfig = {
     async compiled({ options }) {
       const entry = join(options.buildDir, "vite/services/ssr/index.js");
       const { default: renderer } = await import(pathToFileURL(entry).href);
+      // Exercise the compiled server in isolation. Missing dates must be
+      // rejected locally without contacting the booking engine.
+      const probe: Response = await renderer.fetch(new Request("https://stayboost.se/api/stays"));
+      if (probe.status !== 400 || (await probe.json()).error !== "invalid_search") {
+        throw new Error("Sökvägen /api/stays saknas i den byggda servern.");
+      }
       const response: Response = await renderer.fetch(
         new Request("https://stayboost.se/", { headers: { accept: "text/html" } }),
       );
