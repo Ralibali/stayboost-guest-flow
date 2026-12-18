@@ -2,6 +2,7 @@
 import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GuestReception } from "../components/booking/GuestReception";
 import { BookingBar } from "../components/booking/BookingBar";
 import { BookingProgress } from "../components/booking/BookingProgress";
 import { GuestPicker } from "../components/booking/GuestPicker";
@@ -9,6 +10,7 @@ import { StayCalendar } from "../components/booking/StayCalendar";
 import { StayOptions } from "../components/booking/StayOptions";
 import { StepCard } from "../components/booking/StepCard";
 import { CheckoutForm, Route } from "../routes/boka/$slug";
+import { flowStrings } from "./booking-flow-i18n";
 import { getStrings, LOCALES } from "./boka-i18n";
 import * as bookingOffer from "./booking-offer";
 import type { EngineUnit } from "./booking-offer";
@@ -399,6 +401,129 @@ describe("the booking page's steps", () => {
       fetchOffer.mockRestore();
       params.mockRestore();
       Object.defineProperty(window, "parent", { value: window, configurable: true });
+      window.history.replaceState({}, "", previousUrl);
+    }
+  });
+
+  it.each([
+    ["sv", "Frågor om vistelsen"],
+    ["en", "Questions about your stay"],
+    ["de", "Fragen zum Aufenthalt"],
+    ["da", "Spørgsmål om opholdet"],
+    ["no", "Spørsmål om oppholdet"],
+  ] as const)(
+    "keeps %s reception private fields and unavailable prices out of view",
+    async (lang, title) => {
+      const render = (pricesKnown: boolean) =>
+        root.render(
+          <GuestReception
+            lang={lang}
+            slug="viken"
+            contact={{ contactEmail: null, acceptsInquiries: false }}
+            checkinTime="16:00"
+            checkoutTime="11:00"
+            guests="2"
+            checkin="2027-06-02"
+            checkout="2027-06-03"
+            pricesKnown={pricesKnown}
+            offers={[
+              { unit: tent("A"), available: false, issue: { kind: "booked" }, alternative: null },
+            ]}
+            selected={{ id: "A", total: 745, extras: ["Stale extra"] }}
+          />,
+        );
+      await act(async () => render(true));
+      expect(container.textContent).toContain(title);
+      expect(container.textContent).toContain(getStrings(lang).checkinFrom("16:00"));
+      expect(container.textContent).toContain(flowStrings(lang).noStayForParty("2"));
+      expect(container.textContent).not.toContain("745");
+      expect(container.textContent).not.toContain("Stale extra");
+      expect(container.querySelector("a, form")).toBeNull();
+      await act(async () => render(false));
+      expect(container.textContent).toContain(flowStrings(lang).agesForPrices);
+    },
+  );
+
+  it("answers in the opt-in reception from bookable offers and the current checkout only", async () => {
+    const today = stockholmDay();
+    const previousUrl = window.location.href;
+    const slug = GOGLAMPING_PROPERTY_SLUG;
+    const params = vi.spyOn(Route, "useParams").mockReturnValue({ slug });
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    const fetchOffer = vi.spyOn(bookingOffer, "fetchBookingOffer").mockResolvedValue({
+      property: {
+        name: "Bergs Slussar",
+        slug,
+        contactEmail: "host@example.test",
+        acceptsInquiries: true,
+        bookingEnabled: true,
+        maxStay: 14,
+        checkinTime: "15:00",
+        checkoutTime: "11:00",
+        swishNumber: null,
+        stripeAvailable: true,
+        availableThrough: addIsoDays(today, 60),
+      },
+      units: [
+        tent("C", { basePrice: 500, booked: [{ from: today, to: addIsoDays(today, 4) }] }),
+        tent("B", { basePrice: 1600 }),
+        tent("A", { basePrice: 900, cleaningFee: 200 }),
+      ],
+      addons: [
+        {
+          id: "95f5e7c4-7f6d-5ec7-b5e7-8f39e1ddc9bc",
+          name: "Tidig incheckning",
+          allowedUnitIds: ["B"],
+        },
+        { id: "pet", name: "Husdjur", allowedUnitIds: ["A"] },
+      ].map((addon) => ({
+        ...addon,
+        price: 400,
+        description: null,
+        imageUrl: null,
+        availableFrom: null,
+        availableTo: null,
+        priceType: "per_booking",
+        maxQuantity: 1,
+      })),
+    });
+    try {
+      const Page = Route.options.component!;
+      window.history.replaceState({}, "", "?lang=sv");
+      await act(async () => root.render(<Page />));
+      expect(container.textContent).not.toContain("Frågor om vistelsen");
+      window.history.replaceState({}, "", "?lang=sv&reception=1&price=1");
+      await act(async () => root.render(<Page key="preview" />));
+      const reception = container.querySelector("main > details")!;
+      const text = () => reception.textContent!.replace(/\s/g, " ");
+      expect(reception.hasAttribute("open")).toBe(false);
+      expect(text()).toContain("Frågor om vistelsen");
+      expect(text()).toContain("Utcheckning 11:00");
+      expect(text()).toContain("Välj incheckningsdatum");
+      expect(reception.querySelector("a[href='mailto:host@example.test']")).not.toBeNull();
+      expect(reception.querySelector("form textarea[name=message]")).not.toBeNull();
+      await act(async () => day(today).click());
+      expect(text()).toContain("Välj utcheckningsdatum");
+      await act(async () => day(addIsoDays(today, 1)).click());
+      expect(text()).toContain("Tält A · 1 100 kr");
+      expect(text()).not.toContain("Tält C");
+      await act(async () => button("Visa lediga boenden")!.click());
+      await act(async () => button("Välj: Tält B")!.click());
+      expect(text()).toContain("Tält B · Att betala 1 600 kr");
+      expect(text()).toContain("Tidig incheckning");
+      expect(text()).not.toContain("Husdjur");
+      await act(async () => button("Lägg till: Tidig incheckning")!.click());
+      expect(text()).toContain("Incheckning från 12:00");
+      expect(text()).toContain("Tält B · Att betala 2 000 kr");
+      await act(async () => button("Ändra: Datum och gäster")!.click());
+      await act(async () => button("Rensa datum")!.click());
+      expect(text()).not.toContain("2 000 kr");
+      expect(text()).toContain("Incheckning från 15:00");
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      fetchOffer.mockRestore();
+      params.mockRestore();
       window.history.replaceState({}, "", previousUrl);
     }
   });
