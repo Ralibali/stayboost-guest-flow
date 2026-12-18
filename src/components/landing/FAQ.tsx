@@ -19,6 +19,12 @@ const ITEMS = [
   {
     q: "Vad kostar StayBoost per månad eller år?",
     a: `För nya avtal kostar Bokningssystem ${price("booking", "month")} kr per månad eller ${price("booking", "year")} kr per år. Allt i ett kostar ${price("all", "month")} kr per månad eller ${price("all", "year")} kr per år. Priserna är exklusive moms. Du väljer månads- eller årsbetalning. Betalleverantörens avgifter tillkommer. Äldre abonnemang behåller sitt avtalade pris.`,
+    links: [
+      {
+        href: "/vad-kostar-bokningssystem-stugor",
+        label: "Jämför priset med Sirvoy för 1, 3 och 10 stugor",
+      },
+    ],
   },
   {
     q: "Kan jag anpassa bokningsformuläret?",
@@ -35,6 +41,7 @@ const ITEMS = [
   {
     q: "Kan jag behålla mitt nuvarande bokningssystem?",
     a: "Ja. Boka en genomgång med oss om du vill använda merförsäljningen tillsammans med din nuvarande bokningslösning. Vi går igenom upplägg och aktivering. Kalenderkopplingar via iCal kan föra över tillgänglighet, men uppdateras inte i realtid. StayBoost är inte en kanalhanterare för Booking.com eller Airbnb. Kontrollera kalenderkopplingarna och importerade bokningar innan du byter system.",
+    links: [{ href: "/produkten/kanaler", label: "Så fungerar en kalenderkoppling med iCal" }],
   },
   {
     q: "Tillkommer avgifter utöver månadspriset?",

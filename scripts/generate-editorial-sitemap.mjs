@@ -6,7 +6,15 @@ const articles = JSON.parse(
   readFileSync(new URL("../src/content/editorial/articles.json", import.meta.url), "utf8"),
 );
 
-const staticPaths = ["/", "/integritetspolicy", "/villkor", "/cookies", "/dpa"];
+const staticPaths = [
+  "/",
+  "/vad-kostar-bokningssystem-stugor",
+  "/produkten/kanaler",
+  "/integritetspolicy",
+  "/villkor",
+  "/cookies",
+  "/dpa",
+];
 const seen = new Set();
 const posts = articles.map((article) => {
   assert.match(article.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid editorial slug");

@@ -17,6 +17,7 @@ import { Route as Google810803ca6fbfceadDothtmlRouteImport } from './routes/goog
 import { Route as IntegritetspolicyRouteImport } from './routes/integritetspolicy'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProduktenRouteImport } from './routes/produkten'
+import { Route as VadKostarBokningssystemStugorRouteImport } from './routes/vad-kostar-bokningssystem-stugor'
 import { Route as VillkorRouteImport } from './routes/villkor'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppArbeteRouteImport } from './routes/app/arbete'
@@ -96,6 +97,12 @@ const ProduktenRoute = ProduktenRouteImport.update({
   path: '/produkten',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VadKostarBokningssystemStugorRoute =
+  VadKostarBokningssystemStugorRouteImport.update({
+    id: '/vad-kostar-bokningssystem-stugor',
+    path: '/vad-kostar-bokningssystem-stugor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const VillkorRoute = VillkorRouteImport.update({
   id: '/villkor',
   path: '/villkor',
@@ -291,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
   '/produkten': typeof ProduktenRouteWithChildren
+  '/vad-kostar-bokningssystem-stugor': typeof VadKostarBokningssystemStugorRoute
   '/villkor': typeof VillkorRoute
   '/app/arbete': typeof AppArbeteRoute
   '/app/bokningar': typeof AppBokningarRoute
@@ -336,6 +344,7 @@ export interface FileRoutesByTo {
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
+  '/vad-kostar-bokningssystem-stugor': typeof VadKostarBokningssystemStugorRoute
   '/villkor': typeof VillkorRoute
   '/app/arbete': typeof AppArbeteRoute
   '/app/bokningar': typeof AppBokningarRoute
@@ -384,6 +393,7 @@ export interface FileRoutesById {
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
   '/produkten': typeof ProduktenRouteWithChildren
+  '/vad-kostar-bokningssystem-stugor': typeof VadKostarBokningssystemStugorRoute
   '/villkor': typeof VillkorRoute
   '/app/arbete': typeof AppArbeteRoute
   '/app/bokningar': typeof AppBokningarRoute
@@ -433,6 +443,7 @@ export interface FileRouteTypes {
     | '/integritetspolicy'
     | '/login'
     | '/produkten'
+    | '/vad-kostar-bokningssystem-stugor'
     | '/villkor'
     | '/app/arbete'
     | '/app/bokningar'
@@ -478,6 +489,7 @@ export interface FileRouteTypes {
     | '/google810803ca6fbfcead.html'
     | '/integritetspolicy'
     | '/login'
+    | '/vad-kostar-bokningssystem-stugor'
     | '/villkor'
     | '/app/arbete'
     | '/app/bokningar'
@@ -525,6 +537,7 @@ export interface FileRouteTypes {
     | '/integritetspolicy'
     | '/login'
     | '/produkten'
+    | '/vad-kostar-bokningssystem-stugor'
     | '/villkor'
     | '/app/arbete'
     | '/app/bokningar'
@@ -573,6 +586,7 @@ export interface RootRouteChildren {
   IntegritetspolicyRoute: typeof IntegritetspolicyRoute
   LoginRoute: typeof LoginRoute
   ProduktenRoute: typeof ProduktenRouteWithChildren
+  VadKostarBokningssystemStugorRoute: typeof VadKostarBokningssystemStugorRoute
   VillkorRoute: typeof VillkorRoute
   BloggSlugRoute: typeof BloggSlugRoute
   BokaSlugRoute: typeof BokaSlugRoute
@@ -636,6 +650,13 @@ declare module '@tanstack/react-router' {
       path: '/produkten'
       fullPath: '/produkten'
       preLoaderRoute: typeof ProduktenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vad-kostar-bokningssystem-stugor': {
+      id: '/vad-kostar-bokningssystem-stugor'
+      path: '/vad-kostar-bokningssystem-stugor'
+      fullPath: '/vad-kostar-bokningssystem-stugor'
+      preLoaderRoute: typeof VadKostarBokningssystemStugorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/villkor': {
@@ -991,6 +1012,7 @@ const rootRouteChildren: RootRouteChildren = {
   IntegritetspolicyRoute: IntegritetspolicyRoute,
   LoginRoute: LoginRoute,
   ProduktenRoute: ProduktenRouteWithChildren,
+  VadKostarBokningssystemStugorRoute: VadKostarBokningssystemStugorRoute,
   VillkorRoute: VillkorRoute,
   BloggSlugRoute: BloggSlugRoute,
   BokaSlugRoute: BokaSlugRoute,
