@@ -34,9 +34,7 @@ export function BookingPreview() {
         <span className="preview-url">
           <MapPin size={14} aria-hidden="true" /> Bergs Slussar Glamping
         </span>
-        <span className="preview-tag" role="status">
-          {ready ? "Bokningsexempel" : "Laddar val…"}
-        </span>
+        <span className="preview-tag">Demopriser</span>
       </div>
       <div className="preview-photo-wrap">
         <img src={unit.photo} alt={unit.name} width="640" height="400" fetchPriority="high" />
