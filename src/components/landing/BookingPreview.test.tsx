@@ -26,6 +26,7 @@ it("uses the chosen tent, nights and extras in the example and opens the demo", 
   const root = createRoot(el);
   try {
     await act(async () => root.render(<BookingPreview />));
+    expect(el.querySelector(".preview-tag")?.textContent).toBe("Demopriser");
     const total = () => el.querySelector(".preview-price-amount")?.textContent;
     const unit = BOOKING_UNITS.find((u) => u.id === "lugnetsyta")!;
     const extra = ADDONS.find((a) => a.id === "sen-utcheckning")!;
@@ -62,6 +63,7 @@ it("uses the chosen tent, nights and extras in the example and opens the demo", 
 it("keeps the demo link but never presents unresponsive controls in static HTML", () => {
   const box = document.createElement("div");
   box.innerHTML = renderToString(<BookingPreview />);
+  expect(box.textContent).toMatch(/Demopriser[\s\S]*kr\/natt/);
   expect(box.querySelectorAll(".mini-tent-grid button[disabled]")).toHaveLength(3);
   expect(box.querySelectorAll(".mini-night-btn[disabled]")).toHaveLength(3);
   expect(box.querySelectorAll(".mini-addon-btn[disabled]")).toHaveLength(2);
