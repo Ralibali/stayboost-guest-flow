@@ -15,6 +15,7 @@ interface Props {
   buttonLabel?: string;
   className?: string;
   plan?: CtaClickedProps["plan"];
+  demo?: "overview" | "addons";
 }
 
 /**
@@ -28,6 +29,7 @@ export function SignupCta({
   buttonLabel = "Prova gratis i 30 dagar",
   className = "",
   plan,
+  demo = "overview",
 }: Props) {
   const dark = variant === "dark";
   const muted = dark ? "text-white/70" : "text-[color:var(--ink)]/60";
@@ -59,7 +61,8 @@ export function SignupCta({
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
         <Link
-          to="/produkten"
+          to={demo === "addons" ? "/produkten/gast" : "/produkten"}
+          hash={demo === "addons" ? "tillval" : undefined}
           onClick={() =>
             trackCtaClicked({
               surface: ANALYTICS_SURFACES.LANDING,
@@ -73,7 +76,7 @@ export function SignupCta({
               : "sales-button-outline border-[color:var(--ink)]/20 text-[color:var(--ink)] hover:bg-[color:var(--ink)]/5"
           }`}
         >
-          Öppna produktdemon
+          {demo === "addons" ? "Prova tillval som gäst" : "Öppna produktdemon"}
         </Link>
       </div>
       <p className={`sales-signup-note mt-3 text-xs ${muted}`}>

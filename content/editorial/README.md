@@ -8,7 +8,7 @@ Redaktionen ägs av Codex-uppgift `01a07855-4957-73c2-85a1-3c1980378daf`. Använ
 
 ## Vid varje publicering
 
-1. Läs senaste main och hela artikelinventeringen, inklusive databasartiklar där sådana finns. Välj egen sökintention med användbart beslutsstöd och kontrollera att den inte redan täcks.
+1. Läs senaste main och hela artikelinventeringen, inklusive databasartiklar där sådana finns. Kontrollera i Search Console vilka befintliga sidor som visas för den tänkta sökfrågan. Om en sida redan besvarar frågan, förbättra den på samma URL. Välj en ny sida när läsaren har ett annat behov. Anteckna sökfråga, undersökt period och relevant URL i PR:n. Om data saknas, ange det och utgå från artikelinventeringen.
 2. Kontrollera aktuellt erbjudande, källor och interna länkar. Källor för regler, priser, säkerhet och produktfunktioner måste vara aktuella förstahandskällor. Fabricera inte erfarenheter, kundresultat, antal kunder, lokala kontor eller funktioner.
 3. Skriv ett original med relevanta nästa steg. AI-medverkan ska vara tydlig och ingen mänsklig granskning får påstås utan belägg. Fyll i verkligt publiceringsdatum och `editorial.publishedAt`, `sourceCheckedAt`, `sourceUrls` samt sökintention.
 4. Kör `npm run editorial:check` och relevanta repo-kontroller. Öppna PR, kontrollera CI och aktuell main. Merge och publicera via projektets befintliga Lovable-projekt efter att dess SHA matchar den mergade versionen.
