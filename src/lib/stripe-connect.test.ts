@@ -25,6 +25,7 @@ import {
 } from "../../supabase/functions/_shared/stripe-config";
 import {
   connectedAccountBody,
+  createConnectedAccount,
   createOnboardingLink,
   retrieveConnectedAccount,
 } from "../../supabase/functions/_shared/stripe-connect";
@@ -288,6 +289,12 @@ function memoryDb(seed: Record<string, Row[]>) {
         is: (key: string, value: unknown) => (filters.push([key, value]), query),
         update: (patch: Row) => ((operation = "update"), (values = patch), query),
         insert: (row: Row) => ((operation = "insert"), (values = row), query),
+        upsert: async (row: Row, { onConflict }: { onConflict: string }) => {
+          const existing = rows.find((item) => item[onConflict] === row[onConflict]);
+          if (existing) Object.assign(existing, row);
+          else rows.push({ ...row });
+          return { error: null };
+        },
         maybeSingle: async () => execute(),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(execute()).then(resolve),
       };
@@ -296,6 +303,105 @@ function memoryDb(seed: Record<string, Row[]>) {
   };
   return { client, tables };
 }
+
+function ownerConnect(envPatch = {}) {
+  const db = memoryDb({
+    properties: [
+      { id: PLACE, owner_id: "owner", name: "Testlunden" },
+      { id: OTHER_PLACE, owner_id: "someone-else" },
+    ],
+  });
+  const source = readFileSync(
+    new URL("../../supabase/functions/stripe-connect/index.ts", import.meta.url),
+    "utf8",
+  ).replace(/import[\s\S]*?from\s+["'][^"']+["'];\s*/g, "");
+  const code = transpileModule(source, {
+    compilerOptions: { target: ScriptTarget.ES2022 },
+  }).outputText;
+  const bindings = {
+    createClient: () => ({
+      ...db.client,
+      auth: { getUser: async () => ({ data: { user: { id: "owner" } }, error: null }) },
+    }),
+    stripeConfigForProperty,
+    stripeConnectConfig,
+    createConnectedAccount,
+    createOnboardingLink,
+    retrieveConnectedAccount,
+  };
+  let handler!: (request: Request) => Promise<Response>;
+  new Function("Deno", ...Object.keys(bindings), code)(
+    { serve: (fn: typeof handler) => (handler = fn), env: { get: env(envPatch) } },
+    ...Object.values(bindings),
+  );
+  const call = (action: string, propertyId = PLACE) =>
+    handler(
+      new Request("https://example.test/stripe-connect", {
+        method: "POST",
+        headers: { Authorization: "Bearer owner" },
+        body: JSON.stringify({ action, propertyId }),
+      }),
+    );
+  return { call, tables: db.tables };
+}
+
+describe("owner onboarding through the deployed Stripe Connect handler code", () => {
+  it("blocks another owner's place and stops before Stripe if Connect is unavailable", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const { call } = ownerConnect({ STRIPE_CONNECT_WEBHOOK_SECRET: undefined });
+    expect((await call("onboard", OTHER_PLACE)).status).toBe(404);
+    expect(await (await call("status")).json()).toEqual({
+      available: false,
+      legacy: false,
+      account: null,
+    });
+    expect((await call("onboard")).status).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("creates one account, renews only the link and checks payouts on return", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const { call, tables } = ownerConnect();
+    const active = { id: ACCOUNT, details_submitted: true, charges_enabled: true };
+    const first = "https://connect.stripe.com/setup/s/first";
+    const next = "https://connect.stripe.com/setup/s/next";
+    fetch
+      .mockResolvedValueOnce(Response.json({ id: ACCOUNT }))
+      .mockResolvedValueOnce(Response.json({ url: first }))
+      .mockResolvedValueOnce(Response.json({ url: next }))
+      .mockResolvedValueOnce(Response.json({ ...active, payouts_enabled: false }));
+    expect(await (await call("onboard")).json()).toEqual({ url: first });
+    expect(await (await call("onboard")).json()).toEqual({ url: next });
+    expect(await (await call("status")).json()).toEqual({
+      available: true,
+      legacy: false,
+      account: { chargesEnabled: true, payoutsEnabled: false, detailsSubmitted: true },
+    });
+    expect(tables.stripe_accounts).toHaveLength(1);
+    expect(tables.stripe_accounts[0]).toMatchObject({
+      property_id: PLACE,
+      stripe_account_id: ACCOUNT,
+      charges_enabled: true,
+      payouts_enabled: false,
+    });
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      "/v1/accounts",
+      "/v1/account_links",
+      "/v1/account_links",
+      "/v1/accounts/" + ACCOUNT,
+    ]);
+    for (const [, init] of fetch.mock.calls.slice(1, 3)) {
+      expect(Object.fromEntries(new URLSearchParams(init.body))).toMatchObject({
+        account: ACCOUNT,
+        type: "account_onboarding",
+        return_url: "https://stayboost.se/app/installningar?stripe=return",
+        refresh_url: "https://stayboost.se/app/installningar?stripe=refresh",
+      });
+    }
+  });
+});
 
 function connectWebhook(db: ReturnType<typeof memoryDb>, envPatch = {}) {
   const source = readFileSync(

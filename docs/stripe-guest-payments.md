@@ -1,6 +1,6 @@
 # Stripe guest payments
 
-Guest bookings use Stripe-hosted Checkout for one-time, full-price SEK payments. The server calculates the amount and keeps inventory reserved for 31 minutes. The success URL never marks a booking paid; signed Stripe events do that. SaaS subscription billing has separate credentials and is not part of this configuration.
+Guest bookings use Stripe-hosted Checkout for one-time, full-price SEK payments. The server calculates the amount and keeps inventory reserved for 31 minutes. The success URL never marks a booking paid; signed Stripe events do that. SaaS subscription billing and guest payments currently share `STRIPE_SECRET_KEY`. Each event destination has its own signing secret. Changing the shared key can affect every flow.
 
 ## Server configuration
 
@@ -16,7 +16,7 @@ Use immediate payment methods for launch. Configure them in Stripe, preferably t
 
 Configuration presence is not proof that the key, permissions, webhook delivery or payment methods work. The owner-only readiness response exposes booleans for the requested property, never credentials.
 
-## Webhook
+## Webhook for the platform’s own property
 
 Register `/functions/v1/stripe-webhook` on the project's Supabase origin with `verify_jwt=false`. The handler verifies the raw-body signature, accepts rotating `v1` signatures, and rejects mismatched live/test or Connect-account events. Configure these events:
 
@@ -31,6 +31,26 @@ Register `/functions/v1/stripe-webhook` on the project's Supabase origin with `v
 A completed but unpaid session remains pending. Asynchronous failure or expiration releases the reservation. A verified paid event must match the stored session, booking reference, payment reference, currency and exact amount. A payment that succeeds after the hold expires, or after cancellation wins, becomes `refund_pending` without reopening dates. The signed event time distinguishes actual late payment from webhook transport delay. Late funds require the owner's refund action; this webhook does not send money or guest messages automatically.
 
 Refunds use a stable idempotency key. Pending/failed provider refunds remain actionable; only a succeeded refund is marked refunded. Retried or out-of-order notifications cannot overwrite a newer payment state. Property scope is checked before owner refund or Checkout-expiration requests and remains in every payment-store read/write predicate.
+
+## Connecting another property
+
+The owner signs in to StayBoost and goes to [Inställningar → Betalning](https://stayboost.se/app/installningar#betalning). **Koppla Stripe** starts Stripe-hosted onboarding for an account associated with that property. This flow creates a connected account on the first attempt. Resuming requests a fresh link for the same account. Only the authenticated property owner can request the link. Do not send onboarding links, bank details or API keys through support.
+
+### Platform setup
+
+1. Configure Stripe Connect and hosted onboarding for the platform. The connected business uses a full Stripe Dashboard, pays Stripe fees and receives direct charges. Stripe handles requirement collection and payment loss liability under the configured controller model.
+2. Check the restricted key’s access separately for platform and connected-account requests. The platform creates and retrieves connected accounts and creates account links. On behalf of the connected business it creates, retrieves and expires Checkout Sessions and creates and retrieves refunds. No bank payout API calls are needed for this integration.
+3. Configure an event destination for **connected accounts** at `/functions/v1/stripe-connect-webhook` on the Supabase project origin. Subscribe to the seven Checkout and refund events above plus `account.updated` and `account.application.deauthorized`. Store this destination’s signing secret in the matching environment as `STRIPE_CONNECT_WEBHOOK_SECRET`. Preserve the existing guest and subscription secrets and `STRIPE_PROPERTY_ID`.
+4. Check the two deployed functions. `stripe-connect` requires a signed-in owner. `stripe-connect-webhook` verifies Stripe’s signature on the raw request, checks the mode, and matches the event account to the booking. Never point a sandbox key at the shared production configuration.
+
+### Verify with a separate sandbox property
+
+- Open the payment settings. The button indicates the server recognizes the key and webhook secret format. Exercise both initial setup and link renewal in the sandbox to check permissions.
+- Complete Stripe’s hosted steps. Check account status after returning. Only `charges_enabled` allows card payments. Verify `payouts_enabled` separately before announcing that bank payouts work.
+- Check that a guest Checkout belongs to the property’s connected account. Verify a signed test payment, expiration, and refund. An event from another account must leave the booking unchanged.
+- Verify that the existing property still uses its configured account and that another unconnected owner cannot use it. If connection setup fails, leave that owner’s card payment launch pending. Do not change the existing property mapping.
+
+See [Stripe-hosted onboarding](https://docs.stripe.com/connect/standard-accounts), [direct charges](https://docs.stripe.com/connect/direct-charges) and [Connect webhooks](https://docs.stripe.com/connect/webhooks).
 
 ## Release verification
 
