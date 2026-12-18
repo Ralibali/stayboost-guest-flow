@@ -6,6 +6,7 @@ const price = (plan: "booking" | "all", interval: "month" | "year") =>
 
 const ITEMS = [
   {
+    open: true,
     q: "Kan gästen boka direkt på min egen hemsida?",
     a: "Ja. Du kan bädda in StayBoosts bokningsformulär på din hemsida. Gästen väljer datum, boende och tillval i flödet. Vid kortbetalning öppnas Stripe Checkout och gästen kommer sedan tillbaka till bokningen. Prova gärna två nätter med och utan sen utcheckning i demon och jämför totalpriset. Demon använder exempeldata. Kontrollera dina egna priser och lediga datum innan du öppnar för bokningar.",
     links: [
@@ -13,6 +14,18 @@ const ITEMS = [
       {
         href: "/blogg/testa-bokningsflode-fore-direktbokning",
         label: "Checklista inför första direktbokningen",
+      },
+    ],
+  },
+  {
+    open: true,
+    q: "Vilken bokningsmotor passar en liten glamping med tre tält?",
+    a: `För direktbokning på din egen hemsida räcker StayBoosts abonnemang Bokningssystem. Lägg upp varje tält med eget pris och lediga datum. Bädda in formuläret och prova att välja samma helg för två olika tält. Kontrollera att rätt pris visas för varje tält. Vid nyteckning kostar abonnemanget ${price("booking", "month")} kr/mån för alla tre tälten på samma anläggning. Sms är frivilligt och kostar 2 kr per levererat sms. Priserna är exklusive moms. Betalavgifter tillkommer.`,
+    links: [
+      { href: "/app/login?mode=up", label: "Prova gratis i 30 dagar utan kort" },
+      {
+        href: "#case-study",
+        label: "Se resultat från vår egen anläggning, Bergs Slussar Glamping",
       },
     ],
   },
@@ -84,8 +97,8 @@ export function FAQ() {
           </h2>
         </div>
         <div className="sales-faq-list">
-          {ITEMS.map((item, index) => (
-            <details key={item.q} open={index === 0}>
+          {ITEMS.map((item) => (
+            <details key={item.q} open={item.open}>
               <summary>
                 {item.q}
                 <Plus size={20} aria-hidden="true" />
