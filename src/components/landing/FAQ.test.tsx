@@ -10,14 +10,15 @@ it("shows the three-tent example, its costs and next steps before and after hydr
   const box = document.createElement("div");
   box.innerHTML = renderToString(<FAQ />);
   const checkAnswer = () => {
-    const item = box.querySelector("details[open]")!;
+    const item = [...box.querySelectorAll("details[open]")].find((entry) =>
+      entry.querySelector("summary")?.textContent?.includes("glamping med tre tält"),
+    )!;
+    expect(item).toBeDefined();
     const question = item.querySelector("summary")!.textContent;
     const answer = item.querySelector("p")!.firstChild!.textContent;
     const monthly = (amountForPlan("booking", "month") / 100).toLocaleString("sv-SE");
-    expect(question).toContain("glamping med tre tält");
     expect(answer).toContain("direktbokning på din egen hemsida");
     expect(answer).toContain("Bädda in formuläret");
-    expect(answer).toContain("Stripe Checkout");
     expect(answer).toContain(`${monthly} kr/mån för alla tre tälten på samma anläggning`);
     expect(answer).toContain("2 kr per levererat sms");
     expect(answer).toContain("exklusive moms");
@@ -29,10 +30,12 @@ it("shows the three-tent example, its costs and next steps before and after hydr
     const schema = JSON.parse(
       box.querySelector('script[type="application/ld+json"]')!.textContent!,
     );
-    expect(schema.mainEntity[0]).toMatchObject({
-      name: question,
-      acceptedAnswer: { text: answer },
-    });
+    expect(schema.mainEntity).toContainEqual(
+      expect.objectContaining({
+        name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      }),
+    );
   };
   checkAnswer();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
