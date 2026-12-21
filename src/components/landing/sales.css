@@ -1458,20 +1458,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sales-calculator-result > a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  padding: 8px 16px;
-  border-radius: 30px;
-  background: var(--sales-lime);
-  color: var(--sales-ink);
-  font-size: 12px;
-  font-weight: 500;
-}
-
 .sales-calculator-disclaimer {
   max-width: 880px;
   margin-top: 28px;

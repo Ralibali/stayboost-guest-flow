@@ -18,6 +18,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
+import { DemoScenarioPanel } from "./DemoScenarioPanel";
 import { openConsentSettings } from "@/lib/statisticsConsent";
 import { DEMO_TRUST_LINE, demoHasMobileDock } from "@/components/produkten/demo-copy";
 import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
@@ -160,6 +161,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto min-w-0 max-w-6xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8">
+        {currentPath === "/produkten/boka" && <DemoScenarioPanel />}
         {children}
       </main>
 

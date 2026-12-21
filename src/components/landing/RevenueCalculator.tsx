@@ -1,22 +1,35 @@
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { calculateDirectBookingScenario } from "@/lib/direct-booking-scenario";
-import { amountForPlan } from "../../../supabase/functions/_shared/saas-stripe";
+import { Link, useHydrated, useLocation } from "@tanstack/react-router";
+import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
+import {
+  demoScenarioResult,
+  readDemoScenario,
+  scenarioRanges,
+  type DemoScenario,
+} from "@/lib/demo-scenario";
 
 const kr = (value: number) => value.toLocaleString("sv-SE", { maximumFractionDigits: 0 });
 
 export function RevenueCalculator() {
-  const [bookings, setBookings] = useState(8);
-  const [bookingValue, setBookingValue] = useState(2500);
-  const [commissionPercent, setCommissionPercent] = useState(15);
-  const result = calculateDirectBookingScenario({
-    bookings,
-    bookingValue,
-    commissionPercent,
-    monthlyFee: amountForPlan("booking", "month") / 100,
-  });
+  const ready = useHydrated();
+  const saved = useLocation({ select: (location) => location.state.hostScenario });
+  const initial = ready ? readDemoScenario(saved) : null;
+  return <Calculator key={JSON.stringify(initial)} initial={initial} ready={ready} />;
+}
+
+function Calculator({ initial, ready }: { initial: DemoScenario | null; ready: boolean }) {
+  const [bookings, setBookings] = useState(initial?.bookings ?? 8);
+  const [bookingValue, setBookingValue] = useState(initial?.bookingValue ?? 2500);
+  const [commissionPercent, setCommissionPercent] = useState(initial?.commissionPercent ?? 15);
+  const scenario = { bookings, bookingValue, commissionPercent };
+  const result = demoScenarioResult(scenario);
   return (
-    <section className="sales-section sales-calculator" aria-labelledby="calculator-heading">
+    <section
+      id="kalkyl"
+      className="sales-section sales-calculator"
+      aria-labelledby="calculator-heading"
+    >
       <div className="sales-container">
         <div className="sales-section-heading">
           <p className="sales-kicker">Räkna med dina egna siffror</p>
@@ -39,9 +52,8 @@ export function RevenueCalculator() {
               <input
                 id="calc-bookings"
                 type="range"
-                min="0"
-                max="100"
-                step="1"
+                {...scenarioRanges.bookings}
+                disabled={!ready}
                 value={bookings}
                 onChange={(event) => setBookings(Number(event.target.value))}
               />
@@ -54,9 +66,8 @@ export function RevenueCalculator() {
               <input
                 id="calc-value"
                 type="range"
-                min="500"
-                max="15000"
-                step="100"
+                {...scenarioRanges.bookingValue}
+                disabled={!ready}
                 value={bookingValue}
                 onChange={(event) => setBookingValue(Number(event.target.value))}
                 aria-valuetext={`${kr(bookingValue)} kronor exklusive moms`}
@@ -70,9 +81,8 @@ export function RevenueCalculator() {
               <input
                 id="calc-commission"
                 type="range"
-                min="0"
-                max="30"
-                step="1"
+                {...scenarioRanges.commissionPercent}
+                disabled={!ready}
                 value={commissionPercent}
                 onChange={(event) => setCommissionPercent(Number(event.target.value))}
                 aria-valuetext={`${commissionPercent} procent`}
@@ -83,13 +93,11 @@ export function RevenueCalculator() {
           <div className="sales-calculator-result" aria-live="polite" aria-atomic="true">
             <p>I ditt räkneexempel, per månad</p>
             <strong>
-              {kr(bookings === 0 ? 0 : result.differenceBeforeOtherCosts)} <span>kr</span>
+              {kr(result.differenceBeforeOtherCosts)} <span>kr</span>
             </strong>
             <p>
               {bookings === 0
-                ? "Undviken provision. Med abonnemang blir nettot −" +
-                  kr(result.monthlyFee) +
-                  " kr."
+                ? "Utan flyttade bokningar blir skillnaden hela abonnemangskostnaden."
                 : "Skillnad före övriga kostnader"}
             </p>
             <dl>
@@ -102,9 +110,30 @@ export function RevenueCalculator() {
                 <dd>−{kr(result.monthlyFee)} kr</dd>
               </div>
             </dl>
-            <a href="#pris">
-              Se vad som ingår <ArrowRight size={17} aria-hidden="true" />
-            </a>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1">
+              <Link
+                to="/produkten/boka"
+                state={{ hostScenario: scenario }}
+                className="sales-button sales-button-small sales-button-lime"
+                onClick={() =>
+                  trackCtaClicked({
+                    surface: ANALYTICS_SURFACES.LANDING,
+                    cta: ANALYTICS_CTAS.DEMO,
+                    location: "revenue_calculator",
+                  })
+                }
+              >
+                {ready ? "Prova demon med min kalkyl" : "Prova bokningsdemon"}
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+              <a className="inline-flex min-h-11 items-center text-sm underline" href="#pris">
+                Se vad som ingår
+              </a>
+            </div>
+            <p className="mt-2">
+              {ready ? "Din kalkyl följer med. Gästen ser demopriser. " : ""}Inget bokas eller
+              debiteras.
+            </p>
           </div>
         </div>
         <p className="sales-calculator-disclaimer">
