@@ -24,7 +24,12 @@ it("carries a custom estimate to the demo and back without query parameters or a
   const demo = createRoute({
     getParentRoute: () => parent,
     path: "/produkten/boka",
-    component: () => <DemoShell>Gästens bokning</DemoShell>,
+    component: () => (
+      <DemoShell>
+        Gästens bokning
+        <input id="guests" type="number" defaultValue="2" />
+      </DemoShell>
+    ),
   });
   const history = createMemoryHistory({ initialEntries: ["/"] });
   const router = createRouter({ routeTree: parent.addChildren([home, demo]), history });
@@ -90,9 +95,19 @@ it("carries a custom estimate to the demo and back without query parameters or a
       "1200",
       "9",
     ]);
+    await click("Prova demon med min kalkyl");
+    el.querySelector<HTMLInputElement>("#guests")!.value = "4";
+    const length = history.length;
+    const reset = [...el.querySelectorAll("button")].find(
+      (item) => item.textContent === "Rensa min kalkyl",
+    )!;
     await act(async () => {
-      await router.navigate({ to: "/produkten/boka" });
+      reset.click();
     });
+    expect(history.length).toBe(length);
+    expect(history.location.href).toBe("/produkten/boka");
+    expect(history.location.state).not.toHaveProperty("hostScenario");
+    expect(el.querySelector<HTMLInputElement>("#guests")!.value).toBe("4");
     expect(el.textContent).toContain("Gästens bokning");
     expect(el.textContent).not.toContain("Din kalkyl som värd");
   } finally {
