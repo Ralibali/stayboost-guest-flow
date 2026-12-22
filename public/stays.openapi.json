@@ -1,0 +1,155 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "StayBoost – sök lediga boenden",
+    "version": "1.0.0",
+    "description": "Läs aktuella prisförslag för vuxna i ett boende. Inga reservationer, betalningar eller prisgarantier. Gästen bekräftar själv på bokningssidan, där pris och ledighet hämtas på nytt."
+  },
+  "servers": [{ "url": "https://stayboost.se" }],
+  "paths": {
+    "/api/stays": {
+      "get": {
+        "operationId": "searchAvailableStays",
+        "summary": "Sök lediga boenden för 1–20 vuxna under 1–30 nätter.",
+        "description": "Skicka varje parameter exakt en gång. Ange inga personuppgifter. Barn, tillval och rabattkoder hanteras på bokningssidan. Visa alltid de faktiska datumen och totalpriset i kronor för hela vistelsen. Alternativa datum måste tydligt märkas ut. Vid fel är tillgängligheten okänd.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": true,
+            "description": "Anläggningens publika identifierare i bokningslänken. Exemplet gäller Bergs slussar.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "example": "anlaggning-c96440"
+          },
+          {
+            "in": "query",
+            "name": "checkin",
+            "required": true,
+            "description": "Ankomst enligt svensk kalender.",
+            "schema": { "type": "string", "format": "date" },
+            "example": "2027-07-16"
+          },
+          {
+            "in": "query",
+            "name": "checkout",
+            "required": true,
+            "description": "Avresa enligt svensk kalender.",
+            "schema": { "type": "string", "format": "date" },
+            "example": "2027-07-18"
+          },
+          {
+            "in": "query",
+            "name": "adults",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "example": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Priser vid söktillfället. Två tomma listor betyder att sökningen inte gav några förslag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["currency", "adults", "checkedAt", "exact", "nearby"],
+                  "properties": {
+                    "currency": { "type": "string", "enum": ["SEK"] },
+                    "adults": { "type": "integer" },
+                    "checkedAt": { "type": "string", "format": "date-time" },
+                    "exact": {
+                      "type": "array",
+                      "description": "Begärda datum med lägsta totalpris först.",
+                      "items": { "$ref": "#/components/schemas/Stay" }
+                    },
+                    "nearby": {
+                      "type": "array",
+                      "description": "Endast när exact är tom. Samma antal nätter och vuxna, upp till 14 dagar tidigare eller senare.",
+                      "maxItems": 3,
+                      "items": { "$ref": "#/components/schemas/Stay" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ogiltig sökning.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "404": {
+            "description": "Anläggningen saknas.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "409": {
+            "description": "Bokning pausad.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "422": {
+            "description": "Utanför anläggningens bokningsperiod eller för lång vistelse.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "503": {
+            "description": "Kunde inte hämta ett tillförlitligt erbjudande.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Stay": {
+        "type": "object",
+        "required": ["unitId", "name", "checkin", "checkout", "nights", "total", "bookingUrl"],
+        "properties": {
+          "unitId": { "type": "string" },
+          "name": { "type": "string" },
+          "checkin": { "type": "string", "format": "date" },
+          "checkout": { "type": "string", "format": "date" },
+          "nights": { "type": "integer" },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Hela vistelsen för sällskapet i kronor inklusive eventuell städavgift, före tillval och rabatter."
+          },
+          "bookingUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Förifylld StayBoost-länk. Låt gästen slutföra bokningen."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_search",
+              "not_found",
+              "booking_paused",
+              "outside_booking_window",
+              "offer_unavailable"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

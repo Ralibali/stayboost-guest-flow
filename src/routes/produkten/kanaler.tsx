@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonicalUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/produkten/kanaler")({
   head: () => ({
@@ -9,7 +10,11 @@ export const Route = createFileRoute("/produkten/kanaler")({
         content:
           "Läs vad iCal för över, varför bokningskalendrar kan visa olika och hur du testar direktbokning för ett rum utan att sälja samma nätter på två ställen.",
       },
+      // Demon under /produkten är noindex. Den här sidan är en guide och ska synas i Google.
+      { name: "robots", content: "index,follow" },
+      { property: "og:url", content: canonicalUrl("/produkten/kanaler") },
     ],
+    links: [{ rel: "canonical", href: canonicalUrl("/produkten/kanaler") }],
   }),
   component: ChannelsGuide,
 });

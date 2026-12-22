@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analytics";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Banknote,
@@ -148,7 +149,7 @@ function GuestHub() {
       </div>
 
       {/* Tillval */}
-      <div className="mt-8">
+      <div id="tillval" className="mt-8 scroll-mt-56">
         <div className="flex items-end justify-between px-1">
           <div>
             <p className="eyebrow">Tillval</p>
@@ -391,7 +392,7 @@ function GuestHub() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="fixed inset-0 z-50 grid place-items-center bg-[color:var(--bg)]/97 p-6"
+            className="fixed inset-0 z-50 grid items-start justify-center overflow-y-auto bg-[color:var(--bg)]/97 p-4 sm:items-center sm:p-6"
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
@@ -408,8 +409,8 @@ function GuestHub() {
               </motion.span>
               <h3 className="mt-5 text-2xl">Klart, Anna!</h3>
               <p className="mt-2 text-[15px] text-[color:var(--ink)]/65">
-                Din beställning är betald och bekräftad. Vi skickar kvitto via sms — och
-                frukostansvarig ser din order direkt i sin vy.
+                Det här är ett exempelkvitto. På ditt eget boende väljer du vilka tillval gästen kan
+                köpa.
               </p>
               <div className="mt-5 rounded-2xl bg-[color:var(--bg)] p-4 text-left text-[14px]">
                 <div className="flex items-center gap-2 font-semibold">
@@ -430,12 +431,26 @@ function GuestHub() {
                   <span className="tabular-nums">{fmtKr(total)}</span>
                 </div>
               </div>
+              <Link
+                to="/app/login"
+                search={{ mode: "up" }}
+                onClick={() =>
+                  trackCtaClicked({
+                    surface: ANALYTICS_SURFACES.PRODUKTEN,
+                    cta: ANALYTICS_CTAS.PROVA_GRATIS,
+                    location: "addon_demo_receipt",
+                  })
+                }
+                className="btn-primary mt-5 w-full !rounded-xl !py-3 text-[15px]"
+              >
+                Prova med ditt eget boende
+              </Link>
               <button
                 onClick={() => {
                   setPaid(false);
                   setCart({});
                 }}
-                className="btn-ghost mt-6 w-full !rounded-xl !py-3 text-[15px]"
+                className="btn-ghost mt-2 w-full !rounded-xl !py-3 text-[15px]"
               >
                 Stäng kvittot
               </button>

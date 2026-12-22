@@ -94,6 +94,8 @@ describe("kanonisk värd (legal / OG)", () => {
 describe("public sitemap", () => {
   const SITEMAP_ALLOWLIST = [
     "https://stayboost.se/",
+    "https://stayboost.se/vad-kostar-bokningssystem-stugor",
+    "https://stayboost.se/produkten/kanaler",
     "https://stayboost.se/cookies",
     "https://stayboost.se/villkor",
     "https://stayboost.se/integritetspolicy",
