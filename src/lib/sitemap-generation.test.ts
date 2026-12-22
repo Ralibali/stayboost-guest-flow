@@ -39,7 +39,10 @@ describe("published editorial sitemap", () => {
     );
     expect(xml).toContain("<loc>https://stayboost.se/blogg</loc><lastmod>2026-11-21</lastmod>");
     expect(xml).not.toContain("deleted-post");
-    expect(xml).not.toMatch(/\/app|\/g\/|\/boka\/|\/produkten/);
+    // Guiden om iCal ligger under /produkten men är ingen demosida.
+    expect(xml).toContain("<loc>https://stayboost.se/produkten/kanaler</loc>");
+    expect(xml).toContain("<loc>https://stayboost.se/vad-kostar-bokningssystem-stugor</loc>");
+    expect(xml).not.toMatch(/\/app|\/g\/|\/boka\/|\/produkten(?!\/kanaler<)/);
   });
 
   it("uses recorded content changes rather than build time and is stable when rerun", () => {
