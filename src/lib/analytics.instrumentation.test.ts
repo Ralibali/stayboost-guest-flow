@@ -93,7 +93,13 @@ describe("instrumented surfaces", () => {
     expect(helpTrack).toContain("ANALYTICS_CTAS.BOKA_GENOMGANG");
     expect(signup).toContain('to="/app/login"');
     expect(signup).toContain('search={{ mode: "up" }}');
-    expect(signup).toContain('to="/produkten"');
+    expect(signup).toContain('demo = "overview"');
+    expect(signup).toContain('to={demo === "addons" ? "/produkten/gast" : "/produkten"}');
+    expect(signup).toContain('hash={demo === "addons" ? "tillval" : undefined}');
+    expect(read("src/components/landing/CaseStudy.tsx")).toContain('demo="addons"');
+    const guest = read("src/routes/produkten/gast.tsx");
+    expect(guest).toContain('id="tillval"');
+    expect(guest).toContain('location: "addon_demo_receipt"');
     expect(signup).toContain('href="/#boka-samtal"');
     for (const track of [primaryTrack, demoTrack, helpTrack]) {
       expect(track).not.toMatch(/\bemail\b|\btrimmed\b/);

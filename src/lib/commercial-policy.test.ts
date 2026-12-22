@@ -33,7 +33,8 @@ describe("StayBoost commercial policy", () => {
     const comparison = read("src/components/landing/Comparison.tsx");
 
     expect(cta).toContain("Öppna produktdemon");
-    expect(cta).toContain('to="/produkten"');
+    expect(cta).toContain('demo = "overview"');
+    expect(cta).toContain('to={demo === "addons" ? "/produkten/gast" : "/produkten"}');
     expect(cta).toContain("Logga in");
     // Self-serve: the main action starts the 30-day trial on /app/login?mode=up.
     expect(cta).toContain('search={{ mode: "up" }}');
