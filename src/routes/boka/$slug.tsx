@@ -44,7 +44,7 @@ import {
   protectionDeadline,
   stockholmDay,
 } from "../../../supabase/functions/_shared/guest-stay";
-import { sanitizedHttpsUrl } from "../../../supabase/functions/_shared/public-links";
+import { guestAgreementLinks } from "../../../supabase/functions/_shared/guest-agreement";
 import { parseCancellationPolicy } from "../../../supabase/functions/_shared/cancellation";
 import { policyTermLines } from "@/lib/cancellation-text";
 import { getGuestStrings } from "@/lib/guest-i18n";
@@ -89,7 +89,6 @@ import {
   siteTakesCancelledReturn,
   bookingLanguage,
   extraAddedEvent,
-  GLAMPING_ORIGIN,
   GOGLAMPING_PROPERTY_SLUG,
   glampingEmbedTarget,
   isGlampingProperty,
@@ -222,7 +221,11 @@ function PublicBookingPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState({ street: "", postal: "", city: "", country: "" });
   const [phone, setPhone] = useState("");
+  const { termsUrl, privacyUrl } = guestAgreementLinks(slug, lang, data?.property.bookingTermsUrl);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  useEffect(() => {
+    setTermsAccepted(false);
+  }, [slug, lang, termsUrl, data?.property.cancellationPolicy]);
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
@@ -921,6 +924,7 @@ function PublicBookingPage() {
             : {}),
           addons: chosenAddons.map((addon) => ({ id: addon.id, quantity: addon.qty })),
           termsAccepted,
+          displayedTermsUrl: termsUrl,
           language: lang,
           expectedTotal: grandTotal,
           ...(discountApplies ? { discountCode: discountRule!.code } : {}),
@@ -966,6 +970,12 @@ function PublicBookingPage() {
                                       : payload.error === "stripe_failed"
                                         ? t.errStripe
                                         : t.errGeneric;
+        if (payload.error === "terms_changed") {
+          setTermsAccepted(false);
+          setFormError(termsChanged[lang]);
+          setLoadRetries((n) => n + 1);
+          return;
+        }
         if (payload.error === "guest_field_required") {
           setFormError(changedLabels[lang]);
           setLoadRetries((n) => n + 1);
@@ -1391,10 +1401,6 @@ function PublicBookingPage() {
       </main>
     );
 
-  const propertySite = GLAMPING_ORIGIN + (lang === "en" || lang === "de" ? "/" + lang : "");
-  const termsUrl = glampingProperty
-    ? propertySite + "/bokningsvillkor"
-    : (sanitizedHttpsUrl(data.property.bookingTermsUrl) ?? undefined);
   const stepNumber = (id: Step) => steps.indexOf(id) + 1;
   const stepState = (id: Step): "active" | "done" | "upcoming" => {
     const order = steps.indexOf(id);
@@ -1763,6 +1769,14 @@ function PublicBookingPage() {
 
             <StepCard {...stepProps("details", f.stepDetails)}>
               {unit && quote && checkin && checkout ? (
+                <div className="mb-4 text-sm">
+                  <strong className="break-words">{data.property.name}</strong>
+                  {(!termsUrl || !privacyUrl) && (
+                    <BookingContact key={slug} contact={data.property} slug={slug} lang={lang} />
+                  )}
+                </div>
+              ) : null}
+              {unit && quote && checkin && checkout ? (
                 <CheckoutForm
                   unit={unit}
                   quote={quote}
@@ -1851,8 +1865,8 @@ function PublicBookingPage() {
                   party={withChildren ? party : undefined}
                   payMethod={payMethod}
                   termsAccepted={termsAccepted}
-                  privacyUrl={glampingProperty ? propertySite + "/integritet" : undefined}
-                  termsUrl={termsUrl}
+                  privacyUrl={privacyUrl ?? undefined}
+                  termsUrl={termsUrl ?? undefined}
                   cancellationTerms={cancellationTerms}
                   formError={formError}
                   sending={sending}
@@ -1968,6 +1982,20 @@ const requiredLabels = {
   de: "Pflichtfeld",
   da: "Obligatorisk felt",
   no: "Obligatorisk felt",
+};
+const acceptDisplayed: Record<Lang, string> = {
+  sv: "Jag godkänner bokningen enligt de uppgifter och villkor som visas här.",
+  en: "I agree to the booking based on the details and conditions shown here.",
+  de: "Ich bestätige die Buchung zu den hier angezeigten Angaben und Bedingungen.",
+  da: "Jeg accepterer bookingen på grundlag af de viste oplysninger og vilkår.",
+  no: "Jeg godtar bestillingen på grunnlag av opplysningene og vilkårene som vises her.",
+};
+const termsChanged: Record<Lang, string> = {
+  sv: "Boendet har ändrat villkoren. Läs dem igen innan du bokar.",
+  en: "The property has changed its terms. Please review them before booking.",
+  de: "Die Unterkunft hat die Bedingungen geändert. Bitte prüfen Sie diese vor der Buchung.",
+  da: "Overnatningsstedet har ændret vilkårene. Læs dem igen, før du booker.",
+  no: "Overnattingsstedet har endret vilkårene. Les dem på nytt før du bestiller.",
 };
 const changedLabels = {
   sv: "Kontrollera gästuppgifterna. Formuläret har uppdaterats.",
@@ -2227,30 +2255,35 @@ export function CheckoutForm({
             onChange={(event) => onTerms(event.target.checked)}
             className="mt-0.5 h-5 w-5 shrink-0 accent-[#173D2E]"
           />
-          <span>
-            {x.termsStart}{" "}
-            <a
-              href={termsUrl ?? "/villkor"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold underline underline-offset-2"
-              style={{ color: C.ink }}
-            >
-              {x.terms}
-            </a>{" "}
-            {x.and}{" "}
-            <a
-              href={privacyUrl ?? "/integritetspolicy"}
-              rel="noopener noreferrer"
-              target="_blank"
-              className="font-bold underline underline-offset-2"
-              style={{ color: C.ink }}
-            >
-              {x.privacy}
-            </a>
-            .
-          </span>
+          {termsUrl ? (
+            <span>
+              {x.termsStart}{" "}
+              <a
+                href={termsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold underline underline-offset-2"
+                style={{ color: C.ink }}
+              >
+                {x.terms}
+              </a>
+              .
+            </span>
+          ) : (
+            <span>{acceptDisplayed[lang]}</span>
+          )}
         </label>
+        {privacyUrl && (
+          <a
+            href={privacyUrl}
+            rel="noopener noreferrer"
+            target="_blank"
+            className="mt-2 inline-flex min-h-11 items-center text-[13px] font-bold underline underline-offset-2"
+            style={{ color: C.ink }}
+          >
+            {x.privacy}
+          </a>
+        )}
 
         <AnimatePresence initial={false}>
           {validationMessage ? (
