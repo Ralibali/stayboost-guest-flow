@@ -1,8 +1,13 @@
 import { sanitizedHttpsUrl } from "./public-links.ts";
 
 /** Canonical guest links shared by the public form and its booking snapshot. */
-export function guestAgreementLinks(slug: string, language: string, configured: unknown) {
-  if (slug === "anlaggning-c96440") {
+export function guestAgreementLinks(
+  slug: string,
+  language: string,
+  configured: unknown,
+  glampingSlug?: string,
+) {
+  if (slug === (glampingSlug?.trim() || "anlaggning-c96440")) {
     const prefix = language === "en" || language === "de" ? "/" + language : "";
     const site = "https://goglampingsweden.se" + prefix;
     return { termsUrl: site + "/bokningsvillkor", privacyUrl: site + "/integritet" };

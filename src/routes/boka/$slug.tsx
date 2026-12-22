@@ -221,7 +221,12 @@ function PublicBookingPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState({ street: "", postal: "", city: "", country: "" });
   const [phone, setPhone] = useState("");
-  const { termsUrl, privacyUrl } = guestAgreementLinks(slug, lang, data?.property.bookingTermsUrl);
+  const { termsUrl, privacyUrl } = guestAgreementLinks(
+    slug,
+    lang,
+    data?.property.bookingTermsUrl,
+    GOGLAMPING_PROPERTY_SLUG,
+  );
   const [termsAccepted, setTermsAccepted] = useState(false);
   useEffect(() => {
     setTermsAccepted(false);

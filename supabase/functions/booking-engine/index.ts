@@ -471,6 +471,7 @@ Deno.serve(async (req) => {
       slug,
       language,
       property.booking_terms_url,
+      Deno.env.get("GOGLAMPING_PROPERTY_SLUG"),
     );
     if (termsHaveChanged(body.displayedTermsUrl, guestTermsUrl))
       return json({ error: "terms_changed" }, 409);

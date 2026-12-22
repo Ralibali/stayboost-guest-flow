@@ -12,6 +12,14 @@ describe("The guest agrees to this property's offer", () => {
       privacyUrl: site + "/integritet",
     });
   });
+  it("uses the configured glamping identifier and detects a deployment mismatch", () => {
+    const url = "https://goglampingsweden.se/en/bokningsvillkor";
+    const web = guestAgreementLinks("alt", "en", null, "alt");
+    expect(web.termsUrl).toBe(url);
+    expect(guestAgreementLinks("anlaggning-c96440", "en", null, "alt").termsUrl).toBeNull();
+    expect(guestAgreementLinks("anlaggning-c96440", "en", null, "  ").termsUrl).toBe(url);
+    expect(termsHaveChanged(web.termsUrl, guestAgreementLinks("alt", "en", null).termsUrl)).toBe(true);
+  });
   it.each([
     null,
     undefined,
