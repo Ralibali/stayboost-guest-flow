@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import articles from "@/content/editorial/articles.json";
 import { EditorialLayout } from "@/components/EditorialLayout";
+import { Bokningskollen } from "@/components/Bokningskollen";
 import { EditorialBody } from "@/components/EditorialBody";
 import { canonicalUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/blogg/$slug")({
@@ -99,6 +100,7 @@ function BlogPost() {
           )}{" "}
           · AI-assisterad guide
         </p>
+        {article.slug === "testa-bokningsflode-fore-direktbokning" && <Bokningskollen />}
         <EditorialBody article={article} />
         <a className="btn-primary inline-block mt-8" href={article.ctaHref}>
           {article.ctaLabel}
