@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { EditorialLayout } from "@/components/EditorialLayout";
+import { SmsCostExample } from "@/components/SmsCostExample";
 import {
   PLAN_PRICES,
   PRICES_CHECKED_AT,
@@ -16,6 +17,7 @@ import {
 import { ANALYTICS_CTAS, trackCtaClicked } from "@/lib/analytics";
 import { canonicalUrl } from "@/lib/site-url";
 
+const SMS_PRICE_KR = 2;
 const PATH = "/vad-kostar-bokningssystem-stugor";
 const CHECKED_DATE = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "long",
@@ -118,7 +120,7 @@ function PriceGuide() {
                   Sms till gästen, per styck
                 </th>
                 <td className="bg-[color:var(--card)] px-3 py-3">
-                  <strong className="block font-semibold">2 kr</strong>
+                  <strong className="block font-semibold">{SMS_PRICE_KR} kr</strong>
                   Ingår i Allt i ett
                 </td>
                 <td className="py-3 pl-3">
@@ -182,6 +184,7 @@ function PriceGuide() {
               ))}
             </tbody>
           </table>
+          <SmsCostExample smsPrice={SMS_PRICE_KR} />
         </Section>
 
         <Section heading="Välj så här">
