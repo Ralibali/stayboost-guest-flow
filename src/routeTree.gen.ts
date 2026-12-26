@@ -10,7 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AlternativTillSirvoyRouteImport } from './routes/alternativ-till-sirvoy'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as BokningssystemGlampingRouteImport } from './routes/bokningssystem-glamping'
+import { Route as BokningssystemSmaHotellRouteImport } from './routes/bokningssystem-sma-hotell'
+import { Route as BokningssystemStuguthyrningRouteImport } from './routes/bokningssystem-stuguthyrning'
+import { Route as BokningssystemUtanProvisionRouteImport } from './routes/bokningssystem-utan-provision'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DpaRouteImport } from './routes/dpa'
 import { Route as Google810803ca6fbfceadDothtmlRouteImport } from './routes/google810803ca6fbfcead[.]html'
@@ -61,11 +66,38 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlternativTillSirvoyRoute = AlternativTillSirvoyRouteImport.update({
+  id: '/alternativ-till-sirvoy',
+  path: '/alternativ-till-sirvoy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BokningssystemGlampingRoute = BokningssystemGlampingRouteImport.update({
+  id: '/bokningssystem-glamping',
+  path: '/bokningssystem-glamping',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BokningssystemSmaHotellRoute = BokningssystemSmaHotellRouteImport.update({
+  id: '/bokningssystem-sma-hotell',
+  path: '/bokningssystem-sma-hotell',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BokningssystemStuguthyrningRoute =
+  BokningssystemStuguthyrningRouteImport.update({
+    id: '/bokningssystem-stuguthyrning',
+    path: '/bokningssystem-stuguthyrning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BokningssystemUtanProvisionRoute =
+  BokningssystemUtanProvisionRouteImport.update({
+    id: '/bokningssystem-utan-provision',
+    path: '/bokningssystem-utan-provision',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CookiesRoute = CookiesRouteImport.update({
   id: '/cookies',
   path: '/cookies',
@@ -291,7 +323,12 @@ const ProduktenStadRoute = ProduktenStadRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
   '/app': typeof AppRouteWithChildren
+  '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
+  '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
+  '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
+  '/bokningssystem-utan-provision': typeof BokningssystemUtanProvisionRoute
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
@@ -339,6 +376,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
+  '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
+  '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
+  '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
+  '/bokningssystem-utan-provision': typeof BokningssystemUtanProvisionRoute
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
@@ -386,7 +428,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
   '/app': typeof AppRouteWithChildren
+  '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
+  '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
+  '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
+  '/bokningssystem-utan-provision': typeof BokningssystemUtanProvisionRoute
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
@@ -436,7 +483,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/alternativ-till-sirvoy'
     | '/app'
+    | '/bokningssystem-glamping'
+    | '/bokningssystem-sma-hotell'
+    | '/bokningssystem-stuguthyrning'
+    | '/bokningssystem-utan-provision'
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
@@ -484,6 +536,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/alternativ-till-sirvoy'
+    | '/bokningssystem-glamping'
+    | '/bokningssystem-sma-hotell'
+    | '/bokningssystem-stuguthyrning'
+    | '/bokningssystem-utan-provision'
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
@@ -530,7 +587,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/alternativ-till-sirvoy'
     | '/app'
+    | '/bokningssystem-glamping'
+    | '/bokningssystem-sma-hotell'
+    | '/bokningssystem-stuguthyrning'
+    | '/bokningssystem-utan-provision'
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
@@ -579,7 +641,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AlternativTillSirvoyRoute: typeof AlternativTillSirvoyRoute
   AppRoute: typeof AppRouteWithChildren
+  BokningssystemGlampingRoute: typeof BokningssystemGlampingRoute
+  BokningssystemSmaHotellRoute: typeof BokningssystemSmaHotellRoute
+  BokningssystemStuguthyrningRoute: typeof BokningssystemStuguthyrningRoute
+  BokningssystemUtanProvisionRoute: typeof BokningssystemUtanProvisionRoute
   CookiesRoute: typeof CookiesRoute
   DpaRoute: typeof DpaRoute
   Google810803ca6fbfceadDothtmlRoute: typeof Google810803ca6fbfceadDothtmlRoute
@@ -603,11 +670,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/alternativ-till-sirvoy': {
+      id: '/alternativ-till-sirvoy'
+      path: '/alternativ-till-sirvoy'
+      fullPath: '/alternativ-till-sirvoy'
+      preLoaderRoute: typeof AlternativTillSirvoyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app': {
       id: '/app'
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bokningssystem-glamping': {
+      id: '/bokningssystem-glamping'
+      path: '/bokningssystem-glamping'
+      fullPath: '/bokningssystem-glamping'
+      preLoaderRoute: typeof BokningssystemGlampingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bokningssystem-sma-hotell': {
+      id: '/bokningssystem-sma-hotell'
+      path: '/bokningssystem-sma-hotell'
+      fullPath: '/bokningssystem-sma-hotell'
+      preLoaderRoute: typeof BokningssystemSmaHotellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bokningssystem-stuguthyrning': {
+      id: '/bokningssystem-stuguthyrning'
+      path: '/bokningssystem-stuguthyrning'
+      fullPath: '/bokningssystem-stuguthyrning'
+      preLoaderRoute: typeof BokningssystemStuguthyrningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bokningssystem-utan-provision': {
+      id: '/bokningssystem-utan-provision'
+      path: '/bokningssystem-utan-provision'
+      fullPath: '/bokningssystem-utan-provision'
+      preLoaderRoute: typeof BokningssystemUtanProvisionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cookies': {
@@ -1005,7 +1107,12 @@ const ProduktenRouteWithChildren = ProduktenRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AlternativTillSirvoyRoute: AlternativTillSirvoyRoute,
   AppRoute: AppRouteWithChildren,
+  BokningssystemGlampingRoute: BokningssystemGlampingRoute,
+  BokningssystemSmaHotellRoute: BokningssystemSmaHotellRoute,
+  BokningssystemStuguthyrningRoute: BokningssystemStuguthyrningRoute,
+  BokningssystemUtanProvisionRoute: BokningssystemUtanProvisionRoute,
   CookiesRoute: CookiesRoute,
   DpaRoute: DpaRoute,
   Google810803ca6fbfceadDothtmlRoute: Google810803ca6fbfceadDothtmlRoute,

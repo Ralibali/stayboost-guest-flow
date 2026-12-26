@@ -300,6 +300,10 @@ function Pricing() {
             din verksamhet.
           </h2>
           <p>Prova gratis i 30 dagar. Inget kort, ingen startavgift och ingen bindningstid.</p>
+          <Link to="/vad-kostar-bokningssystem-stugor" className="sales-text-link">
+            Jämför StayBoost och Sirvoy för 1, 3 och 10 stugor
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <div className="sales-price-grid">
           {PLANS.map((plan) => (
@@ -381,6 +385,21 @@ function Pricing() {
             Frågor om pris eller byte? <ArrowRight size={15} aria-hidden="true" />
           </a>
         </div>
+        <nav
+          aria-label="Välj bokningssystem efter boende"
+          className="mt-4 flex flex-wrap items-center gap-x-5 text-sm"
+        >
+          <span className="font-medium">Guider för dig som driver</span>
+          <Link className="sales-text-link" to="/bokningssystem-glamping">
+            Glamping
+          </Link>
+          <Link className="sales-text-link" to="/bokningssystem-stuguthyrning">
+            Stuguthyrning
+          </Link>
+          <Link className="sales-text-link" to="/bokningssystem-sma-hotell">
+            Litet hotell
+          </Link>
+        </nav>
       </div>
     </section>
   );

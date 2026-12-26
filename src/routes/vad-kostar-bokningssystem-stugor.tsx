@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { EditorialLayout } from "@/components/EditorialLayout";
+import { SmsCostExample } from "@/components/SmsCostExample";
 import {
   PLAN_PRICES,
   PRICES_CHECKED_AT,
@@ -16,6 +17,7 @@ import {
 import { ANALYTICS_CTAS, trackCtaClicked } from "@/lib/analytics";
 import { canonicalUrl } from "@/lib/site-url";
 
+const SMS_PRICE_KR = 2;
 const PATH = "/vad-kostar-bokningssystem-stugor";
 const CHECKED_DATE = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "long",
@@ -118,7 +120,7 @@ function PriceGuide() {
                   Sms till gästen, per styck
                 </th>
                 <td className="bg-[color:var(--card)] px-3 py-3">
-                  <strong className="block font-semibold">2 kr</strong>
+                  <strong className="block font-semibold">{SMS_PRICE_KR} kr</strong>
                   Ingår i Allt i ett
                 </td>
                 <td className="py-3 pl-3">
@@ -133,6 +135,15 @@ function PriceGuide() {
             <TextLink href={SIRVOY_PRICING_URL}>Sirvoys prissida</TextLink> hittade vi ingen uppgift
             om moms. Betalleverantörens avgifter tillkommer hos båda.
           </p>
+          <div className="mt-6 border-l-2 border-forest bg-card p-5">
+            <p className="mb-3 leading-7">
+              Hur ser gästen totalpriset? Välj två nätter och lägg till sen utcheckning. Demon visar
+              tält med exempelpriser. Inget bokas eller debiteras.
+            </p>
+            <a className="btn-primary" href="/produkten/boka">
+              Prova bokningen som gäst
+            </a>
+          </div>
         </Section>
 
         <Section heading="Så ändras priset med antalet stugor">
@@ -173,6 +184,7 @@ function PriceGuide() {
               ))}
             </tbody>
           </table>
+          <SmsCostExample smsPrice={SMS_PRICE_KR} />
         </Section>
 
         <Section heading="Välj så här">
@@ -205,7 +217,11 @@ function PriceGuide() {
             kronor genom en kanal som tar 15 procent. Då går 1 875 kronor till kanalen. Bokar två av
             gästerna på din egen sida i stället slipper du 750 kronor, före kortavgifter. Siffrorna
             är ett påhittat exempel.{" "}
-            <TextLink href="/#calculator-heading">Räkna med dina egna</TextLink>.
+            <TextLink href="/#calculator-heading">Räkna med dina egna</TextLink>. Se även{" "}
+            <TextLink href="/bokningssystem-utan-provision">
+              vilka avgifter som finns kvar vid direktbokning
+            </TextLink>
+            .
           </p>
         </Section>
 
@@ -217,7 +233,9 @@ function PriceGuide() {
             dem.
           </p>
           <p>
-            Behåll Sirvoy tills du har kontrollerat lediga nätter, betalning och bekräftelse. Följ{" "}
+            Behåll Sirvoy tills du har kontrollerat lediga nätter, betalning och bekräftelse.{" "}
+            <TextLink href="/alternativ-till-sirvoy">Bedöm om ett byte passar ditt boende</TextLink>{" "}
+            och följ{" "}
             <TextLink href="/blogg/testa-bokningsflode-fore-direktbokning">
               checklistan för bokningsflödet
             </TextLink>

@@ -95,6 +95,11 @@ describe("public sitemap", () => {
   const SITEMAP_ALLOWLIST = [
     "https://stayboost.se/",
     "https://stayboost.se/vad-kostar-bokningssystem-stugor",
+    "https://stayboost.se/bokningssystem-glamping",
+    "https://stayboost.se/bokningssystem-stuguthyrning",
+    "https://stayboost.se/bokningssystem-sma-hotell",
+    "https://stayboost.se/alternativ-till-sirvoy",
+    "https://stayboost.se/bokningssystem-utan-provision",
     "https://stayboost.se/produkten/kanaler",
     "https://stayboost.se/cookies",
     "https://stayboost.se/villkor",
