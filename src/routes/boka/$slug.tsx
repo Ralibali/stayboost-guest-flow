@@ -1,6 +1,7 @@
 import { readSharedStay } from "@/lib/booking-gaps";
 import { PropertyShowcase } from "@/components/booking/PropertyShowcase";
-import { wantsPropertyPage } from "@/lib/property-page";
+import { GuestReception } from "@/components/booking/GuestReception";
+import { wantsPropertyPage, wantsReception } from "@/lib/property-page";
 import {
   bookingForm,
   readGuestFields,
@@ -1557,6 +1558,34 @@ function PublicBookingPage() {
           />
         )}
         {!embedded ? <div className="mb-5 px-2 sm:px-0">{trust}</div> : null}
+        {typeof window !== "undefined" &&
+          wantsReception(window.location.search, window.parent !== window) &&
+          data.property.slug === slug &&
+          data.property.bookingEnabled && (
+            <GuestReception
+              key={slug}
+              slug={slug}
+              lang={lang}
+              contact={data.property}
+              checkinTime={
+                activeStep === "dates" || activeStep === "stay"
+                  ? data.property.checkinTime
+                  : (bookedCheckinTime ?? data.property.checkinTime)
+              }
+              checkoutTime={data.property.checkoutTime}
+              guests={guestsText}
+              termsUrl={termsUrl}
+              checkin={checkin}
+              checkout={checkout}
+              pricesKnown={pricesKnown}
+              offers={offers}
+              selected={
+                unit && quote && activeStep !== "dates" && activeStep !== "stay"
+                  ? { id: unit.id, total: grandTotal, extras: availableAddons.map((a) => a.name) }
+                  : null
+              }
+            />
+          )}
         <BookingProgress
           steps={steps.map((id) => ({
             id,
