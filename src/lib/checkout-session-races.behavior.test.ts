@@ -13,6 +13,7 @@ import { appBaseUrl } from "../../supabase/functions/_shared/app-url";
 import { normalizeGuestPhone } from "../../supabase/functions/_shared/guest-contact";
 import { protectionDeadline, stockholmDay } from "../../supabase/functions/_shared/guest-stay";
 import { collectPages } from "../../supabase/functions/_shared/pagination";
+import { guestAgreementLinks, termsHaveChanged } from "../../supabase/functions/_shared/guest-agreement";
 import { sanitizedHttpsUrl } from "../../supabase/functions/_shared/public-links";
 import { channelInventoryFresh } from "../../supabase/functions/_shared/channel-freshness";
 import {
@@ -259,6 +260,8 @@ function engine(
       ...discount,
       collectPages,
       sanitizedHttpsUrl,
+      guestAgreementLinks,
+      termsHaveChanged,
       channelInventoryFresh,
       icalUnitFresh,
     },
