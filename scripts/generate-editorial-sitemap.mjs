@@ -9,6 +9,11 @@ const articles = JSON.parse(
 const staticPaths = [
   "/",
   "/vad-kostar-bokningssystem-stugor",
+  "/bokningssystem-glamping",
+  "/bokningssystem-stuguthyrning",
+  "/bokningssystem-sma-hotell",
+  "/alternativ-till-sirvoy",
+  "/bokningssystem-utan-provision",
   "/produkten/kanaler",
   "/integritetspolicy",
   "/villkor",
