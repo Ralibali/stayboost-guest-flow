@@ -112,9 +112,8 @@ Deno.serve(async (req) => {
       return false;
     }
   };
-  // A place that has connected its own Stripe account (Stripe Connect) is paid
-  // straight into it. Otherwise only the one place set up with StayBoost's own
-  // account takes cards. Read on its own, so a database without Connect works.
+  // The legacy merchant is eligible only when no Connect mapping exists.
+  // An unavailable, disabled or wrong-mode mapping must never redirect funds.
   const guestStripe = async (propertyId: string) => {
     const env = (name: string) => Deno.env.get(name);
     try {
@@ -123,14 +122,14 @@ Deno.serve(async (req) => {
         .select("stripe_account_id, livemode, charges_enabled")
         .eq("property_id", propertyId)
         .maybeSingle();
-      if (!error && data?.charges_enabled) {
-        const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
-        if (connected && connected.livemode === data.livemode) return connected;
-      }
+      if (error) return null;
+      if (!data) return stripeConfigForProperty(propertyId, env);
+      if (!data.charges_enabled) return null;
+      const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
+      return connected?.stripeAccount && connected.livemode === data.livemode ? connected : null;
     } catch {
-      /* StayBoost's own account below. */
+      return null;
     }
-    return stripeConfigForProperty(propertyId, env);
   };
   const loadIcalSources = (propertyId: string) =>
     collectPages<IcalFreshnessSource>((from, to) =>

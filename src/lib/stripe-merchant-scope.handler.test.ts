@@ -17,6 +17,7 @@ function runtime(
   slug: "stripe-refund" | "payment-action",
   rowPatch: Row = {},
   envPatch: Record<string, string | undefined> = {},
+  accountReadError = false,
 ) {
   const booking: Row = {
     id: "booking",
@@ -40,8 +41,11 @@ function runtime(
     from(table: string) {
       expect(table).toBe("bookings");
       let patch: Row | null = null;
+      let columns = "";
       const filters: Row = {};
       const execute = () => {
+        if (accountReadError && columns === "stripe_account_id")
+          return { data: null, error: { code: "08006" } };
         if (!Object.entries(filters).every(([key, value]) => booking[key] === value))
           return { data: null, error: null };
         if (patch) {
@@ -51,7 +55,7 @@ function runtime(
         return { data: { ...booking }, error: null };
       };
       const query = {
-        select: () => query,
+        select: (value: string) => ((columns = value), query),
         eq: (key: string, value: unknown) => {
           filters[key] = value;
           return query;
@@ -129,6 +133,51 @@ describe("actual owner payment handlers use the merchant property before money/s
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["stripe-refund", "payment-action"] as const)(
+    "%s refuses an account lookup failure before making a payment API request",
+    async (slug) => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      const f = runtime(
+        slug,
+        {
+          stripe_account_id: "acct_Connected",
+          payment_status: slug === "payment-action" ? "pending" : "paid",
+        },
+        { STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" },
+        true,
+      );
+      expect((await f.request()).status).toBe(503);
+      expect(f.writes).toEqual([]);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("expires a checkout on the original connected account, not the platform or another business", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ id: "cs_synthetic" }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const f = runtime(
+      "payment-action",
+      {
+        property_id: "22222222-2222-4222-8222-222222222222",
+        stripe_account_id: "acct_Original",
+        payment_status: "pending",
+      },
+      { STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" },
+    );
+    expect((await f.request()).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe(
+      "https://api.stripe.com/v1/checkout/sessions/cs_synthetic/expire",
+    );
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get("Stripe-Account")).toBe(
+      "acct_Original",
+    );
+    expect(f.booking.payment_status).toBe("expired");
+  });
 
   it.each(["STRIPE_PROPERTY_ID", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"])(
     "refund fails closed before refund_pending if %s is missing",

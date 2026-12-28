@@ -581,6 +581,16 @@ describe("signed webhook delivery and ledger retries", () => {
     },
   );
 
+  it("never applies a platform webhook to a direct-charge booking even on the legacy property", async () => {
+    const db = mockDatabase();
+    db.bookings.get(BOOKING.id)!.stripe_account_id = "acct_Connected";
+    const handler = await webhookHandler(db);
+    const response = await handler(await signedRequest());
+    expect(await response.json()).toEqual({ ok: true, ignored: "account_mismatch" });
+    expect(db.bookings.get(BOOKING.id)?.payment_status).toBe("pending");
+    expect(db.events.get("evt_1")?.booking_id).toBeUndefined();
+  });
+
   it("never loads another property's booking through the scoped payment store", async () => {
     const db = mockDatabase();
     db.bookings.get(BOOKING.id)!.property_id = "22222222-2222-4222-8222-222222222222";

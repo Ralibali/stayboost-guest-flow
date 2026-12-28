@@ -1,3 +1,5 @@
+import { stripeRequestHeaders } from "./stripe.ts";
+
 export type ResumeBooking = {
   id: string;
   status: string;
@@ -37,10 +39,7 @@ export async function resumeCheckout(
   const response = await fetcher(
     `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(booking.stripe_session_id!)}`,
     {
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        ...(booking.stripe_account_id ? { "Stripe-Account": booking.stripe_account_id } : {}),
-      },
+      headers: stripeRequestHeaders(secretKey, booking.stripe_account_id),
       signal: AbortSignal.timeout(15000),
     },
   );

@@ -60,6 +60,7 @@ function fixture(
     cancellationPolicy?: unknown;
     withoutStripe?: boolean;
     connect?: boolean;
+    connectReadError?: boolean;
   } = {},
 ) {
   const tables: Record<string, Row[]> = {
@@ -118,6 +119,8 @@ function fixture(
       let patch: Row | Row[] = {};
       const filters: ((row: Row) => boolean)[] = [];
       const run = (single: boolean) => {
+        if (table === "stripe_accounts" && options.connectReadError)
+          return { data: null, error: { code: "08006", message: "unavailable" } };
         const rows = tables[table] ?? [];
         if (operation === "insert") {
           if (table === "bookings" && options.refuseClaim && (patch as Row).discount_code_id)
@@ -466,19 +469,30 @@ describe("a place's own Stripe account (Stripe Connect)", () => {
     });
   });
 
-  it("uses StayBoost's own account until the place can take payments and Connect is set up", async () => {
+  it("never falls back to StayBoost when a Connect mapping cannot accept payments", async () => {
     const notReady = fixture(undefined, { connect: true });
     notReady.tables.stripe_accounts = [account({ charges_enabled: false })];
     const noConnectWebhook = fixture();
     noConnectWebhook.tables.stripe_accounts = [account()];
     const otherMode = fixture(undefined, { connect: true });
     otherMode.tables.stripe_accounts = [account({ livemode: true })];
-    for (const f of [notReady, noConnectWebhook, otherMode]) {
-      expect((await f.book()).status).toBe(200);
-      expect(f.createCheckoutSession).toHaveBeenCalledWith(
-        expect.objectContaining({ stripeAccount: null }),
-      );
-      expect(f.tables.bookings[0]).not.toHaveProperty("stripe_account_id");
+    const readError = fixture(undefined, { connect: true, connectReadError: true });
+    for (const f of [notReady, noConnectWebhook, otherMode, readError]) {
+      expect((await f.get()).status).toBe(200);
+      const offer = await (await f.get()).json();
+      expect(offer.property.stripeAvailable).toBe(false);
+      const response = await f.book();
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "payment_method_unavailable" });
+      expect(f.createCheckoutSession).not.toHaveBeenCalled();
+      expect(f.tables.bookings).toHaveLength(0);
     }
+    // The existing explicitly configured property still uses the platform
+    // when it has no connected-account mapping.
+    const legacy = fixture();
+    expect((await legacy.book()).status).toBe(200);
+    expect(legacy.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({ stripeAccount: null }),
+    );
   });
 });
