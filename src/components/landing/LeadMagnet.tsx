@@ -128,7 +128,7 @@ export function LeadMagnet() {
               </p>
             </motion.div>
           )}
-          <p className="mt-3 text-xs text-[color:var(--ink)]/55">
+          <p className="mt-3 text-xs text-[color:var(--ink)]/65">
             Vi mejlar mallarna + tre korta tipsmejl. Avregistrera med ett klick.
           </p>
         </div>

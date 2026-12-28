@@ -72,7 +72,7 @@ export function CaseStudy() {
           </h2>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <StatusPill />
-            <p className="text-xs text-[color:var(--ink)]/55">
+            <p className="text-xs text-[color:var(--ink)]/65">
               Avstämning i StayBoost den{" "}
               <time dateTime={updatedAt}>{formatUpdatedAt(updatedAt)}</time>
             </p>
@@ -125,7 +125,7 @@ export function CaseStudy() {
                         <div className="truncate font-semibold text-[color:var(--ink)]">
                           {a.name}
                         </div>
-                        <div className="text-xs text-[color:var(--ink)]/55 tabular-nums">
+                        <div className="text-xs text-[color:var(--ink)]/65 tabular-nums">
                           {formatAddonSubtitle(a.orders, a.units)}
                         </div>
                       </div>
@@ -146,7 +146,7 @@ export function CaseStudy() {
                 );
               })}
             </div>
-            <p className="mt-6 text-xs text-[color:var(--ink)]/55 tabular-nums">
+            <p className="mt-6 text-xs text-[color:var(--ink)]/65 tabular-nums">
               Sammanlagd merförsäljning: {formatSek(stats.paidAddonRevenueSek)}. Beloppen är
               avrundade till hela kronor. Fördelningen gäller 2026. Utbudet kan ändras mellan
               säsonger.

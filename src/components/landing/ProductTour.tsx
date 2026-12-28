@@ -100,7 +100,7 @@ export function ProductTour() {
                 </div>
                 <div
                   className={`mt-0.5 text-[0.68rem] leading-snug sm:text-[0.75rem] ${
-                    active ? "text-white/70" : "text-[color:var(--ink)]/50"
+                    active ? "text-white/70" : "text-[color:var(--ink)]/65"
                   }`}
                 >
                   {t.sub}
@@ -186,7 +186,7 @@ function GuestHubDemo() {
         <Stepper label="Fikapåse" price="89 kr" value={fika} onChange={setFika} />
 
         <div>
-          <div className="mb-1 text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+          <div className="mb-1 text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
             Kostpreferens
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ function Stepper({
     <div className="flex items-center justify-between rounded-xl border border-[color:var(--line)] bg-white px-3 py-2">
       <div>
         <div className="text-[0.82rem] font-semibold">{label}</div>
-        <div className="text-[0.7rem] text-[color:var(--ink)]/55">{price}</div>
+        <div className="text-[0.7rem] text-[color:var(--ink)]/65">{price}</div>
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -287,7 +287,7 @@ function SwishRow({ k, v }: { k: string; v: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center justify-between border-t border-[color:var(--line)] py-1 first:border-t-0">
-      <span className="text-[color:var(--ink)]/55">{k}</span>
+      <span className="text-[color:var(--ink)]/65">{k}</span>
       <div className="flex items-center gap-1.5">
         <span className="font-semibold tabular-nums">{v}</span>
         <button
@@ -319,7 +319,7 @@ function CheckinDemo() {
               className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${
                 step >= n
                   ? "bg-[color:var(--brass)] text-white"
-                  : "border border-[color:var(--line)] text-[color:var(--ink)]/50"
+                  : "border border-[color:var(--line)] text-[color:var(--ink)]/65"
               }`}
             >
               {n}
@@ -381,7 +381,7 @@ function CheckinDemo() {
       )}
       {step === 3 && (
         <div className="space-y-3 text-center">
-          <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+          <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
             Portkod
           </div>
           <div className="rounded-xl border border-[color:var(--brass)] bg-[color:var(--bg)] py-4 font-[Fraunces] text-4xl font-semibold tracking-widest text-[color:var(--brass)]">
@@ -445,7 +445,7 @@ function SelfServeDemo() {
         </div>
       )}
       <div className="mt-4 rounded-xl border border-dashed border-[color:var(--line)] bg-[color:var(--bg)] p-4">
-        <div className="mb-2 flex items-center gap-2 text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+        <div className="mb-2 flex items-center gap-2 text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
           <LockIcon locked={phase !== "unlocked"} /> Kod till skåpet
         </div>
         <div
@@ -501,7 +501,7 @@ function BreakfastDemo() {
             ‹
           </button>
           <div className="text-center">
-            <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+            <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
               Torsdag
             </div>
             <div className="font-[Fraunces] font-semibold">13 juli</div>
@@ -542,7 +542,7 @@ function BreakfastDemo() {
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+            <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
               Tält 1
             </div>
             <div className="font-[Fraunces] font-semibold">Sjöbris · 4 frukost</div>
@@ -660,7 +660,7 @@ function CleaningDemo() {
   return (
     <div className="rounded-2xl border border-[color:var(--line)] bg-white p-5 text-sm">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+        <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
           Städning · i dag
         </div>
         <div className="flex gap-1 text-[0.7rem]">
@@ -730,7 +730,7 @@ function CleaningDemo() {
                   }}
                   className="accent-[color:var(--brass)]"
                 />
-                <span className={done[i] ? "line-through text-[color:var(--ink)]/45" : ""}>
+                <span className={done[i] ? "line-through text-[color:var(--ink)]/65" : ""}>
                   {s}
                 </span>
               </label>
@@ -800,7 +800,7 @@ function AdminPane() {
       <div className="grid gap-0 overflow-hidden rounded-2xl border border-[color:var(--line)] bg-white md:grid-cols-[180px_1fr]">
         {/* Sidebar */}
         <aside className="border-b border-[color:var(--line)] bg-[color:var(--bg)] p-3 md:border-b-0 md:border-r">
-          <div className="mb-2 px-2 text-[0.62rem] uppercase tracking-wider text-[color:var(--ink)]/50">
+          <div className="mb-2 px-2 text-[0.62rem] uppercase tracking-wider text-[color:var(--ink)]/65">
             StayBoost · Admin
           </div>
           <nav className="flex flex-wrap gap-1 md:flex-col md:gap-0.5">
@@ -823,12 +823,12 @@ function AdminPane() {
         <div className="p-4 text-sm">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/55">
+              <div className="text-[0.7rem] uppercase tracking-wide text-[color:var(--ink)]/65">
                 Beställningar
               </div>
               <div className="font-[Fraunces] text-lg font-semibold">Idag</div>
             </div>
-            <div className="text-[0.72rem] text-[color:var(--ink)]/55">
+            <div className="text-[0.72rem] text-[color:var(--ink)]/65">
               {newOrder ? "3" : "2"} st · uppdaterat nu
             </div>
           </div>
@@ -949,7 +949,7 @@ function OrderRow({
     <div className="flex items-center justify-between rounded-xl border border-[color:var(--line)] bg-white px-3 py-2 text-[0.78rem]">
       <div>
         <div className="font-semibold">{item}</div>
-        <div className="text-[0.7rem] text-[color:var(--ink)]/55">
+        <div className="text-[0.7rem] text-[color:var(--ink)]/65">
           {tent} · {name}
         </div>
       </div>

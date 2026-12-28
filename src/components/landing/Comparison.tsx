@@ -108,10 +108,10 @@ export function Comparison() {
                     StayBoost
                   </span>
                 </th>
-                <th className="w-[62px] p-2 text-center font-sans text-[11px] font-bold leading-tight text-[color:var(--ink)]/55 sm:w-[110px] sm:p-4 sm:text-[14px]">
+                <th className="w-[62px] p-2 text-center font-sans text-[11px] font-bold leading-tight text-[color:var(--ink)]/65 sm:w-[110px] sm:p-4 sm:text-[14px]">
                   BookSpot
                 </th>
-                <th className="w-[62px] p-2 text-center font-sans text-[11px] font-bold leading-tight text-[color:var(--ink)]/55 sm:w-[110px] sm:p-4 sm:text-[14px]">
+                <th className="w-[62px] p-2 text-center font-sans text-[11px] font-bold leading-tight text-[color:var(--ink)]/65 sm:w-[110px] sm:p-4 sm:text-[14px]">
                   Sirvoy
                 </th>
               </tr>
@@ -138,10 +138,10 @@ export function Comparison() {
                     2 % eller från {bookingMonthly} kr/mån
                   </span>
                 </td>
-                <td className="p-2 text-center text-[color:var(--ink)]/55 sm:p-4">
+                <td className="p-2 text-center text-[color:var(--ink)]/65 sm:p-4">
                   fr. ~1 000 kr/mån*
                 </td>
-                <td className="p-2 text-center text-[color:var(--ink)]/55 sm:p-4">
+                <td className="p-2 text-center text-[color:var(--ink)]/65 sm:p-4">
                   fr. ~150 kr/mån**
                 </td>
               </tr>
@@ -151,7 +151,7 @@ export function Comparison() {
 
         <div className="card-surface mt-6 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
           <div>
-            <p className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-[color:var(--ink)]/45">
+            <p className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-[color:var(--ink)]/65">
               Verkligt exempel från Bergs Slussar Glamping 2026
             </p>
             <p className="mt-2 text-[0.95rem] leading-relaxed text-[color:var(--ink)]/80">
@@ -173,7 +173,7 @@ export function Comparison() {
           </p>
         </div>
 
-        <p className="mt-4 text-center text-[12px] leading-relaxed text-[color:var(--ink)]/50">
+        <p className="mt-4 text-center text-[12px] leading-relaxed text-[color:var(--ink)]/65">
           *BookSpot har pris efter verksamhetens behov. **Sirvoys pris varierar med valda funktioner
           och antal rum. Jämförelsen bygger på publika funktionslistor från juli 2026.
         </p>

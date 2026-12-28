@@ -1,20 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { breadcrumbScript, pageTitle } from "@/lib/seo";
 import { canonicalUrl } from "@/lib/site-url";
+
+const TITLE = "iCal för boenden: synka kalender och testa direktbokning";
+const DESCRIPTION =
+  "Läs vad iCal för över, varför bokningskalendrar kan visa olika och hur du testar direktbokning för ett rum utan att sälja samma nätter på två ställen.";
 
 export const Route = createFileRoute("/produkten/kanaler")({
   head: () => ({
     meta: [
-      { title: "iCal för boenden: synka kalender och testa direktbokning | StayBoost" },
+      { title: pageTitle(TITLE) },
       {
         name: "description",
-        content:
-          "Läs vad iCal för över, varför bokningskalendrar kan visa olika och hur du testar direktbokning för ett rum utan att sälja samma nätter på två ställen.",
+        content: DESCRIPTION,
       },
       // Demon under /produkten är noindex. Den här sidan är en guide och ska synas i Google.
       { name: "robots", content: "index,follow" },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
       { property: "og:url", content: canonicalUrl("/produkten/kanaler") },
+      { name: "twitter:title", content: TITLE },
+      { name: "twitter:description", content: DESCRIPTION },
     ],
     links: [{ rel: "canonical", href: canonicalUrl("/produkten/kanaler") }],
+    scripts: [breadcrumbScript({ name: TITLE, path: "/produkten/kanaler" })],
   }),
   component: ChannelsGuide,
 });

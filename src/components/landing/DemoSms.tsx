@@ -108,7 +108,7 @@ export function DemoSms() {
             );
           })}
         </div>
-        <p className="mt-3 text-[0.8rem] text-[color:var(--ink)]/55">
+        <p className="mt-3 text-[0.8rem] text-[color:var(--ink)]/65">
           {SCENARIOS.find((s) => s.key === scenario)?.hint}
         </p>
 
@@ -182,7 +182,7 @@ export function DemoSms() {
             {error}
           </p>
         )}
-        <p className="mt-3 text-xs text-[color:var(--ink)]/55">
+        <p className="mt-3 text-xs text-[color:var(--ink)]/65">
           Högst fem sms per nummer och dag. Ditt nummer sparas inte för utskick.
         </p>
       </div>

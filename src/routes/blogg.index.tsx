@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import articles from "@/content/editorial/articles.json";
 import { EditorialLayout } from "@/components/EditorialLayout";
+import { breadcrumbScript, pageTitle } from "@/lib/seo";
 import { canonicalUrl } from "@/lib/site-url";
-const title = "Gästinformation för små boenden – guider och mallar | StayBoost";
+const title = pageTitle("Gästinformation för små boenden – guider och mallar");
 const description =
   "Guider och mallar för dig som driver stugor, glamping eller B&B. Förbered ankomstinformation, besvara gästfrågor och förenkla personalens skiftbyten.";
 
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/blogg/")({
       { property: "og:url", content: canonicalUrl("/blogg") },
     ],
     links: [{ rel: "canonical", href: canonicalUrl("/blogg") }],
+    scripts: [breadcrumbScript({ name: "Blogg", path: "/blogg" })],
   }),
   component: Blog,
 });

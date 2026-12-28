@@ -182,7 +182,7 @@ export function LiveDemo() {
           </Link>
         </div>
 
-        <p className="mt-8 text-[0.8125rem] leading-relaxed text-[color:var(--ink)]/55 sm:text-sm">
+        <p className="mt-8 text-[0.8125rem] leading-relaxed text-[color:var(--ink)]/65 sm:text-sm">
           Vyerna kör med exempeldata. I din egen anläggning synkar allt mot dina riktiga bokningar.
         </p>
       </div>
