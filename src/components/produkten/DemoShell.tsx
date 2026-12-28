@@ -166,7 +166,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
       </main>
 
       <footer
-        className={`border-t border-[color:var(--line)] px-4 py-6 text-center text-[13px] text-[color:var(--ink)]/55 ${
+        className={`border-t border-[color:var(--line)] px-4 py-6 text-center text-[13px] text-[color:var(--ink)]/70 ${
           mobileDock
             ? "pb-[max(6.5rem,calc(5.25rem+env(safe-area-inset-bottom,0px)))] lg:pb-6"
             : "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]"

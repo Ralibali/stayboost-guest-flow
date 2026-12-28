@@ -66,7 +66,7 @@ export default function AnalyticsConsent() {
           Med ditt samtycke använder vi Google Analytics 4 för att se hur sidan används. Du kan
           ändra dig under Cookieinställningar.{" "}
           <a className="underline" href="/cookies">
-            Läs mer
+            Läs om cookies
           </a>
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0">

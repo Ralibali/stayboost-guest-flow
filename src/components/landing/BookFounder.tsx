@@ -105,7 +105,7 @@ export function BookFounder() {
                 Planera vad du behöver testa före bytet
               </li>
             </ul>
-            <p className="mt-6 text-[0.85rem] text-[color:var(--ink)]/55">
+            <p className="mt-6 text-[0.85rem] text-[color:var(--ink)]/65">
               Föredrar du att titta själv?{" "}
               <Link
                 to="/produkten"
@@ -177,14 +177,14 @@ export function BookFounder() {
                 >
                   Mejla {CONTACT_EMAIL}
                 </a>
-                <p className="mt-4 text-[0.85rem] text-[color:var(--ink)]/55">
+                <p className="mt-4 text-[0.85rem] text-[color:var(--ink)]/65">
                   Föredrar du att titta själv? Öppna produktdemon och utforska flödet med
                   exempeldata.
                 </p>
               </div>
             )}
             {!BOOKING_URL && !booked && (
-              <p className="mt-3 text-[0.8rem] text-[color:var(--ink)]/55">
+              <p className="mt-3 text-[0.8rem] text-[color:var(--ink)]/65">
                 Samtalet bokas via mejl. Inga externa bokningstjänster laddas på sidan.
               </p>
             )}

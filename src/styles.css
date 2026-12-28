@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./site-fonts.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -102,7 +103,7 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
-  color: color-mix(in oklab, var(--ink) 55%, transparent);
+  color: color-mix(in oklab, var(--ink) 65%, transparent);
 }
 
 @utility btn-primary {

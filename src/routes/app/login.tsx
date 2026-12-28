@@ -346,7 +346,7 @@ function LoginPage() {
               </button>
             </form>
           )}
-          <p className="mt-5 border-t border-[color:var(--line)] pt-4 text-xs leading-relaxed text-[color:var(--ink)]/60">
+          <p className="mt-5 border-t border-[color:var(--line)] pt-4 text-xs leading-relaxed text-[color:var(--ink)]/70">
             Läs hur vi hanterar dina uppgifter i vår{" "}
             <a href="/integritetspolicy" className="underline underline-offset-2">
               integritetspolicy
