@@ -120,7 +120,8 @@ describe("owner signup and login", () => {
         emailRedirectTo: `${window.location.origin}/app/onboarding`,
         data: {
           terms_accepted_at: expect.any(String),
-          terms_version: "2026-12-14",
+          terms_version: "2026-12-28",
+          dpa_version: "2026-12-28",
           property_name: "",
         },
       },

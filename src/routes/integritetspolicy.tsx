@@ -28,7 +28,7 @@ export const Route = createFileRoute("/integritetspolicy")({
 
 function PrivacyPolicy() {
   return (
-    <LegalLayout title="Integritetspolicy" updated="1 oktober 2026">
+    <LegalLayout title="Integritetspolicy" updated="28 december 2026">
       <p>
         Denna integritetspolicy beskriver hur <strong>Aurora Media AB</strong> (”StayBoost”, ”vi”)
         behandlar personuppgifter i tjänsten StayBoost och på webbplatsen <code>stayboost.se</code>.
@@ -162,8 +162,8 @@ function PrivacyPolicy() {
         </li>
       </ul>
       <p>
-        Avtalsunderlag för behandling åt kunder finns på <a href="/dpa">/dpa</a>. Externa tjänster
-        kan medföra behandling utanför EU/EES. Varje sådan överföring kräver ett giltigt stöd och en
+        Avtalet för behandling åt kunder finns på <a href="/dpa">/dpa</a>. Externa tjänster kan
+        medföra behandling utanför EU/EES. Varje sådan överföring kräver ett giltigt stöd och en
         bedömning av skyddet; kontakta oss för aktuella mottagare, avtal och överföringsskydd. Denna
         sida är inte ett intyg om att ett visst leverantörsavtal har ingåtts.
       </p>

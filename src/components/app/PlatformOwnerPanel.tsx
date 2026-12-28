@@ -165,7 +165,7 @@ export function PlatformOwnerPanel() {
             <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">
               <ShieldCheck size={13} /> Plattformsadmin
             </p>
-            <h2 className="mt-2 font-[Fraunces] text-[25px] font-semibold sm:text-[29px]">
+            <h2 className="mt-2 font-[Fraunces] text-[25px] font-semibold !text-white sm:text-[29px]">
               StayBoost · ägarvy
             </h2>
             <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-white/55 sm:text-[12px]">
