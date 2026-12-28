@@ -2,6 +2,7 @@
   {
     "slug": "dubbelbokning-boende-forsta-timmen",
     "title": "Dubbelbokning av ett boende: så tar ni hand om den första timmen",
+    "seoTitle": "Dubbelbokning av ett boende: gör så här första timmen",
     "intro": "Två bekräftelser gäller samma stuga och samma natt. Börja med att stoppa nya bokningar för just den berörda enheten och de berörda datumen. Bekräfta sedan vad varje gäst faktiskt har bokat och utse en person som håller ihop beskeden. Ändra eller avboka inte på måfå. En riktig dubbelbokning kräver en annan åtgärd än en kalender som bara visar samma bokning två gånger. Här får du en arbetsgång för ett mindre boende, med en mall för händelsen och exempel på vad ni kan säga innan en lösning är klar.",
     "sections": [
       {
@@ -271,6 +272,7 @@
   {
     "slug": "aterkommande-gastfragor-forbattra-information",
     "title": "Använd återkommande gästfrågor för att förbättra informationen",
+    "seoTitle": "Använd gästernas frågor för att förbättra informationen",
     "metaDescription": "Samla frågor utan onödiga personuppgifter och välj vilken information som behöver bli tydligare. En manuell rutin för små boenden.",
     "intro": "När samma fråga återkommer kan det bero på att svaret saknas, är otydligt eller finns på en plats gästen inte hittar. Fler standardsvar löser inte alltid problemet. En liten genomgång av frågorna kan hjälpa er välja vilken information som bör ändras först.\n\nDen här guiden beskriver en manuell arbetsrutin för ett mindre boende. Den kräver inte att ni samlar gästernas meddelanden i ett nytt system. Dokumentera själva informationsbehovet och undvik onödiga personuppgifter, bokningsreferenser eller privata detaljer i arbetslistan.",
     "sections": [
@@ -595,6 +597,7 @@
   {
     "slug": "svarsbibliotek-gastfragor",
     "title": "Samla svar på gästfrågor utan att tappa det aktuella beskedet",
+    "seoTitle": "Samla svar på gästfrågor och håll dem aktuella",
     "metaDescription": "Bygg ett litet svarsbibliotek för boendets återkommande gästfrågor. Håll källan, ansvarig person och kontrollbehov nära varje svar innan det används.",
     "intro": "Samma gästfråga kan få olika svar beroende på vem som arbetar. Ett gemensamt svarsbibliotek hjälper ett litet boende att samla bekräftad information och hitta de frågor som behöver redas ut. Börja med några verkliga frågor och gör varje svar lätt att kontrollera.",
     "sections": [

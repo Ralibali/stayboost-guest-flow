@@ -3,6 +3,7 @@ import articles from "@/content/editorial/articles.json";
 import { EditorialLayout } from "@/components/EditorialLayout";
 import { Bokningskollen } from "@/components/Bokningskollen";
 import { EditorialBody } from "@/components/EditorialBody";
+import { breadcrumbScript, pageTitle } from "@/lib/seo";
 import { canonicalUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/blogg/$slug")({
   loader: ({ params }) => {
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/blogg/$slug")({
     article
       ? {
           meta: [
-            { title: `${article.title} | StayBoost` },
+            { title: pageTitle(article.seoTitle ?? article.title) },
             { name: "description", content: article.metaDescription },
             { name: "robots", content: "index,follow" },
             { property: "og:title", content: article.title },
@@ -46,23 +47,10 @@ export const Route = createFileRoute("/blogg/$slug")({
                 publisher: { "@type": "Organization", name: "StayBoost", url: canonicalUrl("/") },
               }).replaceAll("<", "\\u003c"),
             },
-            {
-              type: "application/ld+json",
-              children: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "BreadcrumbList",
-                itemListElement: [
-                  { "@type": "ListItem", position: 1, name: "StayBoost", item: canonicalUrl("/") },
-                  { "@type": "ListItem", position: 2, name: "Blogg", item: canonicalUrl("/blogg") },
-                  {
-                    "@type": "ListItem",
-                    position: 3,
-                    name: article.title,
-                    item: canonicalUrl(`/blogg/${article.slug}`),
-                  },
-                ],
-              }).replaceAll("<", "\\u003c"),
-            },
+            breadcrumbScript(
+              { name: "Blogg", path: "/blogg" },
+              { name: article.title, path: `/blogg/${article.slug}` },
+            ),
           ],
         }
       : { meta: [{ name: "robots", content: "noindex" }] },

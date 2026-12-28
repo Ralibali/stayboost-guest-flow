@@ -1,7 +1,8 @@
+import { breadcrumbScript, pageTitle } from "@/lib/seo";
 import { canonicalUrl } from "@/lib/site-url";
 
 export function bookingGuideHead(path: string, subject: string, description: string) {
-  const title = subject + " | StayBoost";
+  const title = pageTitle(subject);
   const url = canonicalUrl(path);
   return {
     meta: [
@@ -16,5 +17,6 @@ export function bookingGuideHead(path: string, subject: string, description: str
       { name: "twitter:description", content: description },
     ],
     links: [{ rel: "canonical", href: url }],
+    scripts: [breadcrumbScript({ name: subject, path })],
   };
 }
