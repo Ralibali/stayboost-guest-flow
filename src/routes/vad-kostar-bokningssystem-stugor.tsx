@@ -207,7 +207,12 @@ function PriceGuide() {
             </li>
           </ul>
           <p className="mt-5">
-            Vi har inte jämfört support, språk eller rapporter. Prova båda innan du väljer.
+            Vi har inte jämfört support, språk eller rapporter. Prova båda innan du väljer. Har du
+            campingstugor eller några få platser?{" "}
+            <TextLink href="/bokningssystem-camping">
+              Läs vad StayBoost klarar för en liten camping
+            </TextLink>
+            .
           </p>
         </Section>
 
@@ -246,7 +251,11 @@ function PriceGuide() {
         <Section heading="Vanliga frågor">
           <Question question="Finns det gratis bokningssystem för stugor?">
             Ja. Sirvoy Free kostar 0 kronor för en enhet. StayBoost har ingen gratisplan, men du
-            provar gratis i 30 dagar.
+            provar gratis i 30 dagar.{" "}
+            <TextLink href="/gratis-bokningssystem-boende">
+              Se skillnaden mellan gratisplan och provperiod
+            </TextLink>
+            .
           </Question>
           <Question question="Tar systemen provision på bokningen?">
             Nej. Varken StayBoost eller Sirvoy tar provision på bokningar från din egen hemsida.

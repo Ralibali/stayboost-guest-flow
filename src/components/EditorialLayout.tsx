@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BOOKING_GUIDES } from "@/content/booking-guides";
 import { ANALYTICS_CTAS, trackCtaClicked } from "@/lib/analytics";
 
 export function EditorialLayout({ children }: { children: ReactNode }) {
@@ -62,6 +63,26 @@ export function EditorialLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <footer className="border-t border-[color:var(--line)] p-6 text-sm">
+        <nav
+          aria-label="Guider om bokningssystem"
+          className="mx-auto mb-6 max-w-5xl border-b border-[color:var(--line)] pb-6"
+        >
+          <h2 className="mb-3 font-semibold">Guider om bokningssystem</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-3">
+            {BOOKING_GUIDES.map((guide) => (
+              <li key={guide.to}>
+                <a href={guide.to} className="underline">
+                  {guide.label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a href="/vad-kostar-bokningssystem-stugor" className="underline">
+                Vad kostar ett bokningssystem?
+              </a>
+            </li>
+          </ul>
+        </nav>
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5">
           <span>StayBoost · Aurora Media AB</span>
           <nav aria-label="Sidfot" className="flex flex-wrap gap-5">

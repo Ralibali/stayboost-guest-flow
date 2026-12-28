@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlternativTillSirvoyRouteImport } from './routes/alternativ-till-sirvoy'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as BokningssystemCampingRouteImport } from './routes/bokningssystem-camping'
 import { Route as BokningssystemGlampingRouteImport } from './routes/bokningssystem-glamping'
 import { Route as BokningssystemSmaHotellRouteImport } from './routes/bokningssystem-sma-hotell'
 import { Route as BokningssystemStuguthyrningRouteImport } from './routes/bokningssystem-stuguthyrning'
@@ -19,6 +20,7 @@ import { Route as BokningssystemUtanProvisionRouteImport } from './routes/boknin
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DpaRouteImport } from './routes/dpa'
 import { Route as Google810803ca6fbfceadDothtmlRouteImport } from './routes/google810803ca6fbfcead[.]html'
+import { Route as GratisBokningssystemBoendeRouteImport } from './routes/gratis-bokningssystem-boende'
 import { Route as IntegritetspolicyRouteImport } from './routes/integritetspolicy'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProduktenRouteImport } from './routes/produkten'
@@ -76,6 +78,11 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BokningssystemCampingRoute = BokningssystemCampingRouteImport.update({
+  id: '/bokningssystem-camping',
+  path: '/bokningssystem-camping',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BokningssystemGlampingRoute = BokningssystemGlampingRouteImport.update({
   id: '/bokningssystem-glamping',
   path: '/bokningssystem-glamping',
@@ -112,6 +119,12 @@ const Google810803ca6fbfceadDothtmlRoute =
   Google810803ca6fbfceadDothtmlRouteImport.update({
     id: '/google810803ca6fbfcead.html',
     path: '/google810803ca6fbfcead.html',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const GratisBokningssystemBoendeRoute =
+  GratisBokningssystemBoendeRouteImport.update({
+    id: '/gratis-bokningssystem-boende',
+    path: '/gratis-bokningssystem-boende',
     getParentRoute: () => rootRouteImport,
   } as any)
 const IntegritetspolicyRoute = IntegritetspolicyRouteImport.update({
@@ -325,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
   '/app': typeof AppRouteWithChildren
+  '/bokningssystem-camping': typeof BokningssystemCampingRoute
   '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
   '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
   '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
@@ -332,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
+  '/gratis-bokningssystem-boende': typeof GratisBokningssystemBoendeRoute
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
   '/produkten': typeof ProduktenRouteWithChildren
@@ -377,6 +392,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
+  '/bokningssystem-camping': typeof BokningssystemCampingRoute
   '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
   '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
   '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
@@ -384,6 +400,7 @@ export interface FileRoutesByTo {
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
+  '/gratis-bokningssystem-boende': typeof GratisBokningssystemBoendeRoute
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
   '/vad-kostar-bokningssystem-stugor': typeof VadKostarBokningssystemStugorRoute
@@ -430,6 +447,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alternativ-till-sirvoy': typeof AlternativTillSirvoyRoute
   '/app': typeof AppRouteWithChildren
+  '/bokningssystem-camping': typeof BokningssystemCampingRoute
   '/bokningssystem-glamping': typeof BokningssystemGlampingRoute
   '/bokningssystem-sma-hotell': typeof BokningssystemSmaHotellRoute
   '/bokningssystem-stuguthyrning': typeof BokningssystemStuguthyrningRoute
@@ -437,6 +455,7 @@ export interface FileRoutesById {
   '/cookies': typeof CookiesRoute
   '/dpa': typeof DpaRoute
   '/google810803ca6fbfcead.html': typeof Google810803ca6fbfceadDothtmlRoute
+  '/gratis-bokningssystem-boende': typeof GratisBokningssystemBoendeRoute
   '/integritetspolicy': typeof IntegritetspolicyRoute
   '/login': typeof LoginRoute
   '/produkten': typeof ProduktenRouteWithChildren
@@ -485,6 +504,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alternativ-till-sirvoy'
     | '/app'
+    | '/bokningssystem-camping'
     | '/bokningssystem-glamping'
     | '/bokningssystem-sma-hotell'
     | '/bokningssystem-stuguthyrning'
@@ -492,6 +512,7 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
+    | '/gratis-bokningssystem-boende'
     | '/integritetspolicy'
     | '/login'
     | '/produkten'
@@ -537,6 +558,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/alternativ-till-sirvoy'
+    | '/bokningssystem-camping'
     | '/bokningssystem-glamping'
     | '/bokningssystem-sma-hotell'
     | '/bokningssystem-stuguthyrning'
@@ -544,6 +566,7 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
+    | '/gratis-bokningssystem-boende'
     | '/integritetspolicy'
     | '/login'
     | '/vad-kostar-bokningssystem-stugor'
@@ -589,6 +612,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alternativ-till-sirvoy'
     | '/app'
+    | '/bokningssystem-camping'
     | '/bokningssystem-glamping'
     | '/bokningssystem-sma-hotell'
     | '/bokningssystem-stuguthyrning'
@@ -596,6 +620,7 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/dpa'
     | '/google810803ca6fbfcead.html'
+    | '/gratis-bokningssystem-boende'
     | '/integritetspolicy'
     | '/login'
     | '/produkten'
@@ -643,6 +668,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlternativTillSirvoyRoute: typeof AlternativTillSirvoyRoute
   AppRoute: typeof AppRouteWithChildren
+  BokningssystemCampingRoute: typeof BokningssystemCampingRoute
   BokningssystemGlampingRoute: typeof BokningssystemGlampingRoute
   BokningssystemSmaHotellRoute: typeof BokningssystemSmaHotellRoute
   BokningssystemStuguthyrningRoute: typeof BokningssystemStuguthyrningRoute
@@ -650,6 +676,7 @@ export interface RootRouteChildren {
   CookiesRoute: typeof CookiesRoute
   DpaRoute: typeof DpaRoute
   Google810803ca6fbfceadDothtmlRoute: typeof Google810803ca6fbfceadDothtmlRoute
+  GratisBokningssystemBoendeRoute: typeof GratisBokningssystemBoendeRoute
   IntegritetspolicyRoute: typeof IntegritetspolicyRoute
   LoginRoute: typeof LoginRoute
   ProduktenRoute: typeof ProduktenRouteWithChildren
@@ -682,6 +709,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bokningssystem-camping': {
+      id: '/bokningssystem-camping'
+      path: '/bokningssystem-camping'
+      fullPath: '/bokningssystem-camping'
+      preLoaderRoute: typeof BokningssystemCampingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bokningssystem-glamping': {
@@ -731,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/google810803ca6fbfcead.html'
       fullPath: '/google810803ca6fbfcead.html'
       preLoaderRoute: typeof Google810803ca6fbfceadDothtmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gratis-bokningssystem-boende': {
+      id: '/gratis-bokningssystem-boende'
+      path: '/gratis-bokningssystem-boende'
+      fullPath: '/gratis-bokningssystem-boende'
+      preLoaderRoute: typeof GratisBokningssystemBoendeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/integritetspolicy': {
@@ -1109,6 +1150,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlternativTillSirvoyRoute: AlternativTillSirvoyRoute,
   AppRoute: AppRouteWithChildren,
+  BokningssystemCampingRoute: BokningssystemCampingRoute,
   BokningssystemGlampingRoute: BokningssystemGlampingRoute,
   BokningssystemSmaHotellRoute: BokningssystemSmaHotellRoute,
   BokningssystemStuguthyrningRoute: BokningssystemStuguthyrningRoute,
@@ -1116,6 +1158,7 @@ const rootRouteChildren: RootRouteChildren = {
   CookiesRoute: CookiesRoute,
   DpaRoute: DpaRoute,
   Google810803ca6fbfceadDothtmlRoute: Google810803ca6fbfceadDothtmlRoute,
+  GratisBokningssystemBoendeRoute: GratisBokningssystemBoendeRoute,
   IntegritetspolicyRoute: IntegritetspolicyRoute,
   LoginRoute: LoginRoute,
   ProduktenRoute: ProduktenRouteWithChildren,

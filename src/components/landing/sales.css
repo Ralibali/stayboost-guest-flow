@@ -260,6 +260,15 @@
   line-height: 1.06;
   text-wrap: balance;
 }
+.sales-hero h1 > span {
+  display: block;
+  margin-bottom: 0.5em;
+  color: #17432a;
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
 .sales-hero .sales-button, .sales-header .sales-button { border-radius: 13px; }
 .sales-hero .sales-kicker { text-transform: none; font-size: 14px; letter-spacing: 0; }
 .sales-hero .sales-signup-note { font-size: 13px; }
@@ -2057,4 +2066,57 @@
     transition-duration: 0.01ms;
     animation-duration: 0.01ms;
   }
+}
+
+/* Länkar till guiderna, direkt under priserna. */
+.sales-pricing:has(+ .sales-guides) {
+  padding-bottom: 48px;
+}
+
+.sales-guides {
+  padding-bottom: 72px;
+  background: white;
+}
+
+.sales-guides > .sales-container {
+  padding-top: 36px;
+  border-top: 1px solid var(--sales-line);
+}
+
+.sales-guides h2 {
+  margin-bottom: 18px;
+  color: var(--sales-ink);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.sales-guides ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px 36px;
+}
+
+.sales-guides li a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--sales-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #a7aaa2;
+}
+
+.sales-guides li a:hover {
+  text-decoration-color: currentColor;
+}
+
+.sales-guides li p {
+  margin-bottom: 10px;
+  color: var(--sales-muted);
+  font-size: 14px;
+  line-height: 1.55;
 }

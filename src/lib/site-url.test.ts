@@ -100,6 +100,8 @@ describe("public sitemap", () => {
     "https://stayboost.se/bokningssystem-sma-hotell",
     "https://stayboost.se/alternativ-till-sirvoy",
     "https://stayboost.se/bokningssystem-utan-provision",
+    "https://stayboost.se/bokningssystem-camping",
+    "https://stayboost.se/gratis-bokningssystem-boende",
     "https://stayboost.se/produkten/kanaler",
     "https://stayboost.se/cookies",
     "https://stayboost.se/villkor",

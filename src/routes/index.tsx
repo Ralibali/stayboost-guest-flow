@@ -13,6 +13,7 @@ import { ANALYTICS_CTAS, ANALYTICS_SURFACES, trackCtaClicked } from "@/lib/analy
 import { openConsentSettings } from "@/lib/statisticsConsent";
 import { canonicalUrl } from "@/lib/site-url";
 import { getSoftwareApplicationSchema } from "@/lib/seo";
+import { BOOKING_GUIDES } from "@/content/booking-guides";
 import { amountForPlan } from "../../supabase/functions/_shared/saas-stripe";
 import "@/components/landing/sales.css";
 
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
+      { name: "robots", content: "index,follow" },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
@@ -54,6 +56,7 @@ function Index() {
         <ProductShowcase />
         <HowItWorks />
         <Pricing />
+        <GuideLinks />
         <RevenueCalculator />
         <CaseStudy />
         <FAQ />
@@ -168,7 +171,9 @@ function Hero() {
           <p className="sales-kicker">
             <span aria-hidden="true" /> För glamping, stugor och B&B
           </p>
-          <h1>Låt gästerna boka direkt hos dig.</h1>
+          <h1>
+            <span>Bokningssystem för små boenden.</span> Låt gästerna boka direkt hos dig.
+          </h1>
           <p className="sales-hero-description">
             Dela din bokningssida på Instagram eller lägg den på din hemsida. Gästen väljer datum
             och tillval, ser hela priset och betalar direkt.
@@ -385,21 +390,24 @@ function Pricing() {
             Frågor om pris eller byte? <ArrowRight size={15} aria-hidden="true" />
           </a>
         </div>
-        <nav
-          aria-label="Välj bokningssystem efter boende"
-          className="mt-4 flex flex-wrap items-center gap-x-5 text-sm"
-        >
-          <span className="font-medium">Guider för dig som driver</span>
-          <Link className="sales-text-link" to="/bokningssystem-glamping">
-            Glamping
-          </Link>
-          <Link className="sales-text-link" to="/bokningssystem-stuguthyrning">
-            Stuguthyrning
-          </Link>
-          <Link className="sales-text-link" to="/bokningssystem-sma-hotell">
-            Litet hotell
-          </Link>
-        </nav>
+      </div>
+    </section>
+  );
+}
+
+function GuideLinks() {
+  return (
+    <section className="sales-guides" aria-labelledby="guides-heading">
+      <div className="sales-container">
+        <h2 id="guides-heading">Vilket boende driver du?</h2>
+        <ul>
+          {BOOKING_GUIDES.map((guide) => (
+            <li key={guide.to}>
+              <Link to={guide.to}>{guide.label}</Link>
+              <p>{guide.blurb}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
