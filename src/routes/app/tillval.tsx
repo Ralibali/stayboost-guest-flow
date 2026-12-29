@@ -11,6 +11,7 @@ import {
   type AddonTranslations,
   type VatRate,
 } from "../../../supabase/functions/_shared/addon-content";
+import { IMAGE_UPLOAD_ACCEPT, imageUploadExtension } from "@/lib/image-uploads";
 import { addonUnitIds, selectedAddonUnitIds, type AddonUnitScope } from "@/lib/addon-unit-scope";
 
 export const Route = createFileRoute("/app/tillval")({
@@ -88,17 +89,13 @@ function AddonsPage() {
   const uploadImage = async (file: File) => {
     if (!supabase || !property) return;
     setActionError(null);
-    if (!file.type.startsWith("image/")) {
-      setActionError("Välj en bildfil.");
-      return;
-    }
-    if (file.size > 6 * 1024 * 1024) {
-      setActionError("Bilden får vara högst 6 MB.");
+    const ext = imageUploadExtension(file);
+    if (!ext) {
+      setActionError("Välj JPG, PNG, WebP eller AVIF. Bilden får vara högst 6 MB.");
       return;
     }
 
     setUploading(true);
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
     const path = `${property.id}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage
       .from("addon-images")
@@ -503,7 +500,7 @@ function AddonsPage() {
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  accept={IMAGE_UPLOAD_ACCEPT}
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];

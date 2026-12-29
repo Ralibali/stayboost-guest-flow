@@ -7,3 +7,11 @@ dist
 *.log
 .prettierrc
 .prettierignore
+# Local secrets never enter the build context or an image layer.
+# Pass public VITE_* values as build args (see Dockerfile).
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
