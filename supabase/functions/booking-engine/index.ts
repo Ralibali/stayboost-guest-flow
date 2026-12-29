@@ -22,6 +22,7 @@ import { appBaseUrl } from "../_shared/app-url.ts";
 import { normalizeGuestPhone } from "../_shared/guest-contact.ts";
 import { protectionDeadline, stockholmDay } from "../_shared/guest-stay.ts";
 import { collectPages } from "../_shared/pagination.ts";
+import { guestAgreementLinks, termsHaveChanged } from "../_shared/guest-agreement.ts";
 import { sanitizedHttpsUrl } from "../_shared/public-links.ts";
 import { icalUnitFresh, type IcalFreshnessSource } from "../_shared/ical-freshness.ts";
 import { channelInventoryFresh } from "../_shared/channel-freshness.ts";
@@ -466,6 +467,14 @@ Deno.serve(async (req) => {
     if (!property) return json({ error: "not_found" }, 404);
     if (!property.booking_enabled || (await billingPaused(property.id)))
       return json({ error: "booking_paused" }, 409);
+    const { termsUrl: guestTermsUrl } = guestAgreementLinks(
+      slug,
+      language,
+      property.booking_terms_url,
+      Deno.env.get("GOGLAMPING_PROPERTY_SLUG"),
+    );
+    if (termsHaveChanged(body.displayedTermsUrl, guestTermsUrl))
+      return json({ error: "terms_changed" }, 409);
     const { data: unmapped, error: channelError } = await admin
       .from("channel_booking_revisions")
       .select("revision_id")
@@ -711,10 +720,8 @@ Deno.serve(async (req) => {
           language,
           terms: {
             accepted: true,
-            url:
-              slug === "anlaggning-c96440" && (language === "en" || language === "de")
-                ? `https://goglampingsweden.se/${language}/bokningsvillkor`
-                : sanitizedHttpsUrl(property.booking_terms_url),
+            url: guestTermsUrl,
+            destinationVerified: body.displayedTermsUrl !== undefined,
             acceptedAt: new Date().toISOString(),
           },
           cancellationPolicy,
