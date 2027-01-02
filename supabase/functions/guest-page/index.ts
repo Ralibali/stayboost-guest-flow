@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { guestAccessAllowed, guestAddon, stayPhase, stockholmDay } from "../_shared/guest-stay.ts";
 import { pendingCheckoutAllowed, resumeCheckout } from "../_shared/guest-checkout.ts";
-import { normalizeStripeSecret, stripeConfigForProperty } from "../_shared/stripe-config.ts";
+import { stripeConfigForProperty } from "../_shared/stripe-config.ts";
 import { projectPropertyGuestInfo } from "../_shared/property-guest-info.ts";
 import { buildReceipt } from "../_shared/receipt.ts";
 import { cancellationQuote } from "../_shared/cancellation.ts";
@@ -108,21 +108,21 @@ Deno.serve(async (req) => {
   if (error) return json({ error: "server_error" }, 500);
   if (!data) return json({ error: "not_found" }, 404);
   // The place's own Stripe account the checkout was made on, if any. Read on
-  // its own, so a database without Stripe Connect works as before.
+  // its own; a failed account lookup must not be interpreted as the platform.
   if (action !== "view" && data.payment_method === "stripe") {
-    const { data: paidOn } = await admin
+    const { data: paidOn, error: accountError } = await admin
       .from("bookings")
       .select("stripe_account_id")
       .eq("id", data.id)
       .maybeSingle();
+    if (accountError || !paidOn) return json({ error: "stripe_account_unavailable" }, 503);
     data.stripe_account_id = paidOn?.stripe_account_id ?? null;
   }
   if (action === "resume_payment") {
     try {
-      const checkoutUrl = await resumeCheckout(
-        data,
-        normalizeStripeSecret(env("STRIPE_SECRET_KEY")),
-      );
+      const config = stripeConfigForProperty(data.property_id, env, data.stripe_account_id);
+      if (!config) return json({ error: "checkout_unavailable" }, 503);
+      const checkoutUrl = await resumeCheckout(data, config.secretKey);
       return checkoutUrl ? json({ checkoutUrl }) : json({ error: "checkout_not_pending" }, 409);
     } catch {
       return json({ error: "checkout_unavailable" }, 503);

@@ -67,7 +67,11 @@ function SettingsPage() {
   const loadedProperty = form?.id;
   useEffect(() => {
     if (!loadedProperty) return;
-    const jump = () => goToSection(window.location.hash.slice(1));
+    const jump = () => {
+      const stripe = new URLSearchParams(window.location.search).get("stripe");
+      const fromStripe = stripe === "return" || stripe === "refresh";
+      goToSection(window.location.hash.slice(1) || (fromStripe ? "betalning" : ""));
+    };
     const frame = window.requestAnimationFrame(jump);
     window.addEventListener("hashchange", jump);
     return () => {

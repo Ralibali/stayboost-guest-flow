@@ -97,9 +97,11 @@ export async function retrieveConnectedAccount(
   accountId: string,
 ): Promise<ConnectAccountState> {
   if (!CONNECTED_ACCOUNT_ID.test(accountId)) throw new Error("invalid_stripe_account");
-  return accountState(
+  const state = accountState(
     await stripeCall<StripeAccount>({ secretKey, path: `/v1/accounts/${accountId}` }),
   );
+  if (state.stripeAccountId !== accountId) throw new Error("stripe_account_mismatch");
+  return state;
 }
 
 /** A one-time link to Stripe's own onboarding. Never send it outside the app. */
@@ -128,7 +130,7 @@ export async function createOnboardingLink(params: {
   } catch {
     throw new Error("Stripe-svar saknade länk");
   }
-  if (url.protocol !== "https:" || !url.hostname.endsWith(".stripe.com"))
+  if (url.origin !== "https://connect.stripe.com" || url.username || url.password)
     throw new Error("Stripe-svar saknade länk");
   return url.href;
 }

@@ -25,7 +25,7 @@ export const Route = createFileRoute("/villkor")({
 
 function Terms() {
   return (
-    <LegalLayout title="Användarvillkor" updated="14 december 2026">
+    <LegalLayout title="Användarvillkor" updated="28 december 2026">
       <p>
         Dessa villkor gäller när <strong>Aurora Media AB</strong> (”StayBoost”) tillhandahåller
         tjänsten StayBoost till dig som kund. Genom att skapa konto eller använda tjänsten godkänner
@@ -100,10 +100,9 @@ function Terms() {
       <h2>7. Data och äganderätt</h2>
       <p>
         Du äger dina kunduppgifter och det innehåll du lägger in. Vi behandlar dessa som
-        personuppgiftsbiträde enligt ett separat avtal. Läs{" "}
-        <a href="/dpa">underlaget för biträdesavtalet</a> och kontakta oss innan du lägger in
-        gästuppgifter. Vid avtalets slut kan du exportera din data i 30 dagar. Läs om lagring och
-        radering i <a href="/integritetspolicy">integritetspolicyn</a>.
+        personuppgiftsbiträde enligt <a href="/dpa">personuppgiftsbiträdesavtalet</a>, som du
+        godkänner när du skapar kontot. Vid avtalets slut kan du exportera din data i 30 dagar. Läs
+        om lagring och radering i <a href="/integritetspolicy">integritetspolicyn</a>.
       </p>
 
       <h2>8. Immateriella rättigheter</h2>

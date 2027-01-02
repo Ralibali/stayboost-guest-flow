@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
       .from("stripe_accounts")
       .select("property_id")
       .eq("stripe_account_id", account)
+      .eq("livemode", config.livemode)
       .maybeSingle();
     if (knownError) return json({ error: "account_state_unavailable" }, 503);
     if (!known) return json({ ok: true, ignored: "unknown_account" });
@@ -88,7 +89,8 @@ Deno.serve(async (req) => {
     const { error: updateError } = await admin
       .from("stripe_accounts")
       .update({ ...patch, updated_at: new Date().toISOString() })
-      .eq("stripe_account_id", account);
+      .eq("stripe_account_id", account)
+      .eq("livemode", config.livemode);
     if (updateError) return json({ error: "account_state_unavailable" }, 503);
     return json({ ok: true, account: "updated" });
   }

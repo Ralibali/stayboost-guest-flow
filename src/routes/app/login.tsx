@@ -12,7 +12,7 @@ type LoginSearch = {
 };
 
 /** Bump when the terms or the DPA change in substance; stored with each new account. */
-const TERMS_VERSION = "2026-12-14";
+const TERMS_VERSION = "2026-12-28";
 
 export const Route = createFileRoute("/app/login")({
   component: LoginPage,
@@ -84,7 +84,7 @@ function LoginPage() {
       return;
     }
     if (mode === "up" && !acceptedTerms) {
-      setError("Godkänn villkoren och bekräfta att du har läst avtalsunderlaget.");
+      setError("Godkänn villkoren och personuppgiftsbiträdesavtalet.");
       return;
     }
     submitting.current = true;
@@ -106,6 +106,7 @@ function LoginPage() {
             data: {
               terms_accepted_at: new Date().toISOString(),
               terms_version: TERMS_VERSION,
+              dpa_version: TERMS_VERSION,
               property_name: propertyName.trim().slice(0, 120),
             },
           },
@@ -304,17 +305,16 @@ function LoginPage() {
                       >
                         villkoren
                       </a>{" "}
-                      och har läst{" "}
+                      och{" "}
                       <a
                         href="/dpa"
                         target="_blank"
                         rel="noreferrer"
                         className="underline underline-offset-2"
                       >
-                        underlaget till personuppgiftsbiträdesavtal
+                        personuppgiftsbiträdesavtalet
                       </a>{" "}
-                      för min anläggning. Biträdesavtalet tecknas separat innan gästuppgifter
-                      behandlas.
+                      och får ingå dem för min anläggning.
                     </span>
                   </label>
                 )}

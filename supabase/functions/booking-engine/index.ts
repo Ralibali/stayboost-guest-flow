@@ -22,6 +22,7 @@ import { appBaseUrl } from "../_shared/app-url.ts";
 import { normalizeGuestPhone } from "../_shared/guest-contact.ts";
 import { protectionDeadline, stockholmDay } from "../_shared/guest-stay.ts";
 import { collectPages } from "../_shared/pagination.ts";
+import { guestAgreementLinks, termsHaveChanged } from "../_shared/guest-agreement.ts";
 import { sanitizedHttpsUrl } from "../_shared/public-links.ts";
 import { icalUnitFresh, type IcalFreshnessSource } from "../_shared/ical-freshness.ts";
 import { channelInventoryFresh } from "../_shared/channel-freshness.ts";
@@ -112,9 +113,8 @@ Deno.serve(async (req) => {
       return false;
     }
   };
-  // A place that has connected its own Stripe account (Stripe Connect) is paid
-  // straight into it. Otherwise only the one place set up with StayBoost's own
-  // account takes cards. Read on its own, so a database without Connect works.
+  // The legacy merchant is eligible only when no Connect mapping exists.
+  // An unavailable, disabled or wrong-mode mapping must never redirect funds.
   const guestStripe = async (propertyId: string) => {
     const env = (name: string) => Deno.env.get(name);
     try {
@@ -123,14 +123,14 @@ Deno.serve(async (req) => {
         .select("stripe_account_id, livemode, charges_enabled")
         .eq("property_id", propertyId)
         .maybeSingle();
-      if (!error && data?.charges_enabled) {
-        const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
-        if (connected && connected.livemode === data.livemode) return connected;
-      }
+      if (error) return null;
+      if (!data) return stripeConfigForProperty(propertyId, env);
+      if (!data.charges_enabled) return null;
+      const connected = stripeConfigForProperty(propertyId, env, data.stripe_account_id);
+      return connected?.stripeAccount && connected.livemode === data.livemode ? connected : null;
     } catch {
-      /* StayBoost's own account below. */
+      return null;
     }
-    return stripeConfigForProperty(propertyId, env);
   };
   const loadIcalSources = (propertyId: string) =>
     collectPages<IcalFreshnessSource>((from, to) =>
@@ -466,6 +466,14 @@ Deno.serve(async (req) => {
     if (!property) return json({ error: "not_found" }, 404);
     if (!property.booking_enabled || (await billingPaused(property.id)))
       return json({ error: "booking_paused" }, 409);
+    const { termsUrl: guestTermsUrl } = guestAgreementLinks(
+      slug,
+      language,
+      property.booking_terms_url,
+      Deno.env.get("GOGLAMPING_PROPERTY_SLUG"),
+    );
+    if (termsHaveChanged(body.displayedTermsUrl, guestTermsUrl))
+      return json({ error: "terms_changed" }, 409);
     const { data: unmapped, error: channelError } = await admin
       .from("channel_booking_revisions")
       .select("revision_id")
@@ -711,10 +719,8 @@ Deno.serve(async (req) => {
           language,
           terms: {
             accepted: true,
-            url:
-              slug === "anlaggning-c96440" && (language === "en" || language === "de")
-                ? `https://goglampingsweden.se/${language}/bokningsvillkor`
-                : sanitizedHttpsUrl(property.booking_terms_url),
+            url: guestTermsUrl,
+            destinationVerified: body.displayedTermsUrl !== undefined,
             acceptedAt: new Date().toISOString(),
           },
           cancellationPolicy,

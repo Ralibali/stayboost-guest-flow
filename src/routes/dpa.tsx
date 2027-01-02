@@ -24,131 +24,147 @@ export const Route = createFileRoute("/dpa")({
 
 function DPA() {
   return (
-    <LegalLayout title="Personuppgiftsbiträdesavtal (DPA)" updated="1 oktober 2026">
+    <LegalLayout title="Personuppgiftsbiträdesavtal (DPA)" updated="28 december 2026">
       <p>
-        Detta underlag för biträdesavtal (”DPA”) avser kunden (”Personuppgiftsansvarig”) och{" "}
-        <strong>Aurora Media AB</strong> (”Personuppgiftsbiträde”) och behandling av personuppgifter
-        för kundens räkning enligt art. 28 GDPR. Underlaget kompletterar
-        <a href="/villkor"> användarvillkoren</a>.
+        Avtalet gäller mellan kunden som driver anläggningen (”Personuppgiftsansvarig”) och{" "}
+        <strong>Aurora Media AB</strong>, org.nr 559272-0220 (”Personuppgiftsbiträde”, ”vi”). Det
+        reglerar hur vi behandlar personuppgifter för kundens räkning enligt art. 28 GDPR och är en
+        del av <a href="/villkor">användarvillkoren</a>.
+      </p>
+      <p>
+        Kunden ingår avtalet genom att godkänna det när kontot skapas. Den som godkänner intygar att
+        hen får ingå avtal för anläggningen. Vi sparar tidpunkten och vilken version kunden
+        godkände. Säger villkoren och det här avtalet olika saker om personuppgifter gäller det här
+        avtalet.
       </p>
 
+      <h2>1. Ändamål, art och varaktighet</h2>
       <p>
-        Detta är ett avtalsunderlag. Att läsa sidan innebär inte att parterna har ingått eller
-        accepterat ett avtal. Kundens behandling, godkända underbiträden, överföringsskydd och
-        säkerhetsåtgärder behöver dokumenteras i det avtal som faktiskt ingås. Kraven nedan är
-        avtalskrav, inte en verifiering av att varje organisatorisk åtgärd redan är genomförd.
-      </p>
-
-      <h2>1. Föremål och varaktighet</h2>
-      <p>
-        StayBoost behandlar personuppgifter i syfte att leverera tjänsten under abonnemangets tid
-        och i 30 dagar därefter för export eller radering.
+        Vi samlar in, lagrar, visar, skickar och raderar uppgifter för att kunden ska kunna ta emot
+        bokningar och betalningar, kommunicera med gäster, sälja tillval och planera arbetet på
+        anläggningen. Behandlingen pågår under avtalstiden och tills uppgifterna har återlämnats
+        eller raderats enligt punkt 9.
       </p>
 
       <h2>2. Kategorier av registrerade och uppgifter</h2>
       <ul>
         <li>
-          <strong>Registrerade:</strong> gäster hos kunden, kundens personal, kontaktpersoner.
+          <strong>Registrerade:</strong> kundens gäster, personal och kontaktpersoner samt besökare
+          som skriver i kundens chatt.
         </li>
         <li>
-          <strong>Uppgifter:</strong> namn, e-post, telefonnummer, bokningsdata, meddelanden,
-          tillvalsköp, incheckningstider. Vi behandlar normalt inga känsliga personuppgifter (art.
-          9); kunden ska undvika att lägga in sådana.
+          <strong>Uppgifter:</strong> namn, e-post, telefonnummer, postadress, antal gäster,
+          vistelsedatum, meddelanden, svar på kundens egna frågor, tillval, incheckning och
+          betalningsstatus. Stripe hanterar kortuppgifterna; vi lagrar dem inte.
+        </li>
+        <li>
+          Tjänsten är inte avsedd för känsliga personuppgifter (art. 9) eller personnummer. Kunden
+          ska inte fråga efter sådana uppgifter.
         </li>
       </ul>
 
       <h2>3. Instruktioner</h2>
       <p>
-        StayBoost behandlar uppgifter enbart enligt dokumenterade instruktioner från kunden.
-        Villkoren, konfiguration i tjänsten och skriftliga tilläggsinstruktioner utgör
-        instruktioner. Vid krav enligt EU-rätt eller svensk lag informerar vi kunden innan
-        behandling, såvida inte lag förbjuder det.
+        Vi behandlar uppgifterna bara enligt kundens dokumenterade instruktioner. Det här avtalet,
+        villkoren, kundens inställningar i tjänsten och skriftliga tillägg är kundens instruktioner.
+        Kräver EU-rätt eller svensk lag en annan behandling informerar vi kunden först, om lagen
+        tillåter det. Vi säger till direkt om vi anser att en instruktion strider mot
+        dataskyddsreglerna.
       </p>
 
       <h2>4. Sekretess</h2>
       <p>
-        Personal med tillgång till personuppgifter är bundna av sekretess eller lagstadgad
-        tystnadsplikt.
+        Bara den som behöver uppgifterna i sitt arbete får tillgång till dem. Alla med tillgång ska
+        omfattas av sekretessavtal eller lagstadgad tystnadsplikt.
       </p>
 
-      <h2>5. Säkerhetsåtgärder att dokumentera (art. 32)</h2>
+      <h2>5. Säkerhet (art. 32)</h2>
+      <p>Vi vidtar de åtgärder som art. 32 GDPR kräver. Det innebär bland annat att vi</p>
       <ul>
-        <li>TLS-kryptering i transit; kryptering i vila för databaser.</li>
-        <li>Rollbaserad åtkomst, MFA för administratörer.</li>
-        <li>Loggning, övervakning och regelbunden granskning.</li>
-        <li>Kontinuerlig backup och testad återställning.</li>
-        <li>Incidenthantering och rutin för anmälan enligt art. 33 GDPR inom 72 timmar.</li>
+        <li>krypterar trafiken till och från tjänsten med TLS,</li>
+        <li>styr åtkomsten i databasen så att varje kund bara når sin egen anläggning,</li>
+        <li>övervakar schemalagda jobb och larmar om fel,</li>
+        <li>ska kunna återställa uppgifterna inom rimlig tid efter ett tekniskt fel,</li>
+        <li>testar och ser över skyddet regelbundet.</li>
       </ul>
 
-      <h2>6. Underbiträden</h2>
+      <h2>6. Personuppgiftsincidenter</h2>
       <p>
-        Följande tjänster kan ingå i behandlingen. Den aktuella konfigurationen och kundens
-        godkännande ska dokumenteras i avtalet:
+        Vi underrättar kunden utan onödigt dröjsmål när vi har fått vetskap om en
+        personuppgiftsincident. Vi beskriver vad som har hänt, vilka uppgifter det gäller, troliga
+        följder och vad vi gör. Kunden bedömer om incidenten ska anmälas till
+        Integritetsskyddsmyndigheten.
+      </p>
+
+      <h2>7. Underbiträden</h2>
+      <p>
+        Kunden godkänner att vi anlitar underbiträdena nedan. Vi ska binda varje underbiträde till
+        samma skyldigheter i fråga om dataskydd som i det här avtalet och ansvarar för deras arbete
+        som för vårt eget.
       </p>
       <ul>
         <li>
-          <strong>Supabase</strong> — databas, autentisering och lagring. Den anslutna databasens
-          projektregion är Frankfurt; övrig leverantörsbehandling behöver bedömas separat.
+          <strong>Supabase</strong> — databas, inloggning och fillagring. Databasen ligger i
+          Frankfurt.
         </li>
         <li>
-          <strong>Cloudflare, Inc.</strong> — hosting och globalt edge-nätverk.
+          <strong>Cloudflare, Inc.</strong> — drift av webbplatsen och nätverk.
         </li>
         <li>
-          <strong>Resend eller Brevo (Sendinblue SAS)</strong> — e-postutskick, enligt det aktuella
-          flödet.
+          <strong>Resend och Brevo (Sendinblue SAS)</strong> — e-post till gäster och kunder.
         </li>
         <li>
-          <strong>46elks AB</strong> — SMS-leverans.
+          <strong>46elks AB</strong> — sms, när kunden använder det.
         </li>
         <li>
-          <strong>Stripe</strong> — betalningsbehandling.
-        </li>
-        <li>
-          <strong>Lovable AI och dess modellleverantör</strong> — AI-funktioner när de används;
-          tillåtna uppgifter och ändamål ska dokumenteras.
+          <strong>Lovable och dess modelleverantörer</strong> — förslag på svar till gäster, när
+          kunden använder AI-funktionen.
         </li>
       </ul>
       <p>
-        Vi meddelar minst 30 dagar innan nya eller utbytta underbiträden tas i drift. Kunden kan
-        invända och, om invändningen inte kan lösas, säga upp avtalet.
+        Stripe behandlar betalningar enligt sitt eget avtal med den som tar emot betalningen. Vi
+        meddelar kunden minst 30 dagar innan vi anlitar ett nytt underbiträde eller byter ut ett.
+        Kunden kan invända. Kan vi inte lösa invändningen får kunden säga upp avtalet utan kostnad
+        från den dag ändringen börjar gälla.
       </p>
 
-      <h2>7. Överföring till tredje land</h2>
+      <h2>8. Överföring utanför EU/EES och stöd till kunden</h2>
       <p>
-        Överföring till tredje land kräver dokumenterat giltigt stöd, exempelvis ett tillämpligt
-        beslut om adekvat skyddsnivå eller korrekt ingångna standardavtalsklausuler, och vid behov
-        kompletterande skyddsåtgärder. Leverantör, mottagare, stöd och bedömning ska verifieras för
-        den aktuella behandlingen innan överföringen sker.
+        Vi för bara över uppgifter till land utanför EU/EES när det finns stöd i kapitel V GDPR,
+        till exempel ett beslut om adekvat skyddsnivå eller EU-kommissionens
+        standardavtalsklausuler. Kunden kan begära besked om vilket stöd som gäller.
       </p>
-
-      <h2>8. Bistånd till kunden</h2>
       <p>
-        Vi bistår kunden med lämpliga tekniska och organisatoriska åtgärder för att uppfylla
-        skyldigheter gentemot registrerade (art. 12–22), säkerhet (art. 32), incidenthantering (art.
-        33–34) samt konsekvensbedömningar (art. 35–36).
+        Vi hjälper kunden att svara när registrerade använder sina rättigheter (art. 12–22) och att
+        uppfylla kraven i art. 32–36. Får vi en begäran från en gäst skickar vi den vidare till
+        kunden.
       </p>
 
       <h2>9. Radering och återlämnande</h2>
       <p>
-        Efter avtalets upphörande raderas eller återlämnas personuppgifter enligt kundens val,
-        senast 30 dagar efter avtalets slut, om inte EU-rätt eller svensk lag kräver fortsatt
-        lagring.
+        När avtalet upphör återlämnar eller raderar vi uppgifterna, enligt kundens val, inom 30
+        dagar. Vi behåller bara det som EU-rätt eller svensk lag kräver. Kopior i säkerhetskopior
+        raderas när lagringstiden för dem går ut och används inte till annat.
       </p>
 
-      <h2>10. Revision</h2>
+      <h2>10. Granskning</h2>
       <p>
-        Kunden har rätt till revision högst en gång per 12 månader. Vi kan uppfylla kravet genom
-        aktuell tredjepartsrapport (t.ex. underleverantörers ISO 27001/SOC 2). Extra revisioner
-        bekostas av kunden.
+        Vi ger kunden den information som behövs för att visa att art. 28 GDPR följs. Kunden, eller
+        en granskare som kunden utser, får granska behandlingen en gång per år och dessutom efter en
+        incident eller när en myndighet kräver det. Kunden meddelar oss i god tid och står för sina
+        egna kostnader.
       </p>
 
       <h2>11. Ansvar</h2>
-      <p>Ansvarsbegränsningen i användarvillkoren gäller även för denna DPA.</p>
+      <p>
+        Ansvarsbegränsningen i användarvillkoren gäller även mellan parterna i det här avtalet. Den
+        begränsar inte registrerades rätt till ersättning enligt art. 82 GDPR.
+      </p>
 
       <h2>12. Ändringar</h2>
       <p>
-        Vid ändringar i tillämplig dataskyddslag har parterna rätt att begära omförhandling av detta
-        DPA.
+        Vi meddelar kunden väsentliga ändringar minst 30 dagar i förväg via e-post. Kunden får säga
+        upp avtalet om den inte godtar ändringen.
       </p>
 
       <h2>13. Kontakt</h2>
