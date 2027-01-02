@@ -6,9 +6,12 @@ import { flowStrings } from "@/lib/booking-flow-i18n";
 import type { EngineAddon } from "@/lib/booking-offer";
 import { BOOKING_COLORS as C, formatKr } from "@/lib/booking-theme";
 import { addonVatLabel } from "../../../supabase/functions/_shared/addon-content";
+import { GuestAssistant } from "./GuestAssistant";
+import { extraDisplayTotal, type AssistantStay } from "@/lib/guest-assistant";
 
 /** The extras that can be added to the chosen stay, with the price of each choice. */
 export function ExtrasList({
+  stay,
   addons,
   quantities,
   nights,
@@ -16,6 +19,7 @@ export function ExtrasList({
   locale,
   onChange,
 }: {
+  stay?: AssistantStay;
   addons: EngineAddon[];
   quantities: Record<string, number>;
   nights: number;
@@ -48,14 +52,27 @@ export function ExtrasList({
     };
   return (
     <div className="sb-extra-list divide-y" style={{ borderColor: C.line }}>
+      {lang === "sv" && stay && (
+        <GuestAssistant
+          key={stay.scope}
+          stay={stay}
+          addons={addons}
+          quantities={quantities}
+          nights={nights}
+          locale={locale}
+          showExtra={(id) => {
+            const button = addButtons.current.get(id) ?? decreaseButtons.current.get(id);
+            button?.focus();
+          }}
+        />
+      )}
       {addons.map((addon) => {
         const quantity = quantities[addon.id] ?? 0;
         const max = addon.maxQuantity ?? 20;
         const perNight = addon.priceType === "per_night";
         // Show the whole-stay cost before the guest adds an extra, then the
         // cost of the selected quantity. Never present a nightly rate as a total.
-        const shownQuantity = Math.max(1, quantity);
-        const lineTotal = addon.price * shownQuantity * (perNight ? nights : 1);
+        const lineTotal = extraDisplayTotal(addon, quantity, nights);
         return (
           <div
             key={addon.id}

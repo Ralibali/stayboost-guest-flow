@@ -1392,6 +1392,14 @@ function PublicBookingPage() {
     );
 
   const propertySite = GLAMPING_ORIGIN + (lang === "en" || lang === "de" ? "/" + lang : "");
+  const assistantStay =
+    data.property.slug === slug && unit && quote && checkin && checkout
+      ? {
+          scope: JSON.stringify([slug, unit.id, checkin, checkout, party]),
+          checkin: bookedCheckinTime ?? data.property.checkinTime,
+          checkout: data.property.checkoutTime,
+        }
+      : undefined;
   const termsUrl = glampingProperty
     ? propertySite + "/bokningsvillkor"
     : (sanitizedHttpsUrl(data.property.bookingTermsUrl) ?? undefined);
@@ -1729,6 +1737,7 @@ function PublicBookingPage() {
                   {t.addonsTitle}
                 </p>
                 <ExtrasList
+                  stay={assistantStay}
                   addons={availableAddons}
                   quantities={addonQty}
                   nights={nights}
@@ -1830,6 +1839,7 @@ function PublicBookingPage() {
                       >
                         <h3 className="mb-3 text-sm font-bold">{f.stepExtras}</h3>
                         <ExtrasList
+                          stay={assistantStay}
                           addons={checkoutExtras}
                           quantities={addonQty}
                           nights={nights}
