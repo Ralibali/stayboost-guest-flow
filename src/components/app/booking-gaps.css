@@ -420,7 +420,37 @@
   opacity: 0.5;
   cursor: wait;
 }
-.sb-booking-gaps :is(button, input, textarea, a):focus-visible {
+.sb-booking-gaps .event-dates summary {
+  cursor: pointer;
+  list-style: disclosure-closed inside;
+}
+.sb-booking-gaps .event-dates[open] summary {
+  list-style: disclosure-open inside;
+  margin-bottom: 16px;
+}
+.sb-booking-gaps .event-dates .panel-desc a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--green-ink);
+}
+.sb-booking-gaps .event-when {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+.sb-booking-gaps .event-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+.sb-booking-gaps .event-actions button:disabled {
+  cursor: not-allowed;
+}
+.sb-booking-gaps .event-dates .summary-note {
+  margin: 0;
+}
+.sb-booking-gaps :is(button, input, textarea, a, summary, select):focus-visible {
   outline: 2px solid #17432a;
   outline-offset: 3px;
 }

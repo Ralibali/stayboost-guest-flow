@@ -6,6 +6,7 @@ import { formatKr } from "@/lib/booking-theme";
 import { copyToClipboard } from "@/lib/clipboard";
 import { SUPABASE_URL } from "@/lib/supabase-config";
 import { stockholmDay } from "../../../supabase/functions/_shared/guest-stay";
+import { EventDates } from "./EventDates";
 import "./booking-gaps.css";
 
 const stayKey = (stay: BookingGap) =>
@@ -115,6 +116,15 @@ export function BookingGaps({ slug }: { slug: string }) {
       </div>
       <div className="workspace">
         <div>
+          <EventDates
+            today={today}
+            through={data?.property.availableThrough}
+            onChoose={(start, end) => {
+              setFrom(start);
+              setTo(end);
+              reset();
+            }}
+          />
           <div className="panel-card">
             <div className="panel-head">
               <h3 className="panel-title">Välj period och antal vuxna</h3>

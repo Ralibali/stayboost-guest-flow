@@ -113,3 +113,61 @@ it("discards a late response from another property", async () => {
     await act(async () => root.unmount());
   }
 });
+
+it("lets hosts select an event without inventing inventory or keeping a previous share link", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-05-01T10:00:00Z"));
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const el = document.createElement("div");
+  const root = createRoot(el);
+  const inventory = {
+    ...data,
+    property: { ...data.property, availableThrough: "2027-09-10" },
+    units: [
+      {
+        ...data.units[0],
+        booked: [
+          { from: "2027-05-02", to: "2027-05-04" },
+          { from: "2027-05-06", to: "2027-05-08" },
+        ],
+      },
+    ],
+  };
+  vi.mocked(fetchBookingOffer).mockClear().mockResolvedValue(inventory);
+  try {
+    await act(async () => root.render(<BookingGaps slug="viken" />));
+    await act(async () => el.querySelector<HTMLButtonElement>(".gap-card")!.click());
+    expect(el.querySelector("textarea")).not.toBeNull();
+    const select = el.querySelector<HTMLSelectElement>("select")!;
+    expect(select).not.toBeNull();
+    expect(select.options.length).toBe(3);
+    await act(async () => {
+      select.value = "ungdoms-sm";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const check = () =>
+      [...el.querySelectorAll("button")].find((b) => b.textContent === "Använd datumen")!;
+    await act(async () => check().click());
+    expect(
+      [...el.querySelectorAll("input[type=date]")].map((e) => (e as HTMLInputElement).value),
+    ).toEqual(["2027-08-05", "2027-08-09"]);
+    expect(el.querySelector("textarea")).toBeNull();
+    expect(el.textContent).toContain("Inga bokningsbara luckor");
+    expect(fetchBookingOffer).toHaveBeenCalledTimes(1);
+    expect(el.querySelector("a[download]")?.getAttribute("download")).toBe("ungdoms-sm-2027.ics");
+    vi.mocked(fetchBookingOffer).mockResolvedValueOnce({
+      ...inventory,
+      property: { ...inventory.property, availableThrough: "2027-07-01" },
+    });
+    await act(async () =>
+      [...el.querySelectorAll("button")]
+        .find((b) => b.textContent === "Uppdatera tillgänglighet")!
+        .click(),
+    );
+    expect(check().disabled).toBe(true);
+    expect(el.textContent).toContain("utanför bokningsperioden");
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
